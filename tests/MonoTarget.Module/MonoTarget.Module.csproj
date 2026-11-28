@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- net48 like the real modules (GK2.Module): Lib.Harmony 2.3.3 has no netstandard assembly. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" />
+    <ProjectReference Include="..\..\src\Trainer.Core\Trainer.Core.csproj" />
+  </ItemGroup>
+</Project>

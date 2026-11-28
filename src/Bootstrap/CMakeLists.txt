@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.20)
+project(Bootstrap C CXX)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+add_library(Bootstrap SHARED bootstrap.cpp)
+target_compile_features(Bootstrap PRIVATE cxx_std_17)
+target_compile_definitions(Bootstrap PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
+target_link_libraries(Bootstrap PRIVATE mscoree)
+# jni.h only (the jni route uses the JVM already in the process, never links or loads jvm.dll).
+set(JDK_HOME "$ENV{USERPROFILE}/Tools/jdk-21.0.13+9" CACHE PATH "JDK whose include folder provides jni.h")
+target_include_directories(Bootstrap PRIVATE "${JDK_HOME}/include" "${JDK_HOME}/include/win32")

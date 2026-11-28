@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The STS2 Cheat Menu's own sources plus the trainer host, loaded into the game's running .NET 9 runtime by the
+       bootstrap's coreclr route; AlcStart moves it into the ALC that holds the game's sts2.dll, so sts2.dll and 0Harmony.dll are the game's own.
+       Left out: ModEntry.cs (the mod loader's entry, replaced by Entry.cs), the F8 menu (CheatMenuUi.cs,
+       CheatMenuPicker.cs) and SelfTest.cs. The mod's menu input patches sit behind #if !TRAINER in Patches.cs. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>STS2.Module</AssemblyName>
+    <RootNamespace>TrainerModule</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);TRAINER</DefineConstants>
+    <NoWarn>$(NoWarn);CS1591;CS8618</NoWarn>
+    <!-- The bootstrap passes <module>.runtimeconfig.json to hostfxr_initialize_for_runtime_config. -->
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GameData>G:\SteamLibrary\steamapps\common\Slay the Spire 2\data_sts2_windows_x86_64</GameData>
+    <ModSrc>..\..\..\..\STS2 Mod Sources\CheatMenu\src</ModSrc>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\Common\*.cs" />
+    <Compile Include="$(ModSrc)\*.cs" Exclude="$(ModSrc)\ModEntry.cs;$(ModSrc)\CheatMenuUi.cs;$(ModSrc)\CheatMenuPicker.cs;$(ModSrc)\SelfTest.cs" Link="Mod\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
+    <InternalsVisibleTo Include="STS2.Module.Tests" />
+    <!-- Compile-time only (the game's 0Harmony 2.4.2; Lib.Harmony 2.3.3 fails on .NET 9): never copied, the game folder is never written. -->
+    <Reference Include="$(GameData)\sts2.dll;$(GameData)\GodotSharp.dll;$(GameData)\0Harmony.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <AssemblyName>Terraria.Module</AssemblyName>
+    <RootNamespace>TrainerModule</RootNamespace>
+    <XnaGac>C:\Windows\Microsoft.NET\assembly\GAC_32</XnaGac>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" />
+    <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
+    <Compile Include="..\Common\*.cs" />
+    <!-- Compile-time only: never copied, the game folder is never written. -->
+    <Reference Include="Terraria"><HintPath>$(TerrariaDir)\Terraria.exe</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Xna.Framework"><HintPath>$(XnaGac)\Microsoft.Xna.Framework\v4.0_4.0.0.0__842cf8be1de50553\Microsoft.Xna.Framework.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Xna.Framework.Game"><HintPath>$(XnaGac)\Microsoft.Xna.Framework.Game\v4.0_4.0.0.0__842cf8be1de50553\Microsoft.Xna.Framework.Game.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

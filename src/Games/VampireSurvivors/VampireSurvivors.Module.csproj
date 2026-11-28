@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Vampire Survivors Cheat Menu's own cheat code plus the trainer host, loaded as a plugin by the game's own BepInEx
+       (HubPlugin, shared IL2CPP start layer).
+       Linked from the mod: Cheats.cs, Patches.cs, ItemCatalog.cs, SpawnCatalog.cs. Left out: Plugin.cs (BepInEx entry,
+       config, MenuBehaviour; Stubs.cs stands in), Menu.cs (Rows.cs replaces it), GameLook.cs, Pad.cs, SelfTest.cs, LayoutCheck.cs.
+       References come from the snapshot (tools\snapshot-il2cpp.ps1) and are never copied: the game's BepInEx provides them. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>VampireSurvivors.Module</AssemblyName>
+    <RootNamespace>TrainerModule</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <!-- disable: VampireSurvivors.Runtime and UnityEngine.CoreModule interop declare a public NullableAttribute the compiler cannot use (CS0656). -->
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);TRAINER</DefineConstants>
+    <NoWarn>$(NoWarn);CS1591;CS8632;CS0436</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <ModSrc>..\..\..\..\VampireSurvivors CheatMenu\src\VampireSurvivorsCheatMenu</ModSrc>
+    <Snapshot>..\..\..\lib\il2cpp\Vampire Survivors</Snapshot>
+  </PropertyGroup>
+  <Target Name="SnapshotCheck" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(Snapshot)\interop\VampireSurvivors.Runtime.dll')">
+    <Error Text="No IL2CPP snapshot for Vampire Survivors in lib\il2cpp: run tools\snapshot-il2cpp.ps1 first." />
+  </Target>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\Common\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Il2Cpp\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="$(ModSrc)\Cheats.cs;$(ModSrc)\Patches.cs;$(ModSrc)\ItemCatalog.cs;$(ModSrc)\SpawnCatalog.cs;$(ModSrc)\CharacterEdits.cs;$(ModSrc)\WeaponOpacity.cs" Link="Mod\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
+    <InternalsVisibleTo Include="VampireSurvivors.Module.Tests" />
+    <Reference Include="$(Snapshot)\core\0Harmony.dll;$(Snapshot)\core\BepInEx.Core.dll;$(Snapshot)\core\BepInEx.Unity.IL2CPP.dll;$(Snapshot)\core\Il2CppInterop.Runtime.dll;$(Snapshot)\core\Il2CppInterop.Common.dll;$(Snapshot)\core\Il2CppInterop.HarmonySupport.dll;$(Snapshot)\dotnet\Microsoft.Extensions.Logging.Abstractions.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(Snapshot)\interop\Il2Cppmscorlib.dll;$(Snapshot)\interop\Il2CppSystem.dll;$(Snapshot)\interop\VampireSurvivors.Runtime.dll;$(Snapshot)\interop\l2localization.dll;$(Snapshot)\interop\PhaserPort.dll;$(Snapshot)\interop\PauseSystem.dll;$(Snapshot)\interop\Newtonsoft.Json.dll;$(Snapshot)\interop\UnityEngine.CoreModule.dll;$(Snapshot)\interop\UnityEngine.UI.dll;$(Snapshot)\interop\UnityEngine.ParticleSystemModule.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

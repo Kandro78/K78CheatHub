@@ -1,0 +1,3 @@
+Lua5.3.3r.dll
+5.3
+lua_pcallk,lua_gc

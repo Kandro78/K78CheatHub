@@ -1,0 +1,3 @@
+pdb:Hades2.exe
+5.2
+lua_pcallk

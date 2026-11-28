@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(NativeTargetModule CXX)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+add_library(NativeTarget.Module SHARED module.cpp)
+target_compile_features(NativeTarget.Module PRIVATE cxx_std_17)
+target_compile_definitions(NativeTarget.Module PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)

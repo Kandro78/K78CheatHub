@@ -1,0 +1,69 @@
+cmake_minimum_required(VERSION 3.21)
+project(EnderalModule C CXX)
+
+# Enderal.Module.dll: the Enderal Cheat Menu's F8-menu cheats (Main.cpp, Items.cpp, Lang.cpp, compiled with TRAINER) on
+# SeHost, started by the bootstrap's native route (trainer_start). The mod's SKSE plugin is not loaded: the module
+# replaces what SKSE gave the cheats. ItemMenu.cpp (the Scaleform menu) and the self-test stay out.
+# Enderal.Module.Test.dll: the same objects plus an export that lists the row table (offline tests only, never packaged).
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+add_compile_definitions(NOMINMAX _USE_MATH_DEFINES WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+add_compile_options(/permissive- /Zc:preprocessor /EHsc /utf-8)
+
+# The mod's sources and the dependencies it pins (CommonLibSSE-GG 3aa704e), as its own release build fetched them.
+get_filename_component(MOD "${CMAKE_CURRENT_LIST_DIR}/../../../../Enderal Mod Sources/EnderalCheatMenu" ABSOLUTE)
+set(DEPS "${MOD}/build/release-msvc/_deps")
+if(NOT EXISTS "${DEPS}/commonlibsse-src/CMakeLists.txt")
+    message(FATAL_ERROR "the mod's dependencies are missing in ${DEPS}: build the Enderal Cheat Menu's release preset once")
+endif()
+foreach(dep directxmath directxtk simpleini rapidcsv spdlog xbyak commonlibsse)
+    string(TOUPPER ${dep} DEP)
+    set(FETCHCONTENT_SOURCE_DIR_${DEP} "${DEPS}/${dep}-src")
+endforeach()
+
+# Same declarations as the mod's CMakeLists.txt (the source dirs above take the place of the downloads).
+include(FetchContent)
+FetchContent_Declare(DirectXMath URL "https://github.com/microsoft/DirectXMath/archive/refs/tags/apr2025.tar.gz" OVERRIDE_FIND_PACKAGE EXCLUDE_FROM_ALL SYSTEM)
+FetchContent_MakeAvailable(DirectXMath)
+add_library("Microsoft::DirectXMath" ALIAS "DirectXMath")
+FetchContent_Declare(DirectXTK URL "https://github.com/microsoft/DirectXTK/archive/refs/tags/jul2025.tar.gz" OVERRIDE_FIND_PACKAGE EXCLUDE_FROM_ALL SYSTEM)
+FetchContent_MakeAvailable(DirectXTK)
+add_library("Microsoft::DirectXTK" ALIAS "DirectXTK")
+FetchContent_Declare(simpleini URL "https://github.com/brofield/simpleini/archive/refs/tags/v4.25.tar.gz")
+FetchContent_MakeAvailable(simpleini)
+include_directories(${simpleini_SOURCE_DIR})
+FetchContent_Declare(rapidcsv URL "https://github.com/d99kris/rapidcsv/archive/refs/tags/v8.90.tar.gz" OVERRIDE_FIND_PACKAGE)
+FetchContent_MakeAvailable(rapidcsv)
+set(RAPIDCSV_INCLUDE_DIRS ${rapidcsv_SOURCE_DIR}/src)
+set(SPDLOG_INSTALL ON CACHE BOOL " " FORCE) # CommonLibSSE's install(EXPORT) needs spdlog in an export set
+set(SPDLOG_USE_STD_FORMAT ON CACHE BOOL " " FORCE)
+FetchContent_Declare(spdlog URL "https://github.com/gabime/spdlog/archive/refs/tags/v1.17.0.tar.gz" OVERRIDE_FIND_PACKAGE)
+FetchContent_MakeAvailable(spdlog)
+FetchContent_Declare(xbyak URL "https://github.com/herumi/xbyak/archive/v7.30.tar.gz")
+FetchContent_MakeAvailable(xbyak)
+set(SKSE_SUPPORT_XBYAK ON CACHE BOOL " " FORCE)
+set(ENABLE_SKYRIM_SE ON CACHE BOOL " " FORCE)
+set(ENABLE_SKYRIM_AE ON CACHE BOOL " " FORCE)
+set(ENABLE_SKYRIM_VR ON CACHE BOOL " " FORCE)
+set(BUILD_TESTS OFF CACHE BOOL " " FORCE)
+set(COMMONLIB_ENABLE_IPO OFF CACHE BOOL " " FORCE) # no LTCG: a module build, not a release of the mod
+FetchContent_Declare(CommonLibSSE GIT_REPOSITORY https://github.com/eddoursul/CommonLibSSE-GG GIT_TAG 3aa704ee2de9fdba3a2e77cc08e3d3ed8ea6e00f)
+FetchContent_MakeAvailable(CommonLibSSE)
+target_link_libraries(CommonLibSSE PUBLIC DirectXTK xbyak)
+
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../SeHost sehost)
+
+add_library(EnderalCore OBJECT "${MOD}/src/Main.cpp" "${MOD}/src/Items.cpp" "${MOD}/src/Lang.cpp" adapter.cpp ../SkseShared/shims_common.cpp)
+target_compile_definitions(EnderalCore PUBLIC TRAINER)
+target_include_directories(EnderalCore PUBLIC "${MOD}/src" ${CMAKE_CURRENT_LIST_DIR})
+target_precompile_headers(EnderalCore PRIVATE "${MOD}/src/PCH.h")
+target_link_libraries(EnderalCore PUBLIC CommonLibSSE::CommonLibSSE spdlog xbyak SeHost Version.lib)
+
+add_library(Enderal.Module SHARED)
+target_link_libraries(Enderal.Module PRIVATE EnderalCore)
+
+add_library(Enderal.Module.Test SHARED test_rows.cpp)
+target_precompile_headers(Enderal.Module.Test REUSE_FROM EnderalCore)
+target_link_libraries(Enderal.Module.Test PRIVATE EnderalCore)

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Vampire Crawlers Cheat Menu's own cheat code plus the trainer host, loaded as a plugin by the game's own BepInEx
+       (HubPlugin, shared IL2CPP start layer).
+       Linked from the mod: Cheats.cs, Patches.cs, Catalog.cs, Unlocks.cs. Left out: Plugin.cs (BepInEx entry, config,
+       MenuBehaviour; Stubs.cs stands in), Menu.cs (Rows.cs replaces it), Skin.cs.
+       References come from the snapshot (tools\snapshot-il2cpp.ps1) and are never copied: the game's BepInEx provides them. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>VampireCrawlers.Module</AssemblyName>
+    <RootNamespace>TrainerModule</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <!-- disable: the Unity 6 interop assemblies declare a public NullableAttribute the compiler cannot use (CS0656). -->
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);TRAINER</DefineConstants>
+    <NoWarn>$(NoWarn);CS1591;CS8632;CS0436</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <ModSrc>..\..\..\..\VampireCrawlers CheatMenu\src\VampireCrawlersCheatMenu</ModSrc>
+    <Snapshot>..\..\..\lib\il2cpp\Vampire Crawlers</Snapshot>
+  </PropertyGroup>
+  <Target Name="SnapshotCheck" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(Snapshot)\interop\Pancake.dll')">
+    <Error Text="No IL2CPP snapshot for Vampire Crawlers in lib\il2cpp: run tools\snapshot-il2cpp.ps1 first." />
+  </Target>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\Common\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Il2Cpp\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="$(ModSrc)\Cheats.cs;$(ModSrc)\Patches.cs;$(ModSrc)\Catalog.cs;$(ModSrc)\Unlocks.cs" Link="Mod\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
+    <InternalsVisibleTo Include="VampireCrawlers.Module.Tests" />
+    <Reference Include="$(Snapshot)\core\0Harmony.dll;$(Snapshot)\core\BepInEx.Core.dll;$(Snapshot)\core\BepInEx.Unity.IL2CPP.dll;$(Snapshot)\core\Il2CppInterop.Runtime.dll;$(Snapshot)\core\Il2CppInterop.Common.dll;$(Snapshot)\core\Il2CppInterop.HarmonySupport.dll;$(Snapshot)\dotnet\Microsoft.Extensions.Logging.Abstractions.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(Snapshot)\interop\Il2Cppmscorlib.dll;$(Snapshot)\interop\Il2CppSystem.dll;$(Snapshot)\interop\Il2CppSystem.Core.dll;$(Snapshot)\interop\Pancake.dll;$(Snapshot)\interop\Nosebleed.Core.Runtime.dll;$(Snapshot)\interop\Sirenix.Serialization.dll;$(Snapshot)\interop\UniTask.dll;$(Snapshot)\interop\Unity.Localization.dll;$(Snapshot)\interop\Unity.TextMeshPro.dll;$(Snapshot)\interop\UnityEngine.AudioModule.dll;$(Snapshot)\interop\UnityEngine.CoreModule.dll;$(Snapshot)\interop\UnityEngine.TextRenderingModule.dll;$(Snapshot)\interop\UnityEngine.UI.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Trainer.Core\Trainer.Core.csproj" />
+    <!-- Built first, found on disk by the tests. -->
+    <ProjectReference Include="..\..\src\Injector\Injector.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\src\Injector\Injector64.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <Compile Include="..\Trainer.Core.Tests\Scratch.cs" Link="Scratch.cs" />
+  </ItemGroup>
+
+  <!-- The native parts: the target and the module (with SeHost) always (incremental), the bootstrap when missing. -->
+  <Target Name="BuildNative" BeforeTargets="Build">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Bootstrap\build.cmd&quot;" Condition="!Exists('..\..\src\Bootstrap\out\x64\Bootstrap.dll')" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\SeTarget\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\SeTarget.Module\build.cmd&quot;" />
+  </Target>
+</Project>

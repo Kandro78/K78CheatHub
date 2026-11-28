@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The "game" assembly of tests\CoreClrTarget: loaded by the target into its own ALC "Game" (0Harmony stays in Default), as Godot
+       loads sts2.dll into an isolated ALC while the exe's deps.json still lists it (so Default could bind a second copy). -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+  </ItemGroup>
+</Project>
+

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Magicraft Cheat Menu's own sources (as its BepInEx plugin builds them) plus the trainer host.
+       Left out: Plugin.cs (the BepInEx entry) and the self-test files, replaced by Entry.cs, Recorder.cs and BepInExStubs.cs.
+       net48, not netstandard2.1: Lib.Harmony 2.3.3 has no netstandard assembly (lib\netstandard2.0 holds only _._). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>Magicraft.Module</AssemblyName>
+    <RootNamespace>TrainerModule</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);TRAINER</DefineConstants>
+    <Nullable>annotations</Nullable>
+    <NoWarn>$(NoWarn);CS0618;CS0436;CS0108;CS0649;CS8632;CS0169;CS0414;CS0162;CS1701;CS1702</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GameManaged>G:\SteamLibrary\steamapps\common\Magicraft\Magicraft_Data\Managed</GameManaged>
+    <ModSrc>..\..\..\..\Magicraft CheatMenu\src\MagicraftCheatMenu</ModSrc>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\Common\*.cs" />
+    <Compile Include="$(ModSrc)\*.cs" Exclude="$(ModSrc)\Plugin.cs;$(ModSrc)\SelfTest*.cs" Link="Mod\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" />
+    <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
+    <InternalsVisibleTo Include="Magicraft.Module.Tests" />
+    <!-- Compile-time only, the DLLs the mod references: never copied, the game folder is never written. -->
+    <Reference Include="$(GameManaged)\Assembly-CSharp.dll;$(GameManaged)\Unity.Entities.dll;$(GameManaged)\Unity.Collections.dll;$(GameManaged)\Unity.Mathematics.dll;$(GameManaged)\Unity.Transforms.dll;$(GameManaged)\Unity.Physics.dll;$(GameManaged)\Unity.Burst.dll;$(GameManaged)\Unity.InputSystem.dll;$(GameManaged)\UnityEngine.dll;$(GameManaged)\UnityEngine.CoreModule.dll;$(GameManaged)\UnityEngine.IMGUIModule.dll;$(GameManaged)\UnityEngine.InputLegacyModule.dll;$(GameManaged)\UnityEngine.UI.dll;$(GameManaged)\UnityEngine.TextRenderingModule.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

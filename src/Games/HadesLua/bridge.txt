@@ -1,0 +1,3 @@
+pdb:EngineWin64s.dll
+5.2
+lua_pcallk

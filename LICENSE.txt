@@ -1,0 +1,15 @@
+Kandro78 Cheat Hub
+Copyright (c) 2026 Kandro78. All rights reserved.
+
+You may download and use this software for your own, non-commercial use.
+You may not redistribute, sell, rehost or publish modified versions of it,
+in source or binary form, without written permission from the author.
+
+The source code is published for reference only.
+
+Third-party components included in this software are licensed under their
+own terms, listed in THIRD-PARTY-NOTICES.txt; this license does not cover them.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM THE USE OF THE SOFTWARE, INCLUDING LOSS OF SAVE GAMES.

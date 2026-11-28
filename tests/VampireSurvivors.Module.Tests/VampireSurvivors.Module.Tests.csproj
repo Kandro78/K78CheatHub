@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rows and the interop check list, offline. Ruling R3: the interop and Il2CppInterop assemblies are loaded as metadata
+       only (types, IL); no test calls into them or starts Il2CppInterop, and no native file (GameAssembly, dobby) is copied. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <!-- Runs on the SDK-8 dotnet, which has no .NET 6 runtime. -->
+    <RollForward>Major</RollForward>
+    <IsPackable>false</IsPackable>
+    <!-- disable: VampireSurvivors.Runtime and UnityEngine.CoreModule interop declare a public NullableAttribute the compiler cannot use (CS0656). -->
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
+    <Snapshot>..\..\lib\il2cpp\Vampire Survivors</Snapshot>
+  </PropertyGroup>
+  <Target Name="SnapshotCheck" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(Snapshot)\interop\VampireSurvivors.Runtime.dll')">
+    <Error Text="No IL2CPP snapshot for Vampire Survivors in lib\il2cpp: run tools\snapshot-il2cpp.ps1 first." />
+  </Target>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Games\VampireSurvivors\VampireSurvivors.Module.csproj" />
+    <!-- Copied into this bin so the module's types load as metadata (the module itself does not copy them). -->
+    <Reference Include="$(Snapshot)\core\0Harmony.dll;$(Snapshot)\core\BepInEx.Core.dll;$(Snapshot)\core\BepInEx.Unity.IL2CPP.dll;$(Snapshot)\core\Il2CppInterop.Runtime.dll;$(Snapshot)\core\Il2CppInterop.Common.dll;$(Snapshot)\core\Il2CppInterop.HarmonySupport.dll;$(Snapshot)\dotnet\Microsoft.Extensions.Logging.Abstractions.dll;$(Snapshot)\interop\*.dll" />
+  </ItemGroup>
+</Project>

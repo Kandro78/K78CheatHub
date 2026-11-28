@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <!-- Injector64.csproj lives in the same folder and builds into obj64 / bin64. -->
+  <ItemGroup>
+    <Compile Remove="obj64\**;bin64\**" />
+  </ItemGroup>
+</Project>

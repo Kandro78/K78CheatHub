@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Trainer.Core\Trainer.Core.csproj" />
+    <!-- The app's game table (WPF project, not referenced): compiled in to test it. -->
+    <Compile Include="..\..\src\TrainerApp\Games.cs" />
+    <!-- Built first, found on disk by the integration tests. -->
+    <ProjectReference Include="..\..\src\Injector\Injector.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\src\Injector\Injector64.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\InjectTarget64\InjectTarget64.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\InjectTarget\InjectTarget.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\InjectTarget.Module\InjectTarget.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\MonoTarget.Module\MonoTarget.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <!-- net9.0: build this suite with D:\dotnet\dotnet.exe (SDK 9). -->
+    <ProjectReference Include="..\CoreClrTarget\CoreClrTarget.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\CoreClrTarget.Module\CoreClrTarget.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <Target Name="BuildMonoTarget" BeforeTargets="Build" Condition="!Exists('..\MonoTarget\out\MonoTarget.exe')">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\MonoTarget\build.cmd&quot;" />
+  </Target>
+
+  <!-- Java test program and module for the bootstrap's jni route (JDK 21, see tests\JavaTarget\build.cmd); rebuilt when a source changes. -->
+  <Target Name="BuildJavaTarget" BeforeTargets="Build"
+          Inputs="..\JavaTarget\Target.java;..\JavaTarget.Module\src\trainer\TestModule.java;..\JavaTarget\build.cmd"
+          Outputs="..\JavaTarget\out\Target.class;..\JavaTarget.Module\out\TestModule.jar">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\JavaTarget\build.cmd&quot;" />
+  </Target>
+  <ItemGroup>
+    <Compile Include="..\..\src\Games\Gothic1Remake\G1RSlotSession.cs" />
+    <Compile Include="..\..\src\Games\OblivionRemastered\ORFileSession.cs" />
+  </ItemGroup>
+</Project>

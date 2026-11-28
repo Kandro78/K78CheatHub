@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(MonoTarget CXX)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+add_executable(MonoTarget main.cpp)
+target_compile_features(MonoTarget PRIVATE cxx_std_17)
+target_compile_definitions(MonoTarget PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)

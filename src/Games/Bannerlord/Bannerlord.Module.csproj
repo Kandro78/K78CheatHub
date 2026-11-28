@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Bannerlord Cheat Menu's own sources (as its module DLL builds them) plus the trainer host.
+       Left out: the module entry and the in-game UI (SubModule, CheatMenuLayer, CheatMenuVM, MapButtonLayer), replaced by
+       Entry.cs and Recorder.cs, and CheatLog.cs, which writes the user's real mod log in Documents (Entry.cs has a stand-in). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>Bannerlord.Module</AssemblyName>
+    <RootNamespace>TrainerModule</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);TRAINER</DefineConstants>
+    <Nullable>annotations</Nullable>
+    <NoWarn>$(NoWarn);CS0618;CS0436;CS0108;CS0649;CS8632;CS0169;CS0414;CS0162</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GameDir>G:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord</GameDir>
+    <GameBin>$(GameDir)\bin\Win64_Shipping_Client</GameBin>
+    <ModSrc>..\..\..\..\Bannerlord CheatMenu\src\BannerlordCheatMenu</ModSrc>
+    <!-- Same rule as the mod's csproj: game 1.5 added abstract model members -->
+    <DefineConstants Condition="Exists('$(GameBin)\Version.xml') And $([System.IO.File]::ReadAllText('$(GameBin)\Version.xml').Contains('v1.5'))">$(DefineConstants);BL15</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\Common\*.cs" />
+    <Compile Include="$(ModSrc)\*.cs" Exclude="$(ModSrc)\SubModule.cs;$(ModSrc)\CheatMenuLayer.cs;$(ModSrc)\CheatMenuVM.cs;$(ModSrc)\MapButtonLayer.cs;$(ModSrc)\CheatLog.cs" Link="Mod\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" />
+    <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
+    <InternalsVisibleTo Include="Bannerlord.Module.Tests" />
+    <!-- Compile-time only: never copied, the game folder is never written. -->
+    <Reference Include="$(GameBin)\TaleWorlds.*.dll" Exclude="$(GameBin)\TaleWorlds.Native.dll;$(GameBin)\TaleWorlds.*.Test.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(GameDir)\Modules\Native\bin\Win64_Shipping_Client\TaleWorlds.MountAndBlade.View.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TerrariaDir>G:\SteamLibrary\steamapps\common\Terraria</TerrariaDir>
+  </PropertyGroup>
+</Project>

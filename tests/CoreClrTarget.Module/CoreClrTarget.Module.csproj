@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <!-- The bootstrap passes <module>.runtimeconfig.json to hostfxr_initialize_for_runtime_config. -->
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+    <Compile Include="..\..\src\Games\STS2\AlcStart.cs" Link="AlcStart.cs" />
+  </ItemGroup>
+</Project>
+

@@ -1,0 +1,908 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Trainer.Core;
+
+namespace TrainerApp;
+
+public partial class MainWindow : Window
+{
+    static readonly string SettingsPath = Path.Combine(AppContext.BaseDirectory, "settings.json");
+
+    readonly Settings settings = Settings.Load(SettingsPath);
+    readonly DispatcherTimer watcher = new() { Interval = TimeSpan.FromSeconds(2) };
+    readonly Dictionary<string, Row> rows = new();
+    readonly Dictionary<string, CheatInfo> infos = new();
+    readonly Dictionary<string, TextBlock> badges = new();
+    string[]? itemNames; // from the hello; index = item ID // group name -> "on" count in the sidebar
+    HashSet<string> resent = new(); // toggles re-sent on the last hello and not yet shown on by the game
+    readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+
+    GameEntry game = Games.All[0]; // the one picked in the list
+    GameEntry connGame = Games.All[0]; // the one connected (or connecting): rows, hotkeys and remembered toggles belong to it
+    Connector? conn;
+    int connectedPid, attemptedPid;
+    bool connecting, updating;
+    Task closing = Task.CompletedTask; // the last connection's switch-off (G1R asks the mod and waits)
+    HashSet<string> wasRunning = new(); // listed games running at the last tick
+
+    sealed class Row
+    {
+        public CheckBox? Toggle;
+        public TextBox? Number;
+        public ComboBox? Pick;
+        public Border Root = null!;
+        public Grid Body = null!; // the row's controls; disabled while the cheat is broken
+        public TextBlock BrokenNote = null!; // why the cheat is broken, shown under the row
+        // List rows: all entries from the module, what the filter shows, the filter box.
+        public ComboBox? List;
+        public TextBox? Filter;
+        public (string key, string label)[] Entries = Array.Empty<(string, string)>();
+        public (string key, string label)[] Shown = Array.Empty<(string, string)>();
+        // Info rows: one text line per entry.
+        public StackPanel? Lines;
+    }
+
+    const int FilterFrom = 15; // lists longer than this get a filter box
+
+    GameSettings Gs => settings.For((conn != null || connecting ? connGame : game).Name);
+    GameSettings Picked => settings.For(game.Name);
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        if (Games.All.Length <= 1) GameListPanel.Visibility = Visibility.Collapsed; // the title already names the game
+        else { MinWidth += GameListPanel.Width; Width += GameListPanel.Width; }
+        RestorePlacement();
+        GameList.ItemsSource = Games.All;
+        GameList.Items.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortTitle", System.ComponentModel.ListSortDirection.Ascending));
+        GameList.SelectedIndex = 0;
+        watcher.Tick += (_, _) => Watch(tick: true);
+        watcher.Start();
+        Closing += (_, _) =>
+        {
+            var b = RestoreBounds;
+            if (!b.IsEmpty) { settings.Window = new[] { b.Left, b.Top, b.Width, b.Height }; Save(); }
+        };
+        Closed += (_, _) => { conn?.Dispose(); closing.Wait(TimeSpan.FromSeconds(10)); }; // let a running switch-off finish
+        SourceInitialized += (_, _) => DarkTitleBar();
+        // The sidebar needs room; on narrow windows the list keeps the whole width.
+        SizeChanged += (_, _) => GroupNav.Visibility = ActualWidth - (GameListPanel.Visibility == Visibility.Visible ? GameListPanel.Width : 0) < 700
+            ? Visibility.Collapsed : Visibility.Visible;
+        toastTimer.Tick += (_, _) => Note("");
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    // DWMWA_USE_IMMERSIVE_DARK_MODE (20, Windows 10 20H1 and later); older Windows ignores it.
+    void DarkTitleBar()
+    {
+        int on = 1;
+        DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(this).Handle, 20, ref on, sizeof(int));
+    }
+
+    // Last size and position, if it still lies on a screen (a monitor may be gone).
+    void RestorePlacement()
+    {
+        if (settings.Window is not { Length: 4 } w) return;
+        var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        if (!screen.IntersectsWith(new Rect(w[0], w[1], w[2], w[3]))) return;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        (Left, Top, Width, Height) = (w[0], w[1], Math.Max(w[2], MinWidth), Math.Max(w[3], MinHeight));
+    }
+
+    public void ShowError(string text) => Note(text);
+
+    // Errors stay until the next action; what an action did fades out after a few seconds.
+    void Note(string text, bool error = true)
+    {
+        toastTimer.Stop();
+        MessageLine.Text = text;
+        var tone = error ? "Bad" : "Good";
+        Toast.Background = (Brush)FindResource(tone + "Bg");
+        Toast.BorderBrush = (Brush)FindResource(tone + "Line");
+        MessageLine.Foreground = (Brush)FindResource(tone + "Fg");
+        MessageIcon.Stroke = (Brush)FindResource(tone);
+        MessageIcon.Visibility = error ? Visibility.Collapsed : Visibility.Visible;
+        Toast.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (!error && text.Length > 0) toastTimer.Start();
+    }
+
+    // Backups go to <repo>\backups when run from the source tree, else next to the exe.
+    static string BackupsRoot()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "TrainerApp.sln"))) return Path.Combine(d.FullName, "backups");
+        return Path.Combine(AppContext.BaseDirectory, "backups");
+    }
+
+    // Filters the game list by name (case-insensitive); the shown game stays until another one is picked.
+    void GameSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        var q = GameSearch.Text.Trim();
+        System.Windows.Data.CollectionViewSource.GetDefaultView(Games.All).Filter = q.Length == 0 ? null
+            : o => ((GameEntry)o).Title.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Enter opens the first match, Esc clears the search.
+    void GameSearch_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape) { GameSearch.Clear(); e.Handled = true; }
+        else if (e.Key == System.Windows.Input.Key.Enter && GameList.Items.Count > 0) { GameList.SelectedIndex = 0; e.Handled = true; }
+    }
+
+    void GameList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (GameList.SelectedItem is not GameEntry g) return;
+        game = g;
+        GameTitle.Text = g.Title;
+        RemoveButton.Visibility = g.ModuleType == "bepinex" ? Visibility.Visible : Visibility.Collapsed;
+        AutoConnect.IsChecked = Picked.AutoConnect;
+        if (conn != null && g != connGame) Note($"Still connected to {connGame.Title}; its cheats stay on until you disconnect or close it.", error: false);
+        Watch(tick: false);
+    }
+
+    static bool IsRunning(GameEntry g)
+    {
+        using var p = Find(g);
+        return p != null;
+    }
+
+    Process? Running() => Find(game);
+
+    // The game's first process whose exe passes the entry's filter (Skyrim SE vs Enderal SE: same process name).
+    static Process? Find(GameEntry g)
+    {
+        Process? found = null;
+        foreach (var p in Process.GetProcessesByName(g.ProcessName))
+            if (found == null && (g.ExeFilter == null || g.MatchesExe(ExePath(p)))) found = p; else p.Dispose();
+        return found;
+    }
+
+    // shortcut: MainModule needs PROCESS_VM_READ, so a game run as administrator gives null (a filtered entry then never matches).
+    static string? ExePath(Process p)
+    {
+        try { return p.MainModule?.FileName; }
+        catch (System.ComponentModel.Win32Exception) { return null; }
+        catch (InvalidOperationException) { return null; } // exited meanwhile
+    }
+
+    // Auto-connect waits for the game's own minimum age (main menu reached); a click on Connect only for the window.
+    static bool Ready(Process p, TimeSpan minAge)
+    {
+        try { return Guard.ReadyToInject(p.MainWindowHandle != IntPtr.Zero, DateTime.Now - p.StartTime, minAge); }
+        catch (InvalidOperationException) { return false; } // exited meanwhile
+        catch (System.ComponentModel.Win32Exception) { return false; } // runs as administrator: no access to StartTime
+    }
+
+    // tick: from the 2 s timer; false when the user picks a game, which must never disconnect or move the selection.
+    void Watch(bool tick)
+    {
+        if (conn != null)
+        {
+            if (Alive(connectedPid)) { if (tick) RequestLists(info: true); return; }
+            Disconnect(); // the connected game exited (G1R's slot route has no pipe to notice it)
+        }
+        if (connecting) return;
+        using var p = Running();
+        if (p == null)
+        {
+            // A listed game that just started (or was running when the app opened): show that one.
+            if (tick && NewlyRunning() is { } other) { GameSearch.Clear(); GameList.SelectedItem = other; return; }
+            SetStatus("Not running.");
+            return;
+        }
+        SetStatus($"Running (pid {p.Id}), not connected.");
+        if (Picked.AutoConnect && attemptedPid != p.Id && Ready(p, game.InjectAfter)) _ = Connect(p.Id);
+    }
+
+    // One process snapshot per tick; the exe filter (Skyrim vs Enderal) only runs for names that match.
+    GameEntry? NewlyRunning()
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pr in Process.GetProcesses()) using (pr) names.Add(pr.ProcessName);
+        var now = Games.All.Where(g => names.Contains(g.ProcessName) && IsRunning(g)).Select(g => g.Name).ToHashSet();
+        var started = Games.All.FirstOrDefault(g => g != game && now.Contains(g.Name) && !wasRunning.Contains(g.Name));
+        wasRunning = now;
+        return started;
+    }
+
+    static bool Alive(int pid)
+    {
+        try { using var p = Process.GetProcessById(pid); return !p.HasExited; }
+        catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }
+    }
+
+    async Task Connect(int pid)
+    {
+        connecting = true;
+        connGame = game;
+        attemptedPid = pid;
+        Note("");
+        SetStatus("Backing up saves and connecting...");
+        var c = new Connector();
+        // Messages of an earlier or failed connection must not touch the window.
+        c.Received += m => Dispatcher.BeginInvoke(() => { if (conn != c) return; if (m.Type == "hello") SendRemembered(c, m.Cheats ?? Array.Empty<CheatInfo>()); OnMessage(m); });
+        c.Disconnected += () => Dispatcher.BeginInvoke(() => { if (conn == c) Disconnect(); });
+        try
+        {
+            await closing;
+            await c.ConnectAsync(connGame, pid, BackupsRoot());
+            conn = c;
+            connectedPid = pid;
+            SetStatus($"Connected (pid {pid}).");
+            if (c.Closed) Disconnect(); // closed before conn was set, so its Disconnected was ignored
+        }
+        catch (Exception ex)
+        {
+            c.Dispose();
+            Note(ex.Message);
+            SetStatus("Not connected.");
+        }
+        finally { connecting = false; ConnectButton.IsEnabled = true; }
+    }
+
+    void Disconnect()
+    {
+        if (conn is { } c) closing = Task.Run(c.Dispose); // off the UI thread: G1R waits for the mod's answers
+        conn = null;
+        connectedPid = 0;
+        CheatPanel.Children.Clear();
+        GroupNav.Items.Clear();
+        rows.Clear();
+        badges.Clear();
+        using var p = Running();
+        SetStatus(p == null ? "Not running." : "Disconnected.");
+    }
+
+    void SetStatus(string s)
+    {
+        Status.Text = s;
+        var tone = s.StartsWith("Connected") ? (s.Contains("Paused") ? "Wait" : "Good")
+            : s.StartsWith("Running") || s.StartsWith("Backing") ? "Wait" : "Dim";
+        StatusDot.Fill = (Brush)FindResource(tone);
+        ConnectButton.Content = conn == null ? "Connect" : "Disconnect";
+        PlayButton.Style = (Style)FindResource(s.StartsWith("Not running") ? "Primary" : typeof(Button));
+        ConnectButton.IsEnabled = !connecting;
+    }
+
+    void Play_Click(object sender, RoutedEventArgs e)
+    {
+        if (game.LaunchUri == null) { Note(game.LaunchNote!); return; }
+        // A running game holds the plugin's DLLs, so Connect can't update them: bring an installed plugin up to date
+        // while the game is closed. A removed plugin stays removed.
+        using var running = Running();
+        if (game.ModuleType == "bepinex" && running == null && SteamGameDir() is { } dir && Directory.Exists(BepInExPlugin.PluginDir(dir)))
+        {
+            string? todo;
+            try { todo = BepInExPlugin.Install(Path.Combine(Connector.AppDir, "games", game.Name), dir); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { todo = ex.Message; }
+            if (todo != null) { Note("The plugin wasn't updated, so the game wasn't started: " + todo); return; }
+        }
+        Process.Start(new ProcessStartInfo(game.LaunchUri) { UseShellExecute = true });
+    }
+
+    void Connect_Click(object sender, RoutedEventArgs e)
+    {
+        // Closing the pipe switches every cheat off; attemptedPid keeps auto-connect from reconnecting to this game run.
+        if (conn != null) { Disconnect(); return; }
+        using var p = Running();
+        if (p == null) { Note("Start the game first."); return; }
+        if (conn != null || connecting) return;
+        if (!Ready(p, TimeSpan.FromSeconds(5))) { Note("The game is still starting; try again once its window is up."); return; }
+        _ = Connect(p.Id);
+    }
+
+    // The game must be closed: it holds the plugin's DLLs while running. Auto-connect is switched off, or the next game
+    // start would put the plugin straight back.
+    void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        using (var p = Running()) if (p != null) { Note("Close the game first, then remove the plugin."); return; }
+        var dir = SteamGameDir();
+        if (dir == null) { Note("Couldn't find the game folder through Steam."); return; }
+        string done;
+        try { done = BepInExPlugin.Uninstall(dir); }
+        catch (InvalidOperationException ex) { Note(ex.Message); return; }
+        if (Picked.AutoConnect) { Picked.AutoConnect = false; AutoConnect.IsChecked = false; Save(); done += " Auto-connect is now off for this game."; }
+        Note(done, error: false);
+    }
+
+    string? SteamGameDir() => Games.SteamPath is { } steam ? BepInExPlugin.SteamGameDir(steam, game.SteamAppId) : null;
+
+    void AutoConnect_Click(object sender, RoutedEventArgs e)
+    {
+        Picked.AutoConnect = AutoConnect.IsChecked == true;
+        Save();
+    }
+
+    void Save()
+    {
+        try { settings.Save(SettingsPath); }
+        catch (IOException ex) { Note("Settings not saved: " + ex.Message); }
+    }
+
+    void OnMessage(Message m)
+    {
+        switch (m.Type)
+        {
+            case "hello":
+                Title = $"Kandro78 Cheat Hub - {m.Game} {m.Version}";
+                VersionText.Text = m.Version;
+                itemNames = m.Items;
+                Build(m.Cheats ?? Array.Empty<CheatInfo>());
+                break;
+            case "state":
+                Update(m.Cheats ?? Array.Empty<CheatInfo>());
+                RememberToggles(m.Cheats ?? Array.Empty<CheatInfo>());
+                break;
+            case "paused":
+                SetStatus($"Connected (pid {connectedPid}). " + m.Text switch
+                {
+                    "Running" => "Cheats active.",
+                    "TitleScreen" => "Paused: load a save.",
+                    "Multiplayer" => "Paused: multiplayer, cheats are off.",
+                    _ => m.Text,
+                });
+                if (m.Text == "Running") RequestLists();
+                break;
+            case "error":
+                Note((m.CheatId != null ? NameOf(m.CheatId) + ": " : "") + m.Text);
+                break;
+            case "done":
+                Note(m.Text ?? "Done.", error: false);
+                RequestLists(); // an action can change any list (a learned feat, a moved item)
+                break;
+            case "list":
+                if (m.CheatId != null && rows.TryGetValue(m.CheatId, out var r)) ShowList(m.CheatId, r, m.Items ?? Array.Empty<string>());
+                break;
+        }
+    }
+
+    // Top-level list and info rows; children follow once their parent's entries arrive. The 2 s refresh (info) also
+    // asks again for empty lists: IL2CPP hosts never leave Running, so a list fetched in the main menu would stay empty.
+    void RequestLists(bool info = false)
+    {
+        foreach (var c in infos.Values)
+            if (c.ListParent == null && (c.Kind == CheatKind.Info
+                || (c.Kind == CheatKind.List && (!info || rows.TryGetValue(c.Id, out var r) && r.Entries.Length == 0))))
+                RequestList(c.Id);
+    }
+
+    void RequestList(string id)
+    {
+        var parent = infos[id].ListParent;
+        if (parent != null && (!rows.TryGetValue(parent, out var pr) || SelectedKey(pr) == null)) return;
+        conn?.Send(new Message { Type = "list", CheatId = id, Key = parent == null ? null : SelectedKey(rows[parent]) });
+    }
+
+    void LoadChildren(string id)
+    {
+        foreach (var c in infos.Values)
+            if (c.ListParent == id) RequestList(c.Id);
+    }
+
+    void ShowList(string id, Row r, string[] items)
+    {
+        if (r.Lines != null)
+        {
+            r.Lines.Children.Clear();
+            foreach (var line in items)
+                r.Lines.Children.Add(new TextBlock { Text = line, Foreground = (Brush)FindResource("Soft"), TextWrapping = TextWrapping.Wrap });
+            return;
+        }
+        r.Entries = ListEntries.Parse(items);
+        if (r.Filter != null) r.Filter.Visibility = r.Entries.Length > FilterFrom ? Visibility.Visible : Visibility.Collapsed;
+        ShowEntries(r);
+        LoadChildren(id);
+    }
+
+    // Fills the combo with what the filter lets through, keeping the selected entry where it still exists.
+    void ShowEntries(Row r)
+    {
+        if (r.List == null) return;
+        var keep = SelectedKey(r);
+        r.Shown = ListEntries.Filter(r.Entries, r.Filter?.Visibility == Visibility.Visible ? r.Filter.Text : "");
+        updating = true;
+        r.List.ItemsSource = r.Shown.Select(e => e.label).ToArray();
+        var i = Array.FindIndex(r.Shown, e => e.key == keep);
+        r.List.SelectedIndex = i >= 0 ? i : r.Shown.Length > 0 ? 0 : -1;
+        updating = false;
+    }
+
+    static string? SelectedKey(Row r) =>
+        r.List != null && r.List.SelectedIndex >= 0 && r.List.SelectedIndex < r.Shown.Length ? r.Shown[r.List.SelectedIndex].key : null;
+
+    string NameOf(string id) => infos.TryGetValue(id, out var c) ? c.Name : id;
+
+    const string HotkeyHelp = "XNA key name, e.g. F1 or NumPad1. Works only while the game window is in front.";
+
+    void Build(CheatInfo[] cheats)
+    {
+        CheatPanel.Children.Clear();
+        GroupNav.Items.Clear();
+        rows.Clear();
+        infos.Clear();
+        badges.Clear();
+        foreach (var c in cheats) infos[c.Id] = c;
+        var hotkeyHead = true;
+        foreach (var group in cheats.GroupBy(c => c.Group))
+        {
+            var section = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
+            var head = NewRowGrid(new Thickness(14, 0, 18, 10));
+            // Red tick, the name, then a hairline to the right edge: sets the group off from the card above.
+            var title = new DockPanel();
+            var tick = new System.Windows.Shapes.Rectangle { Width = 3, Height = 12, RadiusX = 1.5, RadiusY = 1.5, Fill = (Brush)FindResource("Accent"), Margin = new Thickness(0, 0, 9, 0) };
+            DockPanel.SetDock(tick, Dock.Left);
+            var name = new TextBlock { Text = Tracked(group.Key), Style = (Style)FindResource("GroupHead"), Foreground = (Brush)FindResource("Soft"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(name, Dock.Left);
+            title.Children.Add(tick);
+            title.Children.Add(name);
+            title.Children.Add(new System.Windows.Shapes.Rectangle { Height = 1, Fill = (Brush)FindResource("GlassLine"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 1, 0, 0) });
+            head.Children.Add(title);
+            // The column heading once, over the first group with hotkeys; the column lines up below it.
+            if (hotkeyHead && group.Any(c => c.Kind == CheatKind.Toggle || c.Kind == CheatKind.Action))
+            {
+                hotkeyHead = false;
+                Place(head, new TextBlock { Text = Tracked("Hotkey"), Style = (Style)FindResource("GroupHead"), FontWeight = FontWeights.Normal,
+                    HorizontalAlignment = HorizontalAlignment.Center, ToolTip = HotkeyHelp }, 2);
+            }
+            section.Children.Add(head);
+            // Each group is a glass card with a red light that follows the mouse (MagicCard).
+            var rowsPanel = new StackPanel();
+            foreach (var c in group) rowsPanel.Children.Add(BuildRow(c));
+            section.Children.Add(MagicCard.Wrap(rowsPanel, ((SolidColorBrush)FindResource("Accent")).Color,
+                (Brush)FindResource("Card"), (Brush)FindResource("CardLine")));
+            CheatPanel.Children.Add(section);
+            GroupNav.Items.Add(NavItem(group.Key, section));
+        }
+        Update(cheats);
+    }
+
+    // Small caps label with wide letter spacing (WPF has none, so hair spaces): "Player" -> "P L A Y E R".
+    static string Tracked(string s) => string.Join("\u200A", s.ToUpperInvariant().ToCharArray());
+
+    // Sidebar entry: group name and how many of its cheats are on (hidden at 0).
+    ListBoxItem NavItem(string group, FrameworkElement section)
+    {
+        var count = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Badge"),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var badge = new Border { Background = (Brush)FindResource("Selected"), CornerRadius = new CornerRadius(9), MinWidth = 18, Height = 18, Padding = new Thickness(5, 0, 5, 0), Child = count };
+        badge.SetBinding(VisibilityProperty, new System.Windows.Data.Binding("Text") { Source = count, Converter = new HideWhenZero() });
+        badges[group] = count;
+        var dock = new DockPanel();
+        DockPanel.SetDock(badge, Dock.Right);
+        dock.Children.Add(badge);
+        dock.Children.Add(new TextBlock { Text = group, VerticalAlignment = VerticalAlignment.Center });
+        return new ListBoxItem { Content = dock, Tag = section };
+    }
+
+    sealed class HideWhenZero : System.Windows.Data.IValueConverter
+    {
+        public object Convert(object v, Type t, object p, CultureInfo c) => v is string s && s.Length > 0 && s != "0" ? Visibility.Visible : Visibility.Collapsed;
+        public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+    }
+
+    void GroupNav_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (GroupNav.SelectedItem is ListBoxItem { Tag: FrameworkElement section })
+            GlideTo(ListScroll.VerticalOffset + section.TranslatePoint(new Point(), ListScroll).Y);
+        GroupNav.SelectedItem = null; // a jump, not a mode: the next click on the same group works again
+    }
+
+    // Smooth scrolling (WPF has none): wheel and sidebar jumps set a target, each frame moves a fifth of the way there.
+    double glideTarget = double.NaN;
+
+    void ListScroll_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        // An open drop-down holds the mouse; its list takes the wheel (App.ComboWheel), the page stays put.
+        if (System.Windows.Input.Mouse.Captured is ComboBox { IsDropDownOpen: true }) return;
+        GlideTo((double.IsNaN(glideTarget) ? ListScroll.VerticalOffset : glideTarget) - e.Delta);
+        e.Handled = true;
+    }
+
+    void GlideTo(double offset)
+    {
+        if (double.IsNaN(glideTarget)) CompositionTarget.Rendering += GlideStep;
+        glideTarget = Math.Clamp(offset, 0, ListScroll.ScrollableHeight);
+    }
+
+    void GlideStep(object? sender, EventArgs e)
+    {
+        var off = ListScroll.VerticalOffset;
+        var next = off + (glideTarget - off) * 0.2;
+        if (Math.Abs(glideTarget - next) < 0.5)
+        {
+            next = glideTarget;
+            glideTarget = double.NaN;
+            CompositionTarget.Rendering -= GlideStep;
+        }
+        ListScroll.ScrollToVerticalOffset(next);
+    }
+
+    // Name | input (one shared width, so all inputs line up at the right) | hotkey.
+    static Grid NewRowGrid(Thickness margin)
+    {
+        var grid = new Grid { Margin = margin };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "Input" });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(84) });
+        return grid;
+    }
+
+    // "Max health (saved to character)" -> name "Max health", note "Saved to character".
+    static (string name, string? note) SplitNote(string name)
+    {
+        var i = name.IndexOf(" (", StringComparison.Ordinal);
+        if (i < 0 || !name.EndsWith(')') || name.Length - i <= 3) return (name, null); // "Foo ()": no note
+        var note = name[(i + 2)..^1];
+        return (name[..i], char.ToUpperInvariant(note[0]) + note[1..]);
+    }
+
+    // Button text for an action: "Heal fully" -> "Heal", "Rain on/off" -> "Toggle".
+    // shortcut: derived from the cheat names, which all start with a verb or end in "on/off"; add a verb to CheatInfo if a name doesn't.
+    static (string name, string verb) ActionText(string name) =>
+        name.EndsWith(" on/off", StringComparison.Ordinal) ? (name[..^7], "Toggle") : (name, name.Split(' ')[0]);
+
+    FrameworkElement Label(string name, string? note, string? tip = null)
+    {
+        var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = tip, Background = Brushes.Transparent };
+        panel.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap });
+        if (note != null) panel.Children.Add(new TextBlock { Text = note, FontSize = 11, Foreground = (Brush)FindResource("Dim"), Margin = new Thickness(0, 1, 0, 0) });
+        return panel;
+    }
+
+    void Place(Grid grid, UIElement e, int column, int span = 1)
+    {
+        Grid.SetColumn(e, column);
+        Grid.SetColumnSpan(e, span);
+        grid.Children.Add(e);
+    }
+
+    TextBlock Dim(string text) =>
+        new() { Text = text, FontSize = 11, Foreground = (Brush)FindResource("Dim"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0) };
+
+    static StackPanel Controls() => new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+
+    static readonly Geometry ResetIcon = Geometry.Parse("M2,7 A5,5 0 1 0 3.5,3.5 M3.5,0.5 L3.5,3.5 L6.5,3.5");
+
+    // A pick list from "Label=value" options.
+    static ComboBox Picker(string[] options)
+    {
+        var combo = new ComboBox { MinWidth = 150, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var o in options) combo.Items.Add(o.Split('=')[0]);
+        return combo;
+    }
+
+    static string OptionValue(string option) => option[(option.IndexOf('=') + 1)..];
+
+    // A Number row's option; NaN when it holds no number: it never matches a value and is never sent.
+    static double NumberOption(string option) =>
+        double.TryParse(OptionValue(option), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : double.NaN;
+
+    FrameworkElement BuildRow(CheatInfo c)
+    {
+        var row = new Row();
+        var grid = NewRowGrid(new Thickness(0));
+        var (name, note) = SplitNote(c.Name);
+        switch (c.Kind)
+        {
+            case CheatKind.Toggle:
+                var cb = new CheckBox { Style = (Style)FindResource("RowSwitch"), Content = Label(name, note, c.Tip), MinHeight = 32 };
+                // Checked/Unchecked, not Click: UI Automation's Toggle changes IsChecked without a Click.
+                RoutedEventHandler changed = (_, _) =>
+                {
+                    if (updating) return; // the module's own state report, nothing to send back
+                    SetToggle(c.Id, cb.IsChecked == true);
+                    row.Root.Tag = cb.IsChecked == true ? "on" : null;
+                    CountOn();
+                };
+                cb.Checked += changed;
+                cb.Unchecked += changed;
+                row.Toggle = cb;
+                Place(grid, cb, 0, 2);
+                break;
+
+            case CheatKind.Number:
+                Place(grid, Label(name, note, c.Tip), 0);
+                if (c.Options is { Length: > 0 } values)
+                {
+                    var pick = Picker(values);
+                    pick.HorizontalAlignment = HorizontalAlignment.Right;
+                    pick.SelectionChanged += (_, _) =>
+                    {
+                        if (updating || pick.SelectedIndex < 0 || double.IsNaN(NumberOption(values[pick.SelectedIndex]))) return;
+                        conn?.Send(new Message { Type = "set", CheatId = c.Id, Value = NumberOption(values[pick.SelectedIndex]) });
+                    };
+                    row.Pick = pick;
+                    Place(grid, pick, 1);
+                    break;
+                }
+                var panel = Controls();
+                var digits = new[] { Fmt(c.Min), Fmt(c.Max), Fmt(c.Value) }.Max(s => s.Length) + 2; // room to type a little past the range
+                var box = new TextBox { Width = Math.Max(80, 30 + 9 * digits), Text = Fmt(c.Value), TextAlignment = TextAlignment.Center, /* Right-aligned content scrolls its last digit under the pill edge */ ToolTip = $"{Fmt(c.Min)} to {Fmt(c.Max)}" };
+                var set = new Button { Style = (Style)FindResource("Action"), Content = "Set", Margin = new Thickness(8, 0, 0, 0) };
+                set.Click += (_, _) => SetNumber(c, box);
+                box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) SetNumber(c, box); };
+                panel.Children.Add(Dim($"{Fmt(c.Min)} – {Fmt(c.Max)}"));
+                panel.Children.Add(box);
+                panel.Children.Add(set);
+                if (c.Default is double d)
+                {
+                    var reset = new Button
+                    {
+                        Style = (Style)FindResource("Ghost"), Margin = new Thickness(4, 0, 0, 0), ToolTip = $"Back to {Fmt(d)}",
+                        Content = new System.Windows.Shapes.Path { Data = ResetIcon, Stroke = (Brush)FindResource("Soft"), StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round },
+                    };
+                    System.Windows.Automation.AutomationProperties.SetName(reset, $"Reset to {Fmt(d)}");
+                    reset.Click += (_, _) => { box.Text = Fmt(d); SetNumber(c, box); };
+                    panel.Children.Add(reset);
+                }
+                row.Number = box;
+                Place(grid, panel, 1);
+                break;
+
+            case CheatKind.Info:
+                Place(grid, Label(name, note, c.Tip), 0);
+                row.Lines = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+                Place(grid, row.Lines, 1, 2);
+                break;
+
+            default:
+                var (label, verb) = c.Verbs != null || c.Kind == CheatKind.List ? (name, "") : ActionText(name);
+                Place(grid, Label(label, note, c.Tip), 0);
+                var inputs = Controls();
+                Func<string?> args = () => null;
+                if (c.Kind == CheatKind.List)
+                {
+                    var filter = new TextBox { Width = 110, Tag = "Filter", ToolTip = "Type part of a name", Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 8, 0) };
+                    var list = new ComboBox { Width = 240, VerticalAlignment = VerticalAlignment.Center };
+                    filter.TextChanged += (_, _) => { ShowEntries(row); LoadChildren(c.Id); };
+                    list.SelectionChanged += (_, _) => { if (!updating) LoadChildren(c.Id); };
+                    row.List = list;
+                    row.Filter = filter;
+                    inputs.Children.Add(filter);
+                    inputs.Children.Add(list);
+                }
+                if (c.Options is { Length: > 0 } opts)
+                {
+                    var pick = Picker(opts);
+                    pick.SelectedIndex = 0;
+                    args = () => OptionValue(opts[Math.Max(0, pick.SelectedIndex)]);
+                    inputs.Children.Add(pick);
+                }
+                else if (c.ArgsHint != null)
+                {
+                    var fields = ArgFields.Parse(c.ArgsHint);
+                    var boxes = new List<TextBox>();
+                    foreach (var (fieldLabel, key) in fields)
+                    {
+                        var items = key == "itemId" && itemNames != null;
+                        // The label sits in the box as a placeholder, so the row stays narrow.
+                        var tb = items ? ItemSearch(() => RunAction(c, args)) : new TextBox { Width = key == "name" ? 120 : Math.Max(72, 36 + 8 * fieldLabel.Length), Tag = fieldLabel, ToolTip = fieldLabel };
+                        if (inputs.Children.Count > 0) tb.Margin = new Thickness(8, 0, 0, 0);
+                        if (!items) tb.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) RunAction(c, args); };
+                        boxes.Add(tb);
+                        inputs.Children.Add(tb);
+                    }
+                    args = () => ArgFields.Build(fields.Select(f => f.key).ToArray(), fields.Select((f, i) => ArgText(f.key, boxes[i].Text)).ToArray());
+                }
+                var verbs = c.Verbs ?? (verb.Length > 0 ? new[] { verb } : Array.Empty<string>());
+                for (int v = 0; v < verbs.Length; v++)
+                {
+                    int index = v;
+                    var btn = new Button { Style = (Style)FindResource(v == 0 ? "Action" : typeof(Button)), MinWidth = 76, Content = verbs[v], ToolTip = c.Name, Margin = new Thickness(inputs.Children.Count > 0 ? 8 : 0, 0, 0, 0) };
+                    btn.Click += (_, _) => RunAction(c, args, index, row);
+                    inputs.Children.Add(btn);
+                }
+                Place(grid, inputs, 1);
+                break;
+        }
+
+        if (c.Kind == CheatKind.Toggle || c.Kind == CheatKind.Action)
+        {
+            var hk = new TextBox { Style = (Style)FindResource("KeyBox"), Width = 52, HorizontalAlignment = HorizontalAlignment.Center, Text = Gs.Hotkeys.TryGetValue(c.Id, out var k) ? k : "", ToolTip = HotkeyHelp };
+            hk.LostFocus += (_, _) => SetHotkey(c.Id, hk.Text.Trim());
+            Place(grid, hk, 2);
+        }
+        // Wide controls (lists, info lines, several buttons) go on a second line under the name, outside the shared
+        // input column: in it, one wide row would push every row's name out of view.
+        if (c.Kind == CheatKind.List || c.Kind == CheatKind.Info || c.Verbs is { Length: > 2 })
+        {
+            grid.ColumnDefinitions[1].SharedSizeGroup = null;
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            foreach (FrameworkElement e in grid.Children)
+            {
+                int col = Grid.GetColumn(e);
+                Grid.SetRow(e, col == 0 ? 0 : 1);
+                if (col == 0) Grid.SetColumnSpan(e, 3);
+                if (col == 1) { Grid.SetColumn(e, 0); Grid.SetColumnSpan(e, 2); e.Margin = new Thickness(0, 6, 0, 0); e.HorizontalAlignment = HorizontalAlignment.Left; }
+                if (col == 2) e.Margin = new Thickness(0, 6, 0, 0);
+            }
+        }
+        var brokenNote = new TextBlock { FontSize = 11, Foreground = (Brush)FindResource("Bad"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2), Visibility = Visibility.Collapsed };
+        var body = new StackPanel();
+        body.Children.Add(grid);
+        body.Children.Add(brokenNote);
+        var band = new Border { Style = (Style)FindResource("Row"), Child = body, Margin = new Thickness(0, 0, 0, 2) };
+        row.Root = band;
+        row.Body = grid;
+        row.BrokenNote = brokenNote;
+        rows[c.Id] = row;
+        return band;
+    }
+
+    void RunAction(CheatInfo c, Func<string?> args, int verb = 0, Row? row = null)
+    {
+        string? text;
+        try { text = args(); }
+        catch (ArgumentException ex) { Note($"{c.Name}: {ex.Message}"); return; }
+        string? key = null;
+        if (c.Kind == CheatKind.List && (key = SelectedKey(row!)) == null) { Note($"{c.Name}: pick an entry first."); return; }
+        Note("");
+        conn?.Send(new Message { Type = "action", CheatId = c.Id, Text = text, Value = verb, Key = key });
+    }
+
+    // The item field takes a picked "Name (id)", an ID or a full name; the module gets the ID.
+    string ArgText(string key, string text)
+    {
+        if (key != "itemId" || itemNames == null || text.Trim().Length == 0) return text;
+        return ItemPick.Resolve(text, itemNames)?.ToString(CultureInfo.InvariantCulture)
+            ?? throw new ArgumentException($"no item called \"{text.Trim()}\"; pick one from the list");
+    }
+
+    // Search box: typing lists matching item names below it; arrows and Enter or a click pick one,
+    // Enter with nothing to pick runs the action.
+    TextBox ItemSearch(Action run)
+    {
+        var tb = new TextBox { Width = 170, Tag = "Item name or ID", ToolTip = "Type part of a name, then pick from the list" };
+        var list = new ListBox { MaxHeight = 280, Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
+        var popup = new System.Windows.Controls.Primitives.Popup
+        {
+            PlacementTarget = tb, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, VerticalOffset = 4,
+            StaysOpen = false, AllowsTransparency = true,
+            Child = new Border { Background = new SolidColorBrush(Color.FromRgb(0x16, 0x18, 0x1E)), BorderBrush = (Brush)FindResource("Line"),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(4), MinWidth = 280, Child = list },
+        };
+        bool picking = false;
+        void Pick()
+        {
+            if (list.SelectedItem is not string s) return;
+            picking = true;
+            tb.Text = s;
+            tb.CaretIndex = s.Length;
+            picking = false;
+            popup.IsOpen = false;
+        }
+        tb.TextChanged += (_, _) =>
+        {
+            if (picking) return;
+            var found = ItemPick.Matches(tb.Text, itemNames!, 60);
+            list.ItemsSource = found;
+            list.SelectedIndex = found.Length > 0 ? 0 : -1;
+            popup.IsOpen = found.Length > 0 && tb.IsKeyboardFocused;
+        };
+        tb.PreviewKeyDown += (_, e) =>
+        {
+            var open = popup.IsOpen && list.Items.Count > 0;
+            switch (e.Key)
+            {
+                case System.Windows.Input.Key.Down when open:
+                    list.SelectedIndex = Math.Min(list.Items.Count - 1, list.SelectedIndex + 1);
+                    list.ScrollIntoView(list.SelectedItem);
+                    e.Handled = true;
+                    break;
+                case System.Windows.Input.Key.Up when open:
+                    list.SelectedIndex = Math.Max(0, list.SelectedIndex - 1);
+                    list.ScrollIntoView(list.SelectedItem);
+                    e.Handled = true;
+                    break;
+                case System.Windows.Input.Key.Escape when open:
+                    popup.IsOpen = false;
+                    e.Handled = true;
+                    break;
+                case System.Windows.Input.Key.Enter:
+                    if (open) Pick(); else run();
+                    e.Handled = true;
+                    break;
+            }
+        };
+        list.PreviewMouseLeftButtonUp += (_, _) => Pick();
+        return tb;
+    }
+
+    void Update(CheatInfo[] cheats)
+    {
+        updating = true;
+        foreach (var c in cheats)
+        {
+            if (!rows.TryGetValue(c.Id, out var r)) continue;
+            if (r.Toggle != null)
+            {
+                r.Toggle.IsChecked = c.Value != 0;
+                r.Root.Tag = c.Value != 0 ? "on" : null;
+            }
+            if (r.Number != null && !r.Number.IsKeyboardFocusWithin) r.Number.Text = Fmt(c.Value);
+            if (r.Pick != null && c.Options != null)
+                r.Pick.SelectedIndex = Array.FindIndex(c.Options, o => NumberOption(o) == c.Value);
+            // The reason sits in the row: WPF shows no tooltip on a disabled control.
+            r.Body.IsEnabled = !c.Broken;
+            r.Body.Opacity = c.Broken ? 0.45 : 1;
+            r.BrokenNote.Text = c.Broken ? "Broken: " + (c.Error ?? "the game update changed this cheat's code") : "";
+            r.BrokenNote.Visibility = c.Broken ? Visibility.Visible : Visibility.Collapsed;
+        }
+        CountOn();
+        updating = false;
+    }
+
+    void CountOn()
+    {
+        foreach (var (group, count) in badges)
+            count.Text = rows.Count(r => r.Value.Toggle?.IsChecked == true && infos[r.Key].Group == group).ToString(CultureInfo.InvariantCulture);
+    }
+
+    // Sent on every hello, not once per connection: a Lua game can replace its state (Hades on every save load), and
+    // the module's fresh host starts with everything off. Toggles stay remembered until a state shows them on again.
+    void SendRemembered(Connector c, CheatInfo[] hello)
+    {
+        c.Send(new Message { Type = "hotkeys", Hotkeys = new Dictionary<string, string>(Gs.Hotkeys) });
+        resent = new HashSet<string>(Gs.ToResend(hello));
+        foreach (var id in resent) c.Send(new Message { Type = "set", CheatId = id, Value = 1 });
+    }
+
+    // Toggles switched in the game (hotkeys) are remembered for auto-connect too.
+    void RememberToggles(CheatInfo[] cheats)
+    {
+        bool changed = false;
+        foreach (var c in cheats.Where(c => c.Kind == CheatKind.Toggle && !c.Broken))
+        {
+            if (c.Value != 0) resent.Remove(c.Id);
+            if (c.Value == 0 && !resent.Contains(c.Id)) changed |= Gs.ActiveToggles.Remove(c.Id);
+            else if (!Gs.ActiveToggles.Contains(c.Id))
+            {
+                Gs.ActiveToggles.Add(c.Id);
+                changed = true;
+            }
+        }
+        if (changed) Save();
+    }
+
+    void SetToggle(string id, bool on)
+    {
+        if (updating) return;
+        resent.Remove(id);
+        Gs.ActiveToggles.Remove(id);
+        if (on) Gs.ActiveToggles.Add(id);
+        Save();
+        conn?.Send(new Message { Type = "set", CheatId = id, Value = on ? 1 : 0 });
+    }
+
+    void SetNumber(CheatInfo c, TextBox box)
+    {
+        if (!double.TryParse(box.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
+        {
+            Note($"{c.Name}: not a number.");
+            return;
+        }
+        Note("");
+        if (c.Max > c.Min) v = Math.Clamp(v, c.Min, c.Max); // a Lua row may leave its bounds out (both 0)
+        box.Text = Fmt(v);
+        conn?.Send(new Message { Type = "set", CheatId = c.Id, Value = v });
+    }
+
+    void SetHotkey(string id, string key)
+    {
+        if (key.Length == 0) Gs.Hotkeys.Remove(id); else Gs.Hotkeys[id] = key;
+        Save();
+        conn?.Send(new Message { Type = "hotkeys", Hotkeys = new Dictionary<string, string>(Gs.Hotkeys) });
+    }
+
+    static string Fmt(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+}

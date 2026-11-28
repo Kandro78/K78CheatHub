@@ -1,0 +1,20 @@
+<Project>
+  <!-- Shares Program.cs and the folder with Injector.csproj, so it keeps its own obj64 / bin64 (set before the SDK props). -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>obj64\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin64\</BaseOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>Injector64</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

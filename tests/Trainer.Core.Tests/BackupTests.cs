@@ -1,0 +1,147 @@
+using System.Security.Cryptography;
+using Trainer.Core;
+using Xunit;
+
+public class BackupTests
+{
+    static string Temp() => Scratch.Dir("backup-");
+
+    static string Hash(string dir) => string.Join("|", Directory.GetFiles(dir, "*", SearchOption.AllDirectories).OrderBy(f => f)
+        .Select(f => Path.GetRelativePath(dir, f) + ":" + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)))));
+
+    static GameEntry Entry(params string[] saveDirs) => new GameEntry("Terraria", "Terraria", 105600, "Terraria.Module.dll", "TrainerModule.Entry", saveDirs);
+
+    [Fact]
+    public void Backup_CopiesAndKeepsTen()
+    {
+        var src = Temp();
+        var players = Directory.CreateDirectory(Path.Combine(src, "Players")).FullName;
+        File.WriteAllText(Path.Combine(players, "a.plr"), "player");
+        Directory.CreateDirectory(Path.Combine(players, "a"));
+        File.WriteAllText(Path.Combine(players, "a", "map.map"), "map");
+        var before = Hash(src);
+        var root = Temp();
+
+        string last = "";
+        for (int i = 0; i < 11; i++) last = Backup.Run(Entry(players), root, keep: 10)!;
+
+        var folders = Directory.GetDirectories(Path.Combine(root, "Terraria"));
+        Assert.Equal(10, folders.Length);
+        Assert.Contains(last, folders);
+        Assert.Equal("map", File.ReadAllText(Path.Combine(last, "Players", "a", "map.map")));
+        Assert.Equal(before, Hash(src));
+    }
+
+    [Fact]
+    public void Backup_SameDirNames_KeepsBoth()
+    {
+        // Two Steam accounts: both cloud folders are called "remote".
+        var a = Directory.CreateDirectory(Path.Combine(Temp(), "remote")).FullName;
+        var b = Directory.CreateDirectory(Path.Combine(Temp(), "remote")).FullName;
+        File.WriteAllText(Path.Combine(a, "x.plr"), "a");
+        File.WriteAllText(Path.Combine(b, "x.plr"), "b");
+
+        var folder = Backup.Run(Entry(a, b), Temp())!;
+
+        Assert.Equal("a", File.ReadAllText(Path.Combine(folder, "remote", "x.plr")));
+        Assert.Equal("b", File.ReadAllText(Path.Combine(folder, "remote_2", "x.plr")));
+    }
+
+    [Fact]
+    public void Backup_Failure_LeavesNoPartialFolder()
+    {
+        var src = Temp();
+        var f = Path.Combine(src, "x.plr");
+        File.WriteAllText(f, "x");
+        var root = Temp();
+        using (new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => Backup.Run(Entry(src), root));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(root, "Terraria")));
+    }
+
+    [Fact]
+    public void Backup_NoSourceExists_MakesNoFolder()
+    {
+        var root = Temp();
+        Assert.Null(Backup.Run(Entry(Path.Combine(Temp(), "does-not-exist")), root));
+        Assert.False(Directory.Exists(Path.Combine(root, "Terraria")));
+    }
+
+    [Fact]
+    public void Backup_OncePerGameRun()
+    {
+        var src = Temp();
+        File.WriteAllText(Path.Combine(src, "x.plr"), "x");
+        var root = Temp();
+        var start = DateTime.Now.AddSeconds(-1);
+        Assert.NotNull(Backup.Run(Entry(src), root, since: start));
+        Assert.Null(Backup.Run(Entry(src), root, since: start)); // a reconnect to the same run
+        Assert.NotNull(Backup.Run(Entry(src), root, since: DateTime.Now.AddSeconds(1))); // a later run
+    }
+}
+
+public class SettingsTests
+{
+    [Fact]
+    public void Settings_RoundTrip()
+    {
+        var path = Path.Combine(Scratch.Dir("settings-"), "settings.json");
+        var s = new Settings();
+        var g = s.For("Terraria");
+        g.AutoConnect = false;
+        g.ActiveToggles.Add("god");
+        g.Hotkeys["god"] = "F1";
+        s.Window = new[] { 10.0, 20, 800, 600 };
+        s.Save(path);
+        Assert.Equal(new[] { 10.0, 20, 800, 600 }, Settings.Load(path).Window);
+
+        var back = Settings.Load(path).For("Terraria");
+        Assert.False(back.AutoConnect);
+        Assert.Equal(new[] { "god" }, back.ActiveToggles);
+        Assert.Equal("F1", back.Hotkeys["god"]);
+    }
+
+    // A hello re-sends only remembered toggles it lists (a TWW3 battle hello lacks the campaign ids); the rest stay remembered.
+    [Fact]
+    public void ToResend_OnlyIdsInHello()
+    {
+        var g = new GameSettings();
+        g.ActiveToggles.AddRange(new[] { "camp/god", "battle/god", "gone", "battle/broken" });
+        var hello = new[]
+        {
+            new CheatInfo { Id = "battle/god", Kind = CheatKind.Toggle },
+            new CheatInfo { Id = "battle/broken", Kind = CheatKind.Toggle, Broken = true },
+            new CheatInfo { Id = "battle/other", Kind = CheatKind.Toggle },
+        };
+        Assert.Equal(new[] { "battle/god" }, g.ToResend(hello));
+        Assert.Equal(4, g.ActiveToggles.Count);
+    }
+
+    [Fact]
+    public void Settings_MissingFile_GivesDefaults()
+    {
+        var g = Settings.Load(Path.Combine(Scratch.Dir("settings-"), "settings.json")).For("Terraria");
+        Assert.True(g.AutoConnect);
+        Assert.Empty(g.ActiveToggles);
+    }
+
+    [Fact]
+    public void Settings_OldFileWithoutFields_GivesDefaults()
+    {
+        var path = Path.Combine(Scratch.Dir("settings-"), "settings.json");
+        File.WriteAllText(path, "{\"Games\":{\"Terraria\":{}}}");
+        var g = Settings.Load(path).For("Terraria");
+        Assert.True(g.AutoConnect);
+        Assert.Empty(g.Hotkeys);
+    }
+
+    [Fact]
+    public void Settings_CorruptFile_GivesDefaults_AndKeepsCopy()
+    {
+        var path = Path.Combine(Scratch.Dir("settings-"), "settings.json");
+        File.WriteAllText(path, "{\"Games\":{\"Terr");
+        var g = Settings.Load(path).For("Terraria");
+        Assert.True(g.AutoConnect);
+        Assert.Equal("{\"Games\":{\"Terr", File.ReadAllText(path + ".bad"));
+    }
+}

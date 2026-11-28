@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.20)
+project(SeTargetModule C CXX)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+add_subdirectory(../../src/SeHost sehost)
+add_library(SeTarget.Module SHARED module.cpp)
+target_compile_features(SeTarget.Module PRIVATE cxx_std_17)
+target_compile_definitions(SeTarget.Module PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
+target_link_libraries(SeTarget.Module PRIVATE SeHost)

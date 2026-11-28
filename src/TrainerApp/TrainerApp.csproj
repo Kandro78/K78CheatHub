@@ -1,0 +1,168 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Kandro78CheatHub</AssemblyName>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <HadesModSrc>$(MSBuildThisFileDirectory)..\..\..\Hades CheatMenu\src\</HadesModSrc>
+    <Hades2ModDir>$(MSBuildThisFileDirectory)..\..\..\Hades II CheatMenu\</Hades2ModDir>
+    <TWW3ModDir>$(MSBuildThisFileDirectory)..\..\..\TWW3 CheatMenu\</TWW3ModDir>
+    <IsaacModDir>$(MSBuildThisFileDirectory)..\..\..\cheatmenu\</IsaacModDir>
+    <PZModDir>$(MSBuildThisFileDirectory)..\..\..\Project Zomboid CheatMenu\mod\PZCheatMenu\42\media\lua\client\PZCheatMenu\</PZModDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Trainer.Core\Trainer.Core.csproj" />
+    <!-- Built first, copied next to the app (they are net48, not referenced). -->
+    <ProjectReference Include="..\Injector\Injector.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\Injector\Injector64.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\Games\Terraria\Terraria.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\Games\Underrail\Underrail.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\Games\Bannerlord\Bannerlord.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\Games\GK2\GK2.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\Games\Magicraft\Magicraft.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <!-- net9.0: building the app needs D:\dotnet\dotnet.exe (SDK 9) from now on. -->
+    <ProjectReference Include="..\Games\STS2\STS2.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <!-- net6.0 IL2CPP modules (bepinex route); they compile against the snapshot in lib\il2cpp (machine state, tools\snapshot-il2cpp.ps1). -->
+    <ProjectReference Include="..\Games\VampireSurvivors\VampireSurvivors.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\Games\VampireCrawlers\VampireCrawlers.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <Il2CppGame Include="Vampire Survivors"><Module>VampireSurvivors</Module></Il2CppGame>
+    <Il2CppGame Include="Vampire Crawlers"><Module>VampireCrawlers</Module></Il2CppGame>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Inter (body) and Manrope (headings), SIL OFL; embedded so the app needs no installed fonts. -->
+    <Resource Include="Fonts\*.ttf" />
+    <None Include="..\..\README.md;..\..\LICENSE.txt;..\..\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Always run: CMake builds incrementally, and a stale DLL here would be copied into the app (and the games folders). -->
+  <Target Name="BuildBootstrap" BeforeTargets="Build">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Bootstrap\build.cmd&quot;" />
+  </Target>
+
+  <Target Name="BuildLuaBridge" BeforeTargets="Build">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\LuaBridge\build.cmd&quot;" />
+  </Target>
+
+  <!-- Project Zomboid (jni route): TrainerPZ.jar needs the JDK 21 and the checked stubs; always run, both build incrementally. -->
+  <Target Name="BuildPZ" BeforeTargets="Build">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\PZ\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\JavaBridge\build.cmd&quot;" />
+  </Target>
+
+  <!-- Script-extender family (native route, SeHost): each module's build.cmd (CMake, incremental) on every build, so games\<Game>\
+       never gets a stale DLL. They need the mods' source trees (CommonLib deps, xNVSE/FOSE/F4SE sources) on disk. -->
+  <Target Name="BuildSeModules" BeforeTargets="Build">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Skyrim\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Enderal\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\FNV\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\FO3\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\FO4\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Kenshi\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Settlers4\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Witcher3\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\KCD\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\EU4\build.cmd&quot;" />
+  </Target>
+
+  <!-- IL2CPP games (bepinex route): games\<Game>\ holds only the module and Trainer.Core. The hub copies them into the player's
+       BepInEx\plugins\Kandro78CheatHub (Trainer.Core BepInExPlugin), where they run on BepInEx's own runtime and interop, so
+       nothing generated from the games ships. Everything else there (older builds' runtime copy and interop) goes. -->
+  <Target Name="CopyIl2Cpp" AfterTargets="Build">
+    <ItemGroup>
+      <Il2CppModuleFile Include="..\Games\%(Il2CppGame.Module)\bin\$(Configuration)\net6.0\%(Il2CppGame.Module).Module.dll;..\Games\%(Il2CppGame.Module)\bin\$(Configuration)\net6.0\Trainer.Core.dll">
+        <Game>%(Il2CppGame.Identity)</Game>
+      </Il2CppModuleFile>
+    </ItemGroup>
+    <Copy SourceFiles="@(Il2CppModuleFile)" DestinationFolder="$(OutDir)games\%(Il2CppModuleFile.Game)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <Il2CppStale Include="$(OutDir)games\%(Il2CppGame.Identity)\**\*" />
+      <Il2CppStale Remove="@(Il2CppModuleFile->'$(OutDir)games\%(Game)\%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Delete Files="@(Il2CppStale)" />
+    <RemoveDir Directories="$(OutDir)games\%(Il2CppGame.Identity)\dotnet" />
+  </Target>
+
+  <Target Name="CopyHelpers" AfterTargets="Build">
+    <ItemGroup>
+      <InjectorFiles Include="..\Injector\bin\$(Configuration)\net48\*.*" />
+      <Injector64Files Include="..\Injector\bin64\$(Configuration)\net48\Injector64.*" />
+      <TerrariaModuleFiles Include="..\Games\Terraria\bin\$(Configuration)\net48\*.dll" />
+      <UnderrailModuleFiles Include="..\Games\Underrail\bin\$(Configuration)\net48\*.dll" />
+      <BannerlordModuleFiles Include="..\Games\Bannerlord\bin\$(Configuration)\net48\*.dll" />
+      <GK2ModuleFiles Include="..\Games\GK2\bin\$(Configuration)\net48\*.dll" />
+      <MagicraftModuleFiles Include="..\Games\Magicraft\bin\$(Configuration)\net48\*.dll" />
+      <STS2ModuleFiles Include="..\Games\STS2\bin\$(Configuration)\net9.0\STS2.Module.dll;..\Games\STS2\bin\$(Configuration)\net9.0\STS2.Module.runtimeconfig.json;..\Games\STS2\bin\$(Configuration)\net9.0\Trainer.Core.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(InjectorFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(Injector64Files)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Bootstrap\out\x86\Bootstrap.dll" DestinationFolder="$(OutDir)x86" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Bootstrap\out\x64\Bootstrap.dll" DestinationFolder="$(OutDir)x64" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(TerrariaModuleFiles)" DestinationFolder="$(OutDir)games\Terraria" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UnderrailModuleFiles)" DestinationFolder="$(OutDir)games\Underrail" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(BannerlordModuleFiles)" DestinationFolder="$(OutDir)games\Bannerlord" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(GK2ModuleFiles)" DestinationFolder="$(OutDir)games\Graveyard Keeper 2" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(MagicraftModuleFiles)" DestinationFolder="$(OutDir)games\Magicraft" SkipUnchangedFiles="true" />
+    <!-- STS2 (.NET 9, coreclr route): the module, its runtimeconfig (the bootstrap derives the path from the module) and Trainer.Core; never 0Harmony, sts2 or GodotSharp (the game provides them). -->
+    <Copy SourceFiles="@(STS2ModuleFiles)" DestinationFolder="$(OutDir)games\Slay the Spire 2" SkipUnchangedFiles="true" />
+    <!-- Hades (Lua): the x64 bridge, the shared Lua host, the adapter and the mod's own main.lua and English texts. -->
+    <ItemGroup>
+      <LuaHostFiles Include="..\Lua\*.lua" />
+    </ItemGroup>
+    <Copy SourceFiles="..\LuaBridge\out\x64\LuaBridge.dll;..\Games\HadesLua\bridge.txt" DestinationFolder="$(OutDir)games\Hades" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LuaHostFiles);..\Games\SupergiantLua\rows.lua;..\Games\HadesLua\adapter.lua" DestinationFolder="$(OutDir)games\Hades\lua" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(HadesModSrc)main.lua;$(HadesModSrc)Text\en.sjson" DestinationFolder="$(OutDir)games\Hades\lua\mod" SkipUnchangedFiles="true" />
+    <!-- Hades II (Lua): the same, with the Hades II Cheat Menu's main.lua and its English Hell2Modding text overlay. -->
+    <Copy SourceFiles="..\LuaBridge\out\x64\LuaBridge.dll;..\Games\HadesIILua\bridge.txt" DestinationFolder="$(OutDir)games\Hades II" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LuaHostFiles);..\Games\SupergiantLua\rows.lua;..\Games\HadesIILua\adapter.lua" DestinationFolder="$(OutDir)games\Hades II\lua" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(Hades2ModDir)src\main.lua;$(Hades2ModDir)data\Hell2Modding-SJSON\Text\en\HelpText.en.Kandro78-CheatMenu.sjson" DestinationFiles="$(OutDir)games\Hades II\lua\mod\main.lua;$(OutDir)games\Hades II\lua\mod\en.sjson" SkipUnchangedFiles="true" />
+    <!-- TWW3 (Lua 5.1 exported by Warhammer3.exe): the x64 bridge, the host, the adapter, the TWW3 Cheat Menu's script files
+         and the item/resource lists its tools\build.py generates into its build\ folder (run it once; without them the
+         Items list is empty). -->
+    <ItemGroup>
+      <TWW3ModFiles Include="$(TWW3ModDir)src\pack\script\_lib\mod\*.lua" />
+      <TWW3ModFiles Include="$(TWW3ModDir)build\kandro_cheat_menu_items.lua" Condition="Exists('$(TWW3ModDir)build\kandro_cheat_menu_items.lua')" />
+    </ItemGroup>
+    <Warning Text="TWW3 CheatMenu\build\kandro_cheat_menu_items.lua missing: run its tools\build.py, or the TWW3 Items list stays empty" Condition="!Exists('$(TWW3ModDir)build\kandro_cheat_menu_items.lua')" />
+    <Copy SourceFiles="..\LuaBridge\out\x64\LuaBridge.dll;..\Games\TWW3Lua\bridge.txt" DestinationFolder="$(OutDir)games\Total War WARHAMMER III" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LuaHostFiles);..\Games\TWW3Lua\adapter.lua" DestinationFolder="$(OutDir)games\Total War WARHAMMER III\lua" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(TWW3ModFiles)" DestinationFolder="$(OutDir)games\Total War WARHAMMER III\lua\mod" SkipUnchangedFiles="true" />
+    <!-- Isaac (Lua 5.3 imported from Lua5.3.3r.dll, x86 game): the x86 bridge, the host, the adapter and the Isaac Cheat
+         Menu's main.lua. -->
+    <Copy SourceFiles="..\LuaBridge\out\x86\LuaBridge.dll;..\Games\IsaacLua\bridge.txt" DestinationFolder="$(OutDir)games\The Binding of Isaac Rebirth" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LuaHostFiles);..\Games\IsaacLua\adapter.lua" DestinationFolder="$(OutDir)games\The Binding of Isaac Rebirth\lua" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(IsaacModDir)main.lua" DestinationFolder="$(OutDir)games\The Binding of Isaac Rebirth\lua\mod" SkipUnchangedFiles="true" />
+    <!-- Project Zomboid (Java, x64): the jar and its JavaBridge.dll side by side (Bridge.java loads the DLL from the jar's folder),
+         the host, the adapter and the PZ Cheat Menu's own Core, Actions, SecondChance and Loops (not UI.lua). -->
+    <ItemGroup>
+      <PZMenuFiles Include="$(PZModDir)Core.lua;$(PZModDir)Actions.lua;$(PZModDir)SecondChance.lua;$(PZModDir)Loops.lua" />
+    </ItemGroup>
+    <Copy SourceFiles="..\Games\PZ\out\TrainerPZ.jar;..\JavaBridge\out\x64\JavaBridge.dll" DestinationFolder="$(OutDir)games\Project Zomboid" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LuaHostFiles);..\Games\PZLua\adapter.lua" DestinationFolder="$(OutDir)games\Project Zomboid\lua" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PZMenuFiles)" DestinationFolder="$(OutDir)games\Project Zomboid\lua\PZCheatMenu" SkipUnchangedFiles="true" />
+    <!-- Script-extender family: the module DLL (never its .Test.dll) and, for the CommonLib modules, the mod's English texts
+         (Lang reads them from the module's folder). No Address Library copy: CommonLib reads the game's own
+         Data\SKSE\Plugins\versionlib-1-7-104-0.bin. FNV and FO3 are x86 (the injector picks by the game's bitness). -->
+    <Copy SourceFiles="..\Games\Skyrim\out\x64\Skyrim.Module.dll;..\Games\Skyrim\out\x64\SkyrimCheatMenu_ENGLISH.txt" DestinationFolder="$(OutDir)games\Skyrim Special Edition" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\Enderal\out\x64\Enderal.Module.dll;..\Games\Enderal\out\x64\EnderalCheatMenu_english.txt" DestinationFolder="$(OutDir)games\Enderal Special Edition" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\FNV\out\x86\FNV.Module.dll" DestinationFolder="$(OutDir)games\Fallout New Vegas" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\FO3\out\x86\FO3.Module.dll" DestinationFolder="$(OutDir)games\Fallout 3" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\FO4\out\x64\FO4.Module.dll" DestinationFolder="$(OutDir)games\Fallout 4" SkipUnchangedFiles="true" />
+    <!-- Native family: Kenshi needs both DLLs (the module loads Kenshi.Cheats.dll, a v100 build, from its own folder). -->
+    <Copy SourceFiles="..\Games\Kenshi\out\x64\Kenshi.Module.dll;..\Games\Kenshi\out\x64\Kenshi.Cheats.dll" DestinationFolder="$(OutDir)games\Kenshi" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\Settlers4\out\x86\Settlers4.Module.dll" DestinationFolder="$(OutDir)games\The Settlers 4" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\Witcher3\out\x64\Witcher3.Module.dll" DestinationFolder="$(OutDir)games\The Witcher 3" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance II" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\EU4\out\x64\EU4.Module.dll" DestinationFolder="$(OutDir)games\Europa Universalis IV" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <Compile Include="..\Games\Gothic1Remake\G1RSlotSession.cs" />
+    <Compile Include="..\Games\OblivionRemastered\ORFileSession.cs" />
+  </ItemGroup>
+</Project>
