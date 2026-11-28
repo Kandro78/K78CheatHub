@@ -20,16 +20,35 @@ namespace TrainerModule
 
         public void Start() => new Thread(Loop) { IsBackground = true, Name = "TrainerApp pipe" }.Start();
 
+        // Only the user running the game may connect, never over the network (the default pipe DACL lets Everyone and
+        // anonymous read, so another account could take the one instance). .NET 6+: CurrentUserOnly, remote clients
+        // are refused by default; .NET Framework: an explicit DACL.
+        NamedPipeServerStream Create()
+        {
+            // Asynchronous = overlapped handle, so Send isn't serialized behind the pending ReadLine.
+            // Buffers: with size 0 every write waits for the app to read, which would stall game frames.
+#if NETFRAMEWORK
+            var security = new System.IO.Pipes.PipeSecurity();
+            var user = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
+            security.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.NetworkSid, null),
+                PipeAccessRights.FullControl, System.Security.AccessControl.AccessControlType.Deny));
+            return new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536, security);
+#else
+            return new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 65536, 65536);
+#endif
+        }
+
         void Loop()
         {
             while (true)
             {
+                bool wasConnected = false;
                 try
                 {
-                    // Asynchronous = overlapped handle, so Send isn't serialized behind the pending ReadLine.
-                    // Buffers: with size 0 every write waits for the app to read, which would stall game frames.
-                    using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536);
+                    using var pipe = Create();
                     pipe.WaitForConnection();
+                    wasConnected = true;
                     var utf8 = new UTF8Encoding(false);
                     lock (writeLock) writer = new StreamWriter(pipe, utf8) { AutoFlush = true };
                     received(new Message { Type = "connected" });
@@ -43,8 +62,10 @@ namespace TrainerModule
                 }
                 catch (IOException) { }
                 catch (ObjectDisposedException) { }
+                catch (Exception) { } // e.g. UnauthorizedAccessException when another process holds the name: retry below, never kill the thread
                 lock (writeLock) writer = null;
-                received(new Message { Type = "disconnected" });
+                if (wasConnected) received(new Message { Type = "disconnected" });
+                else Thread.Sleep(1000); // creating or waiting failed before a client came: retry slowly, not in a tight loop
             }
         }
 

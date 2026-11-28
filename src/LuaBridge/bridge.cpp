@@ -318,9 +318,7 @@ static int Init(const char* pipeName)
     if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) { Log(std::string("MH_Initialize ") + MH_StatusToString(st)); return 2; }
     auto unhook = [&]() { for (auto& t : targets) MH_RemoveHook(t.target); AbsHookRemoveAll(); };
     for (auto& t : targets)
-        // LUABRIDGE_ABSJMP=1 takes the fallback path at once (the offline tests run the x64 suite through it).
-        if ((st = GetEnvironmentVariableA("LUABRIDGE_ABSJMP", nullptr, 0) ? MH_ERROR_MEMORY_ALLOC : MH_CreateHook(t.target, t.detour, t.orig)) != MH_OK
-            || (st = MH_EnableHook(t.target)) != MH_OK)
+        if ((st = MH_CreateHook(t.target, t.detour, t.orig)) != MH_OK || (st = MH_EnableHook(t.target)) != MH_OK)
         {
             Log("hook " + t.name + ": " + MH_StatusToString(st));
             if (st == MH_ERROR_MEMORY_ALLOC)

@@ -2,7 +2,7 @@
 
 A trainer for Windows: pick a game, start it through Steam, connect, and switch cheats on and off from the app window or with your own hotkeys.
 
-The hub reuses the cheat code of my cheat-menu mods, but you don't install those mods. It only changes the running game's memory; it never writes into the game folder, and it doesn't touch saves or settings unless a cheat is marked "(saved)". So the game still counts as unmodded.
+The hub reuses the cheat code of my cheat-menu mods, but you don't install those mods. For most games it only changes the running game's memory: no game files are changed, so the game still counts as unmodded. The exceptions are listed under "Good to know".
 
 ![The hub connected to Vampire Survivors](docs/screenshots/hub-vampire-survivors.png)
 
@@ -26,9 +26,9 @@ Your antivirus may flag `Injector.exe` / `Injector64.exe`. They load the cheat m
 1. Pick the game on the left and press **Play**, or start the game yourself.
 2. The hub connects on its own once the game has loaded (or press **Connect**).
 3. Switch cheats on, type values, or pick from the lists. Set a hotkey in the box next to a cheat; hotkeys work only while the game window is in front.
-4. **Disconnect** switches every cheat off again.
+4. **Disconnect** switches every cheat off again. The hub remembers which switches you had on and turns them on again the next time it connects to that game.
 
-On each connect the hub copies the game's save folder to `backups\<game>\<time>` next to the exe (the newest 10 are kept).
+Once per game session the hub copies the game's save folder to `backups\<game>\<time>` next to the exe (the newest 10 are kept; large save folders, like Kingdom Come II's, take disk space). Save files the game holds open are skipped and listed in `skipped.txt`.
 
 ## Games
 
@@ -64,8 +64,13 @@ A game updated past the version listed may refuse to connect (it says why) until
 ## Good to know
 
 - Cheats are single player only and pause in multiplayer.
-- Rows marked "(saved)" change your save on purpose. Everything else is gone when you disconnect or quit.
-- Some games block achievements when you cheat; others don't. The hub doesn't change that either way.
+- Rows marked "(saved)" change your save on purpose. Everything else is gone when you disconnect or quit, with these exceptions:
+  - Vampire Survivors and Vampire Crawlers: the hub's plugin stays in `BepInEx\plugins` until you press **Remove plugin**.
+  - Gothic 1 Remake: the hub talks to the Cheat Menu mod through two save slots, which it deletes when it disconnects.
+  - Oblivion Remastered: two small text files in the Cheat Menu mod's folder carry the commands; they are deleted when the hub disconnects.
+  - Project Zomboid: worlds you play while the hub is connected get the Cheat Menu's small data table in their save.
+  - The Witcher 3: the game keeps its script logging on (as with `-debugscripts`) until you restart it.
+- Achievements: most games block them when you cheat, some don't, and the hub leaves that alone, with two exceptions. Fallout: New Vegas would block Steam achievements after console use, and nearly every cheat there runs a console line, so the hub switches that check off (until you restart the game). Europa Universalis IV: the hub's commands also work in Ironman, and it clears the game's "console used" flag after them.
 - Problems: each game's folder under `games\` holds a log file, and `x86\` / `x64\bootstrap.log` show whether the module started. Please attach them to a bug report.
 
 ## Building

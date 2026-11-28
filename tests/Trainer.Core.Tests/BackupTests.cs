@@ -48,15 +48,21 @@ public class BackupTests
     }
 
     [Fact]
-    public void Backup_Failure_LeavesNoPartialFolder()
+    public void Backup_LockedFile_SkippedAndListed_OthersCopied()
     {
         var src = Temp();
         var f = Path.Combine(src, "x.plr");
         File.WriteAllText(f, "x");
+        File.WriteAllText(Path.Combine(src, "y.plr"), "y");
         var root = Temp();
-        using (new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.ThrowsAny<IOException>(() => Backup.Run(Entry(src), root));
-        Assert.Empty(Directory.GetDirectories(Path.Combine(root, "Terraria")));
+        string? folder;
+        using (new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.None)) // the game holding a save open
+            folder = Backup.Run(Entry(src), root);
+        Assert.NotNull(folder);
+        var copied = Path.Combine(folder!, new DirectoryInfo(src).Name);
+        Assert.True(File.Exists(Path.Combine(copied, "y.plr")));
+        Assert.False(File.Exists(Path.Combine(copied, "x.plr")));
+        Assert.Contains("x.plr", File.ReadAllText(Path.Combine(folder!, "skipped.txt")));
     }
 
     [Fact]

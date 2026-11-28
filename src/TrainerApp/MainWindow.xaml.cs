@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     GameEntry game = Games.All[0]; // the one picked in the list
     GameEntry connGame = Games.All[0]; // the one connected (or connecting): rows, hotkeys and remembered toggles belong to it
     Connector? conn;
+    string connVersion = ""; // the connected game's version from its hello
     int connectedPid, attemptedPid;
     bool connecting, updating;
     Task closing = Task.CompletedTask; // the last connection's switch-off (G1R asks the mod and waits)
@@ -141,6 +142,7 @@ public partial class MainWindow : Window
         if (GameList.SelectedItem is not GameEntry g) return;
         game = g;
         GameTitle.Text = g.Title;
+        VersionText.Text = g == connGame && conn != null ? connVersion : ""; // only the connected game's hello knows its version
         RemoveButton.Visibility = g.ModuleType == "bepinex" ? Visibility.Visible : Visibility.Collapsed;
         AutoConnect.IsChecked = Picked.AutoConnect;
         if (conn != null && g != connGame) Note($"Still connected to {connGame.Title}; its cheats stay on until you disconnect or close it.", error: false);
@@ -253,6 +255,9 @@ public partial class MainWindow : Window
         if (conn is { } c) closing = Task.Run(c.Dispose); // off the UI thread: G1R waits for the mod's answers
         conn = null;
         connectedPid = 0;
+        // the version came from that game's hello: it must not stay under another game's name (seen 2026-11-28)
+        Title = "Kandro78 Cheat Hub";
+        VersionText.Text = connVersion = "";
         CheatPanel.Children.Clear();
         GroupNav.Items.Clear();
         rows.Clear();
@@ -331,7 +336,7 @@ public partial class MainWindow : Window
     void Save()
     {
         try { settings.Save(SettingsPath); }
-        catch (IOException ex) { Note("Settings not saved: " + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note("Settings not saved: " + ex.Message); }
     }
 
     void OnMessage(Message m)
@@ -340,7 +345,7 @@ public partial class MainWindow : Window
         {
             case "hello":
                 Title = $"Kandro78 Cheat Hub - {m.Game} {m.Version}";
-                VersionText.Text = m.Version;
+                VersionText.Text = connVersion = m.Version ?? "";
                 itemNames = m.Items;
                 Build(m.Cheats ?? Array.Empty<CheatInfo>());
                 break;

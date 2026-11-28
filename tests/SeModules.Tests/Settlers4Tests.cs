@@ -73,7 +73,8 @@ public class Settlers4Tests
         Assert.True(code == 0, output);
         var imported = output.Split('\n').Select(l => l.Trim()).Where(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !l.Contains(' '))
             .Select(l => l.ToUpperInvariant()).OrderBy(l => l).ToArray();
-        Assert.Equal(new[] { "KERNEL32.DLL", "USER32.DLL", "VERSION.DLL" }, imported);
+        // ADVAPI32: the pipe's per-user security descriptor (since 1.0.2)
+        Assert.Equal(new[] { "ADVAPI32.DLL", "KERNEL32.DLL", "USER32.DLL", "VERSION.DLL" }, imported);
         // test-only code stays in the test DLL
         var bytes = File.ReadAllBytes(dll);
         foreach (var s in new[] { "se_test", "1.2.3.4" })

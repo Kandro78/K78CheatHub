@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -20,6 +21,7 @@ namespace Trainer.Core
             for (int n = 2; Directory.Exists(target); n++) target = Path.Combine(gameRoot, stamp + "_" + n);
             Directory.CreateDirectory(target);
 
+            var skipped = new List<string>();
             try
             {
                 foreach (var dir in g.SaveDirs.Where(Directory.Exists))
@@ -28,8 +30,9 @@ namespace Trainer.Core
                     var name = new DirectoryInfo(dir).Name;
                     var to = Path.Combine(target, name);
                     for (int n = 2; Directory.Exists(to); n++) to = Path.Combine(target, name + "_" + n);
-                    CopyDir(dir, to);
+                    CopyDir(dir, to, skipped);
                 }
+                if (skipped.Count > 0) File.WriteAllLines(Path.Combine(target, "skipped.txt"), skipped);
             }
             catch
             {
@@ -42,11 +45,17 @@ namespace Trainer.Core
             return target;
         }
 
-        static void CopyDir(string from, string to)
+        // A file the game holds open (or one the user can't read) is skipped, not fatal: one locked file must not block
+        // the connect. Skipped files are listed in skipped.txt in the backup folder.
+        static void CopyDir(string from, string to, List<string> skipped)
         {
             Directory.CreateDirectory(to);
-            foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
-            foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
+            foreach (var f in Directory.GetFiles(from))
+            {
+                try { File.Copy(f, Path.Combine(to, Path.GetFileName(f))); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { skipped.Add(f + "  (" + e.Message.Trim() + ")"); }
+            }
+            foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)), skipped);
         }
     }
 }

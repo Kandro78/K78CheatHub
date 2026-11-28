@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -58,9 +59,11 @@ namespace Trainer.Core
                 using var f = File.OpenRead(path);
                 return (Settings?)Serializer.ReadObject(f) ?? new Settings();
             }
-            catch (SerializationException)
+            catch (Exception e) when (e is SerializationException or IOException or UnauthorizedAccessException)
             {
-                File.Copy(path, path + ".bad", true); // keep the broken file; the next save overwrites settings.json
+                // Keep the broken or unreadable file; the next save overwrites settings.json. An unreadable file must not
+                // crash the app at start (before any window can show the error).
+                try { File.Copy(path, path + ".bad", true); } catch (Exception c) when (c is IOException or UnauthorizedAccessException) { }
                 return new Settings();
             }
         }

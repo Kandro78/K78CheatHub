@@ -74,7 +74,7 @@
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
             <!-- Ko-fi's own dark "Support me on Ko-fi" button (brand assets, 2x PNG); slightly dimmed until hovered. Opens the browser, never a pop-up. -->
             <Button Click="Support_Click" Cursor="Hand" Margin="0,0,18,0" VerticalAlignment="Center" Focusable="True"
-                    ToolTip="Like the hub? Support my mods on Ko-fi (opens ko-fi.com/kandro78 in your browser)."
+                    ToolTip="Like the hub? Support my work on Ko-fi (opens ko-fi.com/kandro78 in your browser)."
                     AutomationProperties.Name="Support me on Ko-fi">
               <Button.Template>
                 <ControlTemplate TargetType="Button">

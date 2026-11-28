@@ -20,6 +20,8 @@ namespace
     std::vector<Patch> g_patches;
 
     // Suspends every other thread of this process; a thread whose RIP lies in [from, from+len) moves to `to` + offset.
+    // Every handle is opened (and the vector filled) BEFORE the first thread is suspended: a suspended thread may hold
+    // the heap lock, so nothing may allocate once suspending starts (as MinHook's own Freeze does).
     std::vector<HANDLE> Freeze(unsigned char* from, size_t len, unsigned char* to)
     {
         std::vector<HANDLE> out;
@@ -30,25 +32,26 @@ namespace
         for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te))
         {
             if (te.th32OwnerProcessID != GetCurrentProcessId() || te.th32ThreadID == GetCurrentThreadId()) continue;
-            HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT, FALSE, te.th32ThreadID);
-            if (!h) continue;
-            if (SuspendThread(h) == (DWORD)-1) { CloseHandle(h); continue; }
+            if (HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT, FALSE, te.th32ThreadID)) out.push_back(h);
+        }
+        CloseHandle(snap);
+        for (HANDLE& h : out) // no allocation from here on
+        {
+            if (SuspendThread(h) == (DWORD)-1) { CloseHandle(h); h = nullptr; continue; }
             CONTEXT c{}; c.ContextFlags = CONTEXT_CONTROL;
             if (GetThreadContext(h, &c) && c.Rip >= (DWORD64)from && c.Rip < (DWORD64)(from + len))
             {
                 c.Rip = (DWORD64)to + (c.Rip - (DWORD64)from);
                 SetThreadContext(h, &c);
             }
-            out.push_back(h);
         }
-        CloseHandle(snap);
 #endif
         return out;
     }
 
     void Unfreeze(std::vector<HANDLE>& threads)
     {
-        for (HANDLE h : threads) { ResumeThread(h); CloseHandle(h); }
+        for (HANDLE h : threads) if (h) { ResumeThread(h); CloseHandle(h); }
         threads.clear();
     }
 }
