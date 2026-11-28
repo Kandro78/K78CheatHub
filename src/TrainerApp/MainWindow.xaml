@@ -72,6 +72,20 @@
               BorderBrush="{StaticResource GlassLine}" BorderThickness="1" Padding="24,12,12,12">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Ko-fi's own dark "Support me on Ko-fi" button (brand assets, 2x PNG); slightly dimmed until hovered. Opens the browser, never a pop-up. -->
+            <Button Click="Support_Click" Cursor="Hand" Margin="0,0,18,0" VerticalAlignment="Center" Focusable="True"
+                    ToolTip="Like the hub? Support my mods on Ko-fi (opens ko-fi.com/kandro78 in your browser)."
+                    AutomationProperties.Name="Support me on Ko-fi">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Image x:Name="Img" Source="Images/kofi-support-dark.png" Height="30" Opacity="0.8" RenderOptions.BitmapScalingMode="HighQuality"/>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Img" Property="Opacity" Value="1"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Img" Property="Opacity" Value="1"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+            </Button>
             <CheckBox x:Name="AutoConnect" Content="Auto-connect" Margin="0,0,16,0" Click="AutoConnect_Click"/>
             <!-- BepInEx games only: deletes the hub's plugin folder from the game (the game must be closed). -->
             <Button x:Name="RemoveButton" Content="Remove plugin" Height="36" Margin="0,0,8,0" Visibility="Collapsed" Click="Remove_Click"

@@ -299,6 +299,13 @@ public partial class MainWindow : Window
         _ = Connect(p.Id);
     }
 
+    // The header's Ko-fi button: opens the page in the default browser.
+    void Support_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("https://ko-fi.com/kandro78") { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show(this, "Couldn't open the browser: " + ex.Message, "Kandro78 Cheat Hub"); }
+    }
+
     // The game must be closed: it holds the plugin's DLLs while running. Auto-connect is switched off, or the next game
     // start would put the plugin straight back.
     void Remove_Click(object sender, RoutedEventArgs e)

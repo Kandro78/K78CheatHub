@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Kandro78CheatHub</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <HadesModSrc>$(MSBuildThisFileDirectory)..\..\..\Hades CheatMenu\src\</HadesModSrc>
     <Hades2ModDir>$(MSBuildThisFileDirectory)..\..\..\Hades II CheatMenu\</Hades2ModDir>
     <TWW3ModDir>$(MSBuildThisFileDirectory)..\..\..\TWW3 CheatMenu\</TWW3ModDir>
@@ -37,6 +37,7 @@
   <ItemGroup>
     <!-- Inter (body) and Manrope (headings), SIL OFL; embedded so the app needs no installed fonts. -->
     <Resource Include="Fonts\*.ttf" />
+    <Resource Include="Images\*.png" />
     <None Include="..\..\README.md;..\..\LICENSE.txt;..\..\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 

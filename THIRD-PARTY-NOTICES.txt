@@ -6,6 +6,9 @@ Fallout 4 modules come from xNVSE, FOSE and F4SE (https://github.com/xNVSE/NVSE,
 https://fose.silverlock.org, https://f4se.silverlock.org) by their respective
 authors, used as in plugins for those script extenders. Not affiliated with them.
 
+The "Support me on Ko-fi" button image is Ko-fi's own artwork from its brand assets
+(https://more.ko-fi.com/brand-assets); Ko-fi and its logo belong to Ko-fi Labs.
+
 All game names are trademarks of their owners. This software is not affiliated
 with or endorsed by any game publisher or developer.
 
