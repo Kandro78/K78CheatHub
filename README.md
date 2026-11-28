@@ -76,4 +76,4 @@ The game modules compile code from my cheat-menu mods, whose sources are not pub
 
 Copyright (c) 2026 Kandro78. All rights reserved; see [LICENSE.txt](LICENSE.txt). Third-party parts keep their own licenses: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
-If you'd like to support my mods: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
+If you'd like to support my work: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
