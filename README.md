@@ -4,6 +4,10 @@ A trainer for Windows: pick a game, start it through Steam, connect, and switch 
 
 The hub reuses the cheat code of my cheat-menu mods, but you don't install those mods. It only changes the running game's memory; it never writes into the game folder, and it doesn't touch saves or settings unless a cheat is marked "(saved)". So the game still counts as unmodded.
 
+![The hub connected to Vampire Survivors](docs/screenshots/hub-vampire-survivors.png)
+
+![The hub connected to Skyrim Special Edition: item and spell lists](docs/screenshots/hub-skyrim.png)
+
 ## Requirements
 
 - Windows 10 or 11, 64-bit.
