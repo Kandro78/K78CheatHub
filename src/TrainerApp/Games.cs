@@ -91,6 +91,11 @@ static class Games
         new("Europa Universalis IV", "eu4", 236850, "EU4.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Paradox Interactive", "Europa Universalis IV", "save games") },
             injectAfterSeconds: 30, method: "trainer_start"),
+        // DAOrigins.exe build 21245176 (x86): the DAO Cheat Menu's game script and item database through the engine's runscript,
+        // no mod (refused while the mod's bin_ship\\dinput8.dll is installed). Items need the game restarted once after the first connect.
+        new("Dragon Age Origins", "DAOrigins", 47810, "DAO.Module.dll", "native",
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BioWare", "Dragon Age", "Characters") },
+            injectAfterSeconds: 10, method: "trainer_start", title: "Dragon Age: Origins"),
         // No injection (update 1.1 quits on injected code, and THQ's policy bans it): the app drives the G1R Cheat Menu mod
         // (2.8.0+) through two save slots it polls (G1RSlotSession). Route "g1rslot"; the module and method fields are unused.
         new("Gothic 1 Remake", "G1R-Win64-Shipping", 1297900, "", "g1rslot",

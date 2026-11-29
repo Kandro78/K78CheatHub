@@ -32,5 +32,6 @@
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\Witcher3\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\KCD\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\EU4\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\DAO\build.cmd&quot;" />
   </Target>
 </Project>

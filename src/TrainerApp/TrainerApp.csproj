@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Kandro78CheatHub</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <HadesModSrc>$(MSBuildThisFileDirectory)..\..\..\Hades CheatMenu\src\</HadesModSrc>
     <Hades2ModDir>$(MSBuildThisFileDirectory)..\..\..\Hades II CheatMenu\</Hades2ModDir>
     <TWW3ModDir>$(MSBuildThisFileDirectory)..\..\..\TWW3 CheatMenu\</TWW3ModDir>
@@ -69,6 +69,7 @@
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Witcher3\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\KCD\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\EU4\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\DAO\build.cmd&quot;" />
   </Target>
 
   <!-- IL2CPP games (bepinex route): games\<Game>\ holds only the module and Trainer.Core. The hub copies them into the player's
@@ -158,6 +159,7 @@
     <Copy SourceFiles="..\Games\Kenshi\out\x64\Kenshi.Module.dll;..\Games\Kenshi\out\x64\Kenshi.Cheats.dll" DestinationFolder="$(OutDir)games\Kenshi" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\Settlers4\out\x86\Settlers4.Module.dll" DestinationFolder="$(OutDir)games\The Settlers 4" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\Witcher3\out\x64\Witcher3.Module.dll" DestinationFolder="$(OutDir)games\The Witcher 3" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\DAO\out\x86\DAO.Module.dll" DestinationFolder="$(OutDir)games\Dragon Age Origins" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance II" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\EU4\out\x64\EU4.Module.dll" DestinationFolder="$(OutDir)games\Europa Universalis IV" SkipUnchangedFiles="true" />
