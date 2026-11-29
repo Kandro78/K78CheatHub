@@ -33,7 +33,7 @@ public class GamesTests
         Assert.Equal(appId, g.SteamAppId);
         Assert.Equal("bepinex", g.ModuleType);
         Assert.Equal(dll, g.ModuleDll);
-        Assert.Equal(30, g.InjectAfter.TotalSeconds);
+        Assert.InRange(g.InjectAfter.TotalSeconds, 3, 30); // measured per game (Games.cs)
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class GamesTests
         Assert.Equal("native", g.ModuleType);
         Assert.Equal("trainer_start", g.Method);
         Assert.Equal(dll, g.ModuleDll);
-        Assert.Equal(30, g.InjectAfter.TotalSeconds);
+        Assert.InRange(g.InjectAfter.TotalSeconds, 3, 30); // measured per game (Games.cs)
         Assert.NotEmpty(g.SaveDirs);
     }
 
@@ -72,7 +72,7 @@ public class GamesTests
         Assert.Equal("native", g.ModuleType);
         Assert.Equal("trainer_start", g.Method);
         Assert.Equal(dll, g.ModuleDll);
-        Assert.Equal(30, g.InjectAfter.TotalSeconds);
+        Assert.InRange(g.InjectAfter.TotalSeconds, 3, 30); // measured per game (Games.cs)
         Assert.NotEmpty(g.SaveDirs);
     }
 

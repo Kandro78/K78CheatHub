@@ -19,17 +19,39 @@ public class BackupTests
         File.WriteAllText(Path.Combine(players, "a.plr"), "player");
         Directory.CreateDirectory(Path.Combine(players, "a"));
         File.WriteAllText(Path.Combine(players, "a", "map.map"), "map");
-        var before = Hash(src);
+        var mapDir = Path.Combine(players, "a");
+        var before = Hash(mapDir);
         var root = Temp();
 
         string last = "";
-        for (int i = 0; i < 11; i++) last = Backup.Run(Entry(players), root, keep: 10)!;
+        for (int i = 0; i < 11; i++)
+        {
+            File.WriteAllText(Path.Combine(players, "a.plr"), "player" + i); // a save between connects: a new backup each time
+            last = Backup.Run(Entry(players), root, keep: 10)!;
+            Assert.NotNull(last);
+        }
 
         var folders = Directory.GetDirectories(Path.Combine(root, "Terraria"));
         Assert.Equal(10, folders.Length);
         Assert.Contains(last, folders);
         Assert.Equal("map", File.ReadAllText(Path.Combine(last, "Players", "a", "map.map")));
-        Assert.Equal(before, Hash(src));
+        Assert.Equal("player10", File.ReadAllText(Path.Combine(last, "Players", "a.plr")));
+        Assert.Equal(before, Hash(mapDir)); // only read
+    }
+
+    [Fact]
+    public void Backup_UnchangedSaves_NoSecondCopy_ChangedSaves_NewCopy()
+    {
+        var src = Temp();
+        File.WriteAllText(Path.Combine(src, "x.plr"), "x");
+        var root = Temp();
+        Assert.NotNull(Backup.Run(Entry(src), root));
+        Assert.Null(Backup.Run(Entry(src), root)); // same files, sizes, times
+        File.WriteAllText(Path.Combine(src, "x.plr"), "xy"); // the game saved
+        Assert.NotNull(Backup.Run(Entry(src), root));
+        File.WriteAllText(Path.Combine(src, "y.plr"), "y"); // a new save file
+        Assert.NotNull(Backup.Run(Entry(src), root));
+        Assert.Equal(3, Directory.GetDirectories(Path.Combine(root, "Terraria")).Length);
     }
 
     [Fact]
@@ -82,6 +104,7 @@ public class BackupTests
         var start = DateTime.Now.AddSeconds(-1);
         Assert.NotNull(Backup.Run(Entry(src), root, since: start));
         Assert.Null(Backup.Run(Entry(src), root, since: start)); // a reconnect to the same run
+        File.WriteAllText(Path.Combine(src, "x.plr"), "xy"); // played and saved before the next run
         Assert.NotNull(Backup.Run(Entry(src), root, since: DateTime.Now.AddSeconds(1))); // a later run
     }
 }

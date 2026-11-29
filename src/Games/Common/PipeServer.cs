@@ -28,6 +28,10 @@ namespace TrainerModule
             // Asynchronous = overlapped handle, so Send isn't serialized behind the pending ReadLine.
             // Buffers: with size 0 every write waits for the app to read, which would stall game frames.
 #if NETFRAMEWORK
+            // Unity's Mono (GK2, Magicraft) can't create a pipe with a PipeSecurity: every attempt threw and the module
+            // never opened its pipe (1.0.2, found 2026-11-29). There the default security stays, as before 1.0.2.
+            if (Type.GetType("Mono.Runtime") != null)
+                return new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536);
             var security = new System.IO.Pipes.PipeSecurity();
             var user = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
             security.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));

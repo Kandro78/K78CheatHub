@@ -1,13 +1,13 @@
-// Witcher3.Module.dll: The Witcher 3 (Steam, witcher3.exe 5.0 build 1090142, bin\x64_dx12) rows on SeHost, injected after
+// Witcher3.Module.dll: The Witcher 3 (Steam, witcher3.exe 5.0.0.1145604, bin\x64_dx12) rows on SeHost, injected after
 // the game started; no launch options and no game files touched. The rows run vanilla console exec functions (god(),
 // addmoney(n), ...) through the engine's own command runner, the one its script debug port uses for "Remote" commands:
-//   RUN  (RVA 0x24DBA50) bool Run(void*, const String* command, String* log)  -- runs one console line, returns the
+//   RUN  (RVA 0x24ED0F0) bool Run(void*, const String* command, String* log)  -- runs one console line, returns the
 //        LogChannel lines it printed in *log (the debug port answers with them); rcx is not read.
-//   FREE (RVA 0x0BCB6F0) the engine's free, for the log string's buffer.
-//   FRAME (RVA 0x2251EB0) the engine tick (this, float dt): it runs the debug port's queued commands through RUN on the
+//   FREE (RVA 0x0BCC4D0) the engine's free, for the log string's buffer.
+//   FRAME (RVA 0x225F160) the engine tick (this, float dt): it runs the debug port's queued commands through RUN on the
 //        main thread when the port is open (-net); the host runs before it, also on the main thread.
-// String = { char* data; uint32 size incl. the 0 }. Found 2026-11-21 from the "Spam: Command executed without errors" reply
-// code (RVA 0x24DC320) in this exe; every site is checked byte for byte before anything is hooked.
+// String = { char* data; uint32 size incl. the 0 }. First found 2026-11-21 (build 1090142) from the "Spam: Command executed
+// without errors" reply code; every site is checked byte for byte before anything is hooked.
 #include "host.h"
 #include <windows.h>
 #include <cstdint>
@@ -20,19 +20,25 @@ namespace
     using RunFn = bool(__fastcall*)(void*, const GString*, GString*);
     using FreeFn = void(__fastcall*)(void*);
 
+    // witcher3.exe 5.0.0.1145604 (Steam update of 2026-11-26, Steam build 26940956). Found 2026-11-29 in the new exe:
+    // RUN and FREE from the debug port's reply code (RVA 0x24ED9A2: "Spam: Command executed without errors" / "Warn:
+    // Failed to process command" chosen by RUN's result, the reply buffer freed with FREE), RELOAD by its unchanged
+    // prologue 0x700 before RUN, FRAME as the function whose chained chunk calls RELOAD(engine+0x105618) (unchanged
+    // prologue), FLAGREAD by its unchanged code. 1090142 (the build before) was at 0x2251EB0/0x24DBA50/0xBCB6F0/
+    // 0x27BD6FF/0x24DB350, scripting pointer 0x5A7BA70.
     struct Site { uint32_t rva; unsigned char bytes[16]; };
-    constexpr Site FRAME{ 0x2251EB0, { 0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8B, 0xEC, 0x48, 0x83, 0xEC, 0x58 } };
-    constexpr Site RUN{ 0x24DBA50, { 0x48, 0x8B, 0xC4, 0x55, 0x41, 0x56, 0x48, 0x8B, 0xEC, 0x48, 0x83, 0xEC, 0x78, 0x48, 0x8B, 0x0D } };
-    constexpr Site FREE{ 0x0BCB6F0, { 0x48, 0x83, 0xEC, 0x38, 0x4C, 0x8B, 0xC9, 0x48, 0x89, 0x4C, 0x24, 0x20, 0x48, 0x8B, 0x0D, 0xB5 } };
-    // Script log lines are only produced in -debugscripts mode: the scripting system's constructor (RVA 0x270D3xx) sets
-    // byte +0x17C to 1 when the option is missing. Its pointer lives at RVA 0x5A7BA70; this site (a reader of the flag,
-    // RVA 0x27BD6FF: mov rax,[rip+0x32BE36A] ... cmp byte [rax+0x17C],0) checks both the global and the offset.
-    constexpr Site FLAGREAD{ 0x27BD6FF, { 0x48, 0x8B, 0x05, 0x6A, 0xE3, 0x2B, 0x03, 0x49, 0x8D, 0x68, 0x10, 0x4D, 0x8B, 0xF0, 0x4C, 0x8B } };
-    constexpr uint32_t SCRIPTING = 0x5A7BA70, NODEBUG = 0x17C;
+    constexpr Site FRAME{ 0x225F160, { 0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8B, 0xEC, 0x48, 0x83, 0xEC, 0x58 } };
+    constexpr Site RUN{ 0x24ED0F0, { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x48, 0x89, 0x7C, 0x24, 0x18, 0x4C } };
+    constexpr Site FREE{ 0x0BCC4D0, { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B, 0xD9, 0x48, 0x89, 0x4C } };
+    // Script log lines are only produced in -debugscripts mode: the scripting system's constructor sets byte +0x17C to 1
+    // when the option is missing. Its pointer lives at RVA 0x5AF8490; this site (a reader of the flag, RVA 0x27D48BF:
+    // mov rax,[rip+0x3323BCA] ... cmp byte [rax+0x17C],0) checks both the global and the offset.
+    constexpr Site FLAGREAD{ 0x27D48BF, { 0x48, 0x8B, 0x05, 0xCA, 0x3B, 0x32, 0x03, 0x49, 0x8D, 0x68, 0x10, 0x4D, 0x8B, 0xF0, 0x4C, 0x8B } };
+    constexpr uint32_t SCRIPTING = 0x5AF8490, NODEBUG = 0x17C;
     // The flag is read when scripts COMPILE (calls to Log/LogChannel are dropped while it is 1), so after clearing it the
-    // scripts must be compiled again. The engine tick calls RELOAD(engine+0x105610) every frame; byte +0x15 of that object
+    // scripts must be compiled again. The engine tick calls RELOAD(engine+0x105618) every frame; byte +0x15 of that object
     // is the debug port's "scripts reload" request (the same recompile the port's hot reload does, ~1 s in play).
-    constexpr Site RELOAD{ 0x24DB350, { 0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x48, 0x89, 0x7C, 0x24, 0x20, 0x55 } };
+    constexpr Site RELOAD{ 0x24EC9F0, { 0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x48, 0x89, 0x7C, 0x24, 0x20, 0x55 } };
 
     BYTE* Base() { return (BYTE*)GetModuleHandleW(nullptr); }
 
@@ -44,7 +50,7 @@ namespace
             if (s->rva + sizeof s->bytes > nt->OptionalHeader.SizeOfImage || memcmp(base + s->rva, s->bytes, sizeof s->bytes) != 0)
             {
                 char t[96];
-                sprintf_s(t, "witcher3.exe is not 5.0 build 1090142 (bytes at 0x%X differ)", s->rva);
+                sprintf_s(t, "witcher3.exe is not 5.0.0.1145604 (bytes at 0x%X differ)", s->rva);
                 return t;
             }
         return "";
@@ -300,7 +306,7 @@ se::Game W3Make()
 {
     se::Game g;
     g.name = "The Witcher 3";
-    g.version = [] { return std::string("5.0 build 1090142"); };
+    g.version = [] { return std::string("5.0.0.1145604"); };
     g.state = State;
     g.rows = MakeRows();
     g.frame = { { "logging", { "*" }, [](const std::string&) { EnableLogs(); } },

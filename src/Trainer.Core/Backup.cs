@@ -8,14 +8,22 @@ namespace Trainer.Core
     public static class Backup
     {
         // Copies each save dir into backupsRoot\<game>\<timestamp>\<dir name>[_n]\, keeps the newest `keep`.
-        // Only reads the sources. Null when there's nothing to back up, or a backup was already made since `since` (this
-        // game run's start): reconnects to one run then don't rotate the backups from before it out.
+        // Only reads the sources. Null when there's nothing to back up, a backup was already made since `since` (this
+        // game run's start: reconnects to one run then don't rotate the backups from before it out), or the saves are
+        // unchanged since the newest backup (its manifest.txt matches).
         public static string? Run(GameEntry g, string backupsRoot, int keep = 10, DateTime? since = null)
         {
             if (!g.SaveDirs.Any(Directory.Exists)) return null;
             var gameRoot = Path.Combine(backupsRoot, g.Name);
             if (since is DateTime start && Directory.Exists(gameRoot)
                 && Directory.GetDirectories(gameRoot).Any(d => Directory.GetCreationTime(d) >= start)) return null;
+            // Nothing changed since the newest backup (same files, sizes and write times): copying again would only
+            // push an older, different backup out of the kept ones (and KCD2 copies ~1 GB each time).
+            var manifest = Manifest(g);
+            var newest = Directory.Exists(gameRoot)
+                ? Directory.GetDirectories(gameRoot).OrderByDescending(d => Directory.GetCreationTimeUtc(d)).ThenByDescending(d => d, StringComparer.Ordinal).FirstOrDefault() : null;
+            var newestManifest = newest == null ? null : Path.Combine(newest, ManifestFile);
+            if (newestManifest != null && File.Exists(newestManifest) && File.ReadAllText(newestManifest) == manifest) return null;
             var stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff");
             var target = Path.Combine(gameRoot, stamp);
             for (int n = 2; Directory.Exists(target); n++) target = Path.Combine(gameRoot, stamp + "_" + n);
@@ -33,6 +41,7 @@ namespace Trainer.Core
                     CopyDir(dir, to, skipped);
                 }
                 if (skipped.Count > 0) File.WriteAllLines(Path.Combine(target, "skipped.txt"), skipped);
+                File.WriteAllText(Path.Combine(target, ManifestFile), manifest);
             }
             catch
             {
@@ -43,6 +52,25 @@ namespace Trainer.Core
             foreach (var old in Directory.GetDirectories(gameRoot).OrderByDescending(d => Directory.GetCreationTimeUtc(d)).ThenByDescending(d => d, StringComparer.Ordinal).Skip(keep))
                 Directory.Delete(old, true);
             return target;
+        }
+
+        const string ManifestFile = "manifest.txt";
+
+        // One line per save file: source folder index, relative path, size, last write time (UTC ticks).
+        static string Manifest(GameEntry g)
+        {
+            var sb = new System.Text.StringBuilder();
+            int i = 0;
+            foreach (var dir in g.SaveDirs.Where(Directory.Exists))
+            {
+                foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                {
+                    var fi = new FileInfo(f);
+                    sb.Append(i).Append('|').Append(f.Substring(dir.Length)).Append('|').Append(fi.Length).Append('|').Append(fi.LastWriteTimeUtc.Ticks).Append('\n');
+                }
+                i++;
+            }
+            return sb.ToString();
         }
 
         // A file the game holds open (or one the user can't read) is skipped, not fatal: one locked file must not block

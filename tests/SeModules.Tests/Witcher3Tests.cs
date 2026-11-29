@@ -38,7 +38,7 @@ public class Witcher3Tests
     public void W3_StartRefusesOnStandIn()
     {
         using var t = StartOnStandIn(Out, "Witcher3.Module.dll", "-> 2");
-        Assert.Contains("is not 5.0 build 1090142", t.ModuleLog);
+        Assert.Contains("is not 5.0.0.1145604", t.ModuleLog);
         Assert.DoesNotContain("hooked", t.ModuleLog);
         Assert.NotEqual(0xE9, t.Info()["byte"]);
         Assert.False(t.Process.HasExited);

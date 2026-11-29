@@ -53,7 +53,7 @@ Once per game session the hub copies the game's save folder to `backups\<game>\<
 | Fallout 4 | Start through Steam, without F4SE (game version 1.11.240). |
 | Kenshi | Steam version 1.0.68, without RE_Kenshi. |
 | The Settlers 4: History Edition | Needs Settlers United's S4ModApi 2.3.2; the Cheat Menu .asi off. Single player only. |
-| The Witcher 3 | Game version 5.0 (no launch options needed). |
+| The Witcher 3 | The current Steam version (update of 26 November 2026). No launch options needed. |
 | Kingdom Come: Deliverance I and II | - |
 | Europa Universalis IV | Version 1.37.5. Works in Ironman, not in multiplayer. |
 | Gothic 1 Remake | Needs the G1R Cheat Menu mod (2.8.0 or newer) enabled in the game's Mods menu. |

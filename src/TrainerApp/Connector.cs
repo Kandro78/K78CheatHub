@@ -24,9 +24,14 @@ sealed class Connector : IDisposable
 
     public static string AppDir => AppContext.BaseDirectory;
 
+    // The save backup started by ConnectAsync; it runs beside the injection (only reads the saves), so a large save
+    // folder (KCD2 ~1 GB) no longer delays the connect. The window reports a failure as a note.
+    public Task BackupTask { get; private set; } = Task.CompletedTask;
+
     public async Task ConnectAsync(GameEntry g, int pid, string backupsRoot)
     {
-        await Task.Run(() => Backup.Run(g, backupsRoot, since: StartTime(pid)));
+        var since = StartTime(pid);
+        BackupTask = Task.Run(() => Backup.Run(g, backupsRoot, since: since));
 
         if (g.ModuleType == "g1rslot")
         {

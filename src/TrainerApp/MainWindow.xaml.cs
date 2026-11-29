@@ -187,20 +187,30 @@ public partial class MainWindow : Window
     {
         if (conn != null)
         {
-            if (Alive(connectedPid)) { if (tick) RequestLists(info: true); return; }
+            if (Alive(connectedPid)) { Fast(false); if (tick) RequestLists(info: true); return; }
             Disconnect(); // the connected game exited (G1R's slot route has no pipe to notice it)
         }
-        if (connecting) return;
+        if (connecting) { Fast(false); return; }
         using var p = Running();
         if (p == null)
         {
+            Fast(false);
             // A listed game that just started (or was running when the app opened): show that one.
             if (tick && NewlyRunning() is { } other) { GameSearch.Clear(); GameList.SelectedItem = other; return; }
             SetStatus("Not running.");
             return;
         }
         SetStatus($"Running (pid {p.Id}), not connected.");
-        if (Picked.AutoConnect && attemptedPid != p.Id && Ready(p, game.InjectAfter)) _ = Connect(p.Id);
+        bool waiting = Picked.AutoConnect && attemptedPid != p.Id;
+        if (waiting && Ready(p, game.InjectAfter)) _ = Connect(p.Id);
+        else Fast(waiting); // the game is starting and auto-connect waits for it: look every 0.5 s, not every 2 s
+    }
+
+    // The 2 s watcher also refreshes info rows once connected, so it only speeds up while waiting to connect.
+    void Fast(bool on)
+    {
+        var want = TimeSpan.FromMilliseconds(on ? 500 : 2000);
+        if (watcher.Interval != want) watcher.Interval = want;
     }
 
     // One process snapshot per tick; the exe filter (Skyrim vs Enderal) only runs for names that match.
@@ -227,7 +237,7 @@ public partial class MainWindow : Window
         connGame = game;
         attemptedPid = pid;
         Note("");
-        SetStatus("Backing up saves and connecting...");
+        SetStatus("Connecting...");
         var c = new Connector();
         // Messages of an earlier or failed connection must not touch the window.
         c.Received += m => Dispatcher.BeginInvoke(() => { if (conn != c) return; if (m.Type == "hello") SendRemembered(c, m.Cheats ?? Array.Empty<CheatInfo>()); OnMessage(m); });
@@ -239,6 +249,7 @@ public partial class MainWindow : Window
             conn = c;
             connectedPid = pid;
             SetStatus($"Connected (pid {pid}).");
+            _ = ReportBackup(c);
             if (c.Closed) Disconnect(); // closed before conn was set, so its Disconnected was ignored
         }
         catch (Exception ex)
@@ -248,6 +259,13 @@ public partial class MainWindow : Window
             SetStatus("Not connected.");
         }
         finally { connecting = false; ConnectButton.IsEnabled = true; }
+    }
+
+    // The backup runs beside the connect; only its failure is worth a note (locked files are skipped inside it).
+    async Task ReportBackup(Connector c)
+    {
+        try { await c.BackupTask; }
+        catch (Exception ex) { if (conn == c) Note("Save backup failed: " + ex.Message); }
     }
 
     void Disconnect()
