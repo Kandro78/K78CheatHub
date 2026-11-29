@@ -75,6 +75,20 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) => GroupNav.Visibility = ActualWidth - (GameListPanel.Visibility == Visibility.Visible ? GameListPanel.Width : 0) < 700
             ? Visibility.Collapsed : Visibility.Visible;
         toastTimer.Tick += (_, _) => Note("");
+        Loaded += async (_, _) =>
+        {
+            var v = typeof(MainWindow).Assembly.GetName().Version;
+            if (await UpdateCheck.NewerAsync(v == null ? "" : $"{v.Major}.{v.Minor}.{v.Build}") is not { } u) return;
+            UpdateButton.Content = $"Update {u.Tag.TrimStart('v', 'V')} available";
+            UpdateButton.ToolTip = "A newer Cheat Hub is out. Opens its GitHub release page in your browser.";
+            UpdateButton.Tag = u.Url;
+        };
+    }
+
+    void Update_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo((string)UpdateButton.Tag) { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show(this, "Couldn't open the browser: " + ex.Message, "K78 Cheat Hub"); }
     }
 
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
@@ -274,7 +288,7 @@ public partial class MainWindow : Window
         conn = null;
         connectedPid = 0;
         // the version came from that game's hello: it must not stay under another game's name (seen 2026-11-28)
-        Title = "Kandro78 Cheat Hub";
+        Title = "K78 Cheat Hub";
         VersionText.Text = connVersion = "";
         CheatPanel.Children.Clear();
         GroupNav.Items.Clear();
@@ -326,7 +340,7 @@ public partial class MainWindow : Window
     void Support_Click(object sender, RoutedEventArgs e)
     {
         try { Process.Start(new ProcessStartInfo("https://ko-fi.com/kandro78") { UseShellExecute = true }); }
-        catch (Exception ex) { MessageBox.Show(this, "Couldn't open the browser: " + ex.Message, "Kandro78 Cheat Hub"); }
+        catch (Exception ex) { MessageBox.Show(this, "Couldn't open the browser: " + ex.Message, "K78 Cheat Hub"); }
     }
 
     // The game must be closed: it holds the plugin's DLLs while running. Auto-connect is switched off, or the next game
@@ -362,7 +376,7 @@ public partial class MainWindow : Window
         switch (m.Type)
         {
             case "hello":
-                Title = $"Kandro78 Cheat Hub - {m.Game} {m.Version}";
+                Title = $"K78 Cheat Hub - {m.Game} {m.Version}";
                 VersionText.Text = connVersion = m.Version ?? "";
                 itemNames = m.Items;
                 Build(m.Cheats ?? Array.Empty<CheatInfo>());

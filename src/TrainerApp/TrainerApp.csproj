@@ -5,9 +5,9 @@
     <UseWPF>true</UseWPF>
     <PlatformTarget>x64</PlatformTarget>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>Kandro78CheatHub</AssemblyName>
+    <AssemblyName>K78CheatHub</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <HadesModSrc>$(MSBuildThisFileDirectory)..\..\..\Hades CheatMenu\src\</HadesModSrc>
     <Hades2ModDir>$(MSBuildThisFileDirectory)..\..\..\Hades II CheatMenu\</Hades2ModDir>
     <TWW3ModDir>$(MSBuildThisFileDirectory)..\..\..\TWW3 CheatMenu\</TWW3ModDir>
@@ -70,10 +70,11 @@
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\KCD\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\EU4\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\DAO\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Cyberpunk\build.cmd&quot;" />
   </Target>
 
   <!-- IL2CPP games (bepinex route): games\<Game>\ holds only the module and Trainer.Core. The hub copies them into the player's
-       BepInEx\plugins\Kandro78CheatHub (Trainer.Core BepInExPlugin), where they run on BepInEx's own runtime and interop, so
+       BepInEx\plugins\K78CheatHub (Trainer.Core BepInExPlugin), where they run on BepInEx's own runtime and interop, so
        nothing generated from the games ships. Everything else there (older builds' runtime copy and interop) goes. -->
   <Target Name="CopyIl2Cpp" AfterTargets="Build">
     <ItemGroup>
@@ -163,6 +164,7 @@
     <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance II" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\EU4\out\x64\EU4.Module.dll" DestinationFolder="$(OutDir)games\Europa Universalis IV" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\Cyberpunk\out\x64\Cyberpunk.Module.dll" DestinationFolder="$(OutDir)games\Cyberpunk 2077" SkipUnchangedFiles="true" />
   </Target>
   <ItemGroup>
     <Compile Include="..\Games\Gothic1Remake\G1RSlotSession.cs" />

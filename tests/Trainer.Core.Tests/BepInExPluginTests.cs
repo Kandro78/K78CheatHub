@@ -50,6 +50,21 @@ public class BepInExPluginTests : IDisposable
     }
 
     [Fact]
+    public void Install_RemovesPre105Folder()
+    {
+        var old = Path.Combine(game, "BepInEx", "plugins", "Kandro78CheatHub");
+        BepInExPlugin.Install(source, game);
+        Directory.CreateDirectory(old);
+        File.WriteAllText(Path.Combine(old, "Fake.Module.dll"), "module v0");
+        Assert.Contains("Restart the game", BepInExPlugin.Install(source, game)); // current copy, but the old one must go
+        Assert.False(Directory.Exists(old));
+        Assert.Null(BepInExPlugin.Install(source, game));
+        Directory.CreateDirectory(old);
+        Assert.StartsWith("Removed", BepInExPlugin.Uninstall(game));
+        Assert.False(Directory.Exists(old));
+    }
+
+    [Fact]
     public void Uninstall_RemovesOnlyHubFolder()
     {
         var other = Path.Combine(game, "BepInEx", "plugins", "OtherMod");

@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\src\Trainer.Core\Trainer.Core.csproj" />
     <!-- The app's game table (WPF project, not referenced): compiled in to test it. -->
     <Compile Include="..\..\src\TrainerApp\Games.cs" />
+    <Compile Include="..\..\src\TrainerApp\UpdateCheck.cs" />
     <!-- Built first, found on disk by the integration tests. -->
     <ProjectReference Include="..\..\src\Injector\Injector.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="..\..\src\Injector\Injector64.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />

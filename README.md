@@ -1,4 +1,4 @@
-# Kandro78 Cheat Hub (K78)
+# K78 Cheat Hub
 
 A trainer for Windows: pick a game, start it through Steam, connect, and switch cheats on and off from the app window or with your own hotkeys.
 
@@ -17,7 +17,7 @@ The hub reuses the cheat code of my cheat-menu mods, but you don't install those
 ## Install
 
 1. Download the zip from [Releases](../../releases) and unpack it to any folder you can write to (not `Program Files`).
-2. Start `Kandro78CheatHub.exe`.
+2. Start `K78CheatHub.exe`.
 
 Your antivirus may flag `Injector.exe` / `Injector64.exe`. They load the cheat module into the game, which is what trainers do. Add an exception for the folder if needed.
 

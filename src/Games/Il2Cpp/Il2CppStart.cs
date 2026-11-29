@@ -42,7 +42,7 @@ namespace TrainerModule
         static volatile Host? host;
         static volatile IGameModule? running;
 
-        // Next to the module (BepInEx\plugins\Kandro78CheatHub); the game modules log through it too.
+        // Next to the module (BepInEx\plugins\K78CheatHub); the game modules log through it too.
         public static Action<string> Log = DefaultLog;
 
         // Hooks once per process; the first tick does the rest and logs its result. The app finds the pipe up or not.

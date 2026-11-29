@@ -8,7 +8,8 @@ namespace Trainer.Core
     // BepInEx's runtime and interop assemblies; the app ships only the module and Trainer.Core and copies them in.
     public static class BepInExPlugin
     {
-        public const string Folder = "Kandro78CheatHub";
+        public const string Folder = "K78CheatHub";
+        const string OldFolder = "Kandro78CheatHub"; // name up to 1.0.4: removed on install, or BepInEx would load both copies
         public const string BepInExBuild = "BepInEx 6.0.0-be.790 (Unity IL2CPP x64)"; // what the modules are built against
 
         public static string PluginDir(string gameDir) => Path.Combine(gameDir, "BepInEx", "plugins", Folder);
@@ -21,12 +22,14 @@ namespace Trainer.Core
                 return $"This game needs {BepInExBuild}. Install it into the game folder, start the game once so it sets itself up, then connect.";
 
             var target = PluginDir(gameDir);
+            var old = Path.Combine(gameDir, "BepInEx", "plugins", OldFolder);
             var files = Directory.GetFiles(sourceDir, "*.dll");
             if (files.Length == 0) throw new FileNotFoundException("no plugin files in " + sourceDir);
-            if (files.All(f => Same(f, Path.Combine(target, Path.GetFileName(f))))) return null;
+            if (!Directory.Exists(old) && files.All(f => Same(f, Path.Combine(target, Path.GetFileName(f))))) return null;
 
             try
             {
+                if (Directory.Exists(old)) Directory.Delete(old, true);
                 Directory.CreateDirectory(target);
                 foreach (var f in files) File.Copy(f, Path.Combine(target, Path.GetFileName(f)), true);
             }
@@ -45,8 +48,13 @@ namespace Trainer.Core
         public static string Uninstall(string gameDir)
         {
             var target = PluginDir(gameDir);
-            if (!Directory.Exists(target)) return "The hub's plugin isn't in this game.";
-            try { Directory.Delete(target, true); }
+            var old = Path.Combine(gameDir, "BepInEx", "plugins", OldFolder);
+            if (!Directory.Exists(target) && !Directory.Exists(old)) return "The hub's plugin isn't in this game.";
+            try
+            {
+                if (Directory.Exists(target)) Directory.Delete(target, true);
+                if (Directory.Exists(old)) Directory.Delete(old, true);
+            }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) // the running game holds the DLLs
             {
                 throw new InvalidOperationException("Couldn't remove " + target + ". Close the game first. (" + e.Message + ")", e);

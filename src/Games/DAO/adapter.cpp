@@ -27,6 +27,7 @@ namespace
 #include "engine.h"
 
     wchar_t g_dir[MAX_PATH]; // bin_ship: the exe's folder (itemdb.inl reads the game's files from beside it)
+    wchar_t *const g_own = g_dir; // itemdb.inl's own files (DAOModBase.ini, translations): also bin_ship here
 #include "itemdb.inl"
 
     // ---- answers: every "cmlog <text>" the script sends while a command runs ----
