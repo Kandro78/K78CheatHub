@@ -1,0 +1,28 @@
+name: Game request
+description: Ask for a game to be added.
+labels: [game request]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game
+    validations:
+      required: true
+  - type: input
+    id: store
+    attributes:
+      label: Store
+      placeholder: Steam, GOG, Epic, ...
+  - type: textarea
+    id: cheats
+    attributes:
+      label: Which cheats would you want?
+  - type: dropdown
+    id: mp
+    attributes:
+      label: Is the game single player?
+      options:
+        - Single player only
+        - Has multiplayer, but I play single player
+    validations:
+      required: true

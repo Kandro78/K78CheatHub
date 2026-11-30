@@ -1,0 +1,44 @@
+name: Bug report
+description: A cheat doesn't work, the hub won't connect, or something crashes.
+labels: [bug]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      placeholder: e.g. Skyrim Special Edition
+    validations:
+      required: true
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version and store
+      placeholder: e.g. 1.7.104, Steam
+    validations:
+      required: true
+  - type: input
+    id: hub-version
+    attributes:
+      label: Hub version
+      placeholder: e.g. 1.0.6
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Which cheat, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods or tools running
+      description: Script extenders, mod loaders, overlays, other trainers.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Drag in the log from `games\<game>\` and `x86\bootstrap.log` or `x64\bootstrap.log` (both next to K78CheatHub.exe).
+    validations:
+      required: true
