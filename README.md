@@ -45,8 +45,8 @@ The hub also backs up the game's save folder once per session, to `backups\<game
 | Slay the Spire 2 | No mods in the game's mods folder. |
 | Vampire Survivors, Vampire Crawlers | Needs BepInEx 6 (be.790), installed and started once. The hub copies its plugin into `BepInEx\plugins` (**Remove plugin** takes it out again). Restart the game after the first connect. |
 | Project Zomboid | Single player only. |
-| Skyrim Special Edition | Start through Steam, without SKSE (game version 1.7.104). |
-| Enderal Special Edition | Move `EnderalCheatMenu.dll` out of `Data\SKSE\Plugins`. |
+| Skyrim Special Edition | Start through Steam, without SKSE (game version 1.7.104). Needs `Data\SKSE\Plugins\versionlib-1-7-104-0.bin` from the Address Library for SKSE Plugins mod; SKSE itself isn't needed. |
+| Enderal Special Edition | Move `EnderalCheatMenu.dll` out of `Data\SKSE\Plugins`. Needs `versionlib-1-7-104-0.bin` (Address Library for SKSE Plugins) in the same folder. |
 | Fallout: New Vegas | xNVSE must not load (move `nvse_steam_loader.dll` out while you use the hub). |
 | Fallout 3 | Version 1.7.0.3, started without FOSE. |
 | Fallout 4 | Start through Steam, without F4SE (game version 1.11.240). |
