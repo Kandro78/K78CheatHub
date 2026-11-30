@@ -32,8 +32,8 @@ public class SkyrimTests
         ("becomeVampire", 2, "Magic & Shouts"), ("cureVampirism", 2, "Magic & Shouts"),
         ("becomeWerewolf", 2, "Magic & Shouts"), ("cureLycanthropy", 2, "Magic & Shouts"),
         // World
-        ("teleport", 3, "World"), ("tpMarker", 2, "World"), ("tpQuest", 2, "World"), ("revealMap", 2, "World"), ("hour", 1, "World"),
-        ("weather", 1, "World"), ("clearBounty", 2, "World"), ("noCrimes", 0, "World"), ("autoUnlock", 0, "World"),
+        ("teleport", 3, "World"), ("tpMarker", 2, "World"), ("tpQuest", 2, "World"), ("followers", 2, "World"), ("followTarget", 2, "World"), ("revealMap", 2, "World"), ("hour", 1, "World"),
+        ("weather", 1, "World"), ("clearBounty", 2, "World"), ("clearStolen", 2, "World"), ("noCrimes", 0, "World"), ("autoUnlock", 0, "World"),
         ("unlockKeyLocks", 0, "World"), ("openClawDoors", 0, "World"), ("unlockMessages", 0, "World"), ("unlockTarget", 2, "World"),
         // Quests (a running quest, then its stage)
         ("quests", 3, "Quests"), ("questStages", 3, "Quests"),

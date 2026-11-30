@@ -21,7 +21,7 @@ public class FO4Tests
         // Perks
         ("perks", 3, "Perks"),
         // Items: the 9 categories as one list, the two Misc buttons
-        ("items", 3, "Items"), ("addAllJunk", 2, "Items"), ("addAllComponents", 2, "Items"),
+        ("items", 3, "Items"), ("npcs", 3, "Items"), ("despawn", 2, "Items"), ("addAllJunk", 2, "Items"), ("addAllComponents", 2, "Items"),
         // World: target, map, time, weather, teleport
         ("unlockTarget", 2, "World"), ("killTarget", 2, "World"), ("resurrectTarget", 2, "World"), ("showMapMarkers", 2, "World"),
         ("timeScale", 1, "World"), ("hour", 1, "World"), ("day", 1, "World"), ("month", 1, "World"), ("year", 1, "World"),

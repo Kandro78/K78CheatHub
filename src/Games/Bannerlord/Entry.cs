@@ -79,11 +79,14 @@ namespace TrainerModule
             BrokenTroopRepair.Apply();
             CheatPickers.ResetAll();
             CheatActions.ClearEscapedPrisoners();
+            CheatMissionBehavior.ClearKeptGear();
             // Not saved with the campaign, so a save never depends on the trainer
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(ListenerOwner, CheatActions.GrowChildren);
             CampaignEvents.HeroPrisonerReleased.AddNonSerializedListener(ListenerOwner, CheatActions.OnPrisonerReleased);
             CampaignEvents.CrimeRatingChanged.AddNonSerializedListener(ListenerOwner, CheatActions.OnCrimeRatingChanged);
             CampaignEvents.HeroRelationChanged.AddNonSerializedListener(ListenerOwner, CheatActions.OnHeroRelationChanged);
+            CampaignEvents.ConversationEnded.AddNonSerializedListener(ListenerOwner, CheatActions.OnConversationEnded);
+            CampaignEvents.OnCollectLootsItemsEvent.AddNonSerializedListener(ListenerOwner, CheatMissionBehavior.OnCollectLoot);
             // Last, so a model that fails to swap can't keep the listeners above from being added
             Log("campaign: " + ModelSwap.Apply(Campaign.Current.Models, CheatModels.Wrappers()) + " models swapped");
         }
@@ -96,7 +99,11 @@ namespace TrainerModule
             try
             {
                 StaleDialogFix.Tick(dt);
-                if (CheatActions.InCampaign) CheatActions.StartPendingTalk();
+                if (CheatActions.InCampaign)
+                {
+                    CheatActions.StartPendingTalk();
+                    CheatActions.UnlockBarterOffer();
+                }
                 campaignTimer += dt;
                 if (campaignTimer > 0.25f && CheatActions.InCampaign)
                 {
@@ -127,8 +134,8 @@ namespace TrainerModule
         internal static Row ItemRow()
         {
             var r = new Row(Kind.List, "Item");
-            r.Info.Verbs = new[] { "Give 1", "Give 10", "Give 100" };
-            r.Tip = r.Info.Tip = "Puts the item in your inventory.";
+            r.Info.Verbs = new[] { "Give 1", "Give 10", "Give 100", "Give 1 Fine", "Give 1 Masterwork", "Give 1 Legendary" };
+            r.Tip = r.Info.Tip = "Puts the item in your inventory, normal or in a better quality (weapons, armour and horses).";
             var items = new Dictionary<string, ItemObject>();
             r.Source = () =>
             {
@@ -139,11 +146,13 @@ namespace TrainerModule
             };
             r.Run = (v, a, k) =>
             {
-                int amount = new[] { 1, 10, 100 }[Recorder.Verb(v, 3)];
+                int verb = Recorder.Verb(v, 6);
+                int amount = verb < 3 ? new[] { 1, 10, 100 }[verb] : 1;
+                ItemQuality? quality = verb < 3 ? (ItemQuality?)null : new[] { ItemQuality.Fine, ItemQuality.Masterwork, ItemQuality.Legendary }[verb - 3];
                 if (!CheatActions.InCampaign) throw new InvalidOperationException(Recorder.Hint);
                 if (k == null) throw new ArgumentException("pick an item first");
                 if (!items.TryGetValue(k, out var item)) throw new InvalidOperationException("the list changed, pick the item again");
-                return Recorder.Said(() => CheatActions.AddItem(item, amount));
+                return Recorder.Said(() => CheatActions.AddItem(item, amount, quality));
             };
             return r;
         }

@@ -356,6 +356,9 @@ namespace
             if (GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES)
                 return "the DAO Cheat Menu is installed (bin_ship\\dinput8.dll): use its F8 menu, or remove it to use the hub";
         }
+        // since mod 1.0.3 the same DLL also loads as a DAO Lib plugin under its own name
+        if (GetModuleHandleW(L"DAOCheatMenu.dll"))
+            return "the DAO Cheat Menu is installed as a DAO Lib plugin (bin_ship\\daolib\\plugins\\DAOCheatMenu): use its F8 menu, or remove it to use the hub";
         return "";
     }
 

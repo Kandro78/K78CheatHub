@@ -136,6 +136,7 @@ namespace
         DWORD now = GetTickCount();
         if (now - last < 200) return;
         last = now;
+        if (!s_pendingSpawns.empty()) CollectSpawns();
         if (On("ap")) RestoreAV(kAV_ActionPoints);
         if (On("rads"))
             if (auto* rads = AV(kAV_Rads); rads && PlayerAV()->GetValue(rads) > 0) PlayerAV()->Mod(2, rads, -PlayerAV()->GetValue(rads));
@@ -238,9 +239,10 @@ namespace
         for (auto& c : Categories())
             for (UInt8 t : c.types)
             {
+                if (t == kFormType_NPC_) continue; // the mod's NPCS category is the spawner (row "npcs"), not items
                 auto& arr = FormsOfType(t);
                 for (UInt32 i = 0; i < arr.count; i++)
-                    if (Listed(arr[i])) items.emplace_back(arr[i]->GetFullName(), c.name, arr[i]->formID);
+                    if (Listed(arr[i])) items.emplace_back(Name(arr[i]), c.name, arr[i]->formID);
             }
         std::sort(items.begin(), items.end());
         // the mod's shortcut: same-name forms of one category collapse to one entry
@@ -253,7 +255,7 @@ namespace
     TESForm* ListedItem(const std::string& key)
     {
         TESForm* f = LookupFormByID(KeyId(key));
-        if (f && Listed(f))
+        if (f && f->formType != kFormType_NPC_ && Listed(f))
             for (auto& c : Categories())
                 if (std::find(c.types.begin(), c.types.end(), f->formType) != c.types.end()) return f;
         throw se::InputError("that is not an item");
@@ -382,6 +384,30 @@ namespace
             }, se::List);
         items.desc = "Every item of the game, the DLC and your mods, the category in brackets.";
         items.entries = [](const std::string&) { return ItemEntries(); };
+        // NPC spawner (mod 1.6.0): the mod's Spawn without its INI write (the hub leaves no files); the tick collects the new refs
+        static const int SPAWNS[] = { 1, 5, 10 };
+        auto& npcs = r.Act("npcs", "Spawn NPCs", nullptr, "Items", { "Spawn 1", "Spawn 5", "Spawn 10" }, [](int verb, const std::string& key) {
+            TESForm* f = LookupFormByID(KeyId(key));
+            if (!f || f->formType != kFormType_NPC_ || !Listed(f)) throw se::InputError("that is not an NPC");
+            int n = SPAWNS[(std::max)(0, (std::min)(2, verb))];
+            s_pendingSpawns.push_back({ f->formID, n, RuntimeActors(), 0 });
+            Cmd("player.PlaceAtMe %08X %d", f->formID, n);
+            return "Spawned: " + std::to_string(n) + " x " + Name(f);
+        }, se::List);
+        npcs.desc = "People and creatures of the game, the DLC and your mods; they appear next to you.";
+        npcs.entries = [](const std::string&) {
+            std::vector<std::pair<std::string, UInt32>> list;
+            auto& arr = FormsOfType(kFormType_NPC_);
+            for (UInt32 i = 0; i < arr.count; i++) if (Listed(arr[i])) list.emplace_back(Name(arr[i]), arr[i]->formID);
+            std::sort(list.begin(), list.end());
+            list.erase(std::unique(list.begin(), list.end(), [](auto& a, auto& b) { return a.first == b.first; }), list.end()); // as the mod
+            std::vector<se::Entry> out;
+            for (auto& [name, id] : list) out.push_back({ Hex(id), name });
+            return out;
+        };
+        r.Act("despawn", "Remove Spawned NPCs", nullptr, "Items", { "Remove" }, [](int, const std::string&) {
+            return "Removed " + std::to_string(RemoveSpawned()) + " spawned NPCs";
+        }).desc = "Removes the NPCs spawned since the last load.";
         r.Act("addAllJunk", "Add All Junk", "junk", "Items", { "+1", "+10", "+100" }, [](int verb, const std::string&) {
             static const int n[] = { 1, 10, 100 };
             Action("junk", n[(std::max)(0, (std::min)(2, verb))]);

@@ -467,6 +467,22 @@ namespace
             [](int, const std::string& key) { return TeleportTo(Form<RE::TESObjectREFR>(Need(key)), "$CM_StatusNoTarget"); }));
         add(Act("tpMarker", "$CM_TpMarker", world, [] { return TeleportTo(Cheats::MapMarker(), "$CM_StatusNoMarker"); }));
         add(Act("tpQuest", "$CM_TpQuest", world, [] { return TeleportTo(Cheats::QuestTarget(nullptr), "$CM_StatusNoTarget"); }));
+        add(Act("followers", "$CM_Followers", world, [] { // mod 1.10.0
+            const auto n = Cheats::SummonFollowers();
+            return n > 0 ? F("$CM_StatusFollowers", { std::to_string(n) }) : Txt("$CM_StatusNoFollowers");
+        }));
+        add(Act("followTarget", "$CM_FollowTarget", world, [] { // mod 1.12.0, the NPC under the crosshair
+            auto actor = Cheats::CrosshairActor();
+            const std::string name = actor ? actor->GetName() : "";
+            switch (Cheats::ToggleFollower(actor)) {
+            case Cheats::FollowResult::kRecruited:        return F("$CM_StatusRecruited", { name });
+            case Cheats::FollowResult::kDismissed:        return F("$CM_StatusDismissed", { name });
+            case Cheats::FollowResult::kHaveFollower:     return Txt("$CM_StatusHaveFollower");
+            case Cheats::FollowResult::kAlreadyFollowing: return F("$CM_StatusAlreadyFollows", { name });
+            case Cheats::FollowResult::kNoTarget:         return Txt("$CM_StatusNoNpc");
+            default:                                      return Txt("$CM_StatusFollowFailed");
+            }
+        }));
         add(Act("revealMap", "$CM_RevealMap", world, [] { return F("$CM_StatusRevealed", { std::to_string(Cheats::RevealMap()) }); }));
         {
             auto r = Row("hour", "$CM_Hour", world, se::Number);
@@ -491,6 +507,7 @@ namespace
             add(r);
         }
         add(Act("clearBounty", "$CM_ClearBounty", world, [] { return F("$CM_StatusBounty", { std::format("{:L}", Cheats::ClearBounties()) }); }));
+        add(Act("clearStolen", "$CM_ClearStolen", world, [] { return F("$CM_StatusStolen", { std::format("{:L}", Cheats::ClearStolenItems()) }); })); // mod 1.11.0
         add(Flag("noCrimes", "$CM_NoCrimes", world, &State::noCrimes));
         add(Flag("autoUnlock", "$CM_AutoUnlock", world, &State::autoUnlock));
         add(Flag("unlockKeyLocks", "$CM_UnlockKeyLocks", world, &State::unlockKeyLocks));
