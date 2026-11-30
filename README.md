@@ -6,7 +6,7 @@ It uses the same cheat code as my cheat menu mods, but you don't have to install
 
 ![The hub connected to Vampire Survivors](docs/screenshots/hub-vampire-survivors.png)
 
-![The hub connected to Skyrim Special Edition: item and spell lists](docs/screenshots/hub-skyrim.png)
+![The hub connected to Skyrim Special Edition: spell lists](docs/screenshots/hub-skyrim.png)
 
 ## Requirements
 
