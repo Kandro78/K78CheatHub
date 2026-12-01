@@ -2,6 +2,7 @@
 #include "host.h"
 #include <malloc.h>
 #include <map>
+#include <mutex>
 #include <stdexcept>
 #include <vector>
 
@@ -13,6 +14,7 @@ namespace cp
     {
         [[noreturn]] void Missing(const std::string& what) { throw std::runtime_error("game has no " + what); }
         CRTTISystem* Rtti() { return CRTTISystem::Get(); }
+        std::mutex cacheLock; // the lookup caches: the script hooks (adapter.cpp) run on the game's script threads too
     }
 
     Val::Val(rtti::IType* t) : type(t)
@@ -46,6 +48,7 @@ namespace cp
 
     CClass* Class(const char* name)
     {
+        std::lock_guard<std::mutex> g(cacheLock);
         static std::map<std::string, CClass*> cache;
         auto& c = cache[name];
         if (!c) c = Rtti()->GetClass(name);
@@ -112,6 +115,7 @@ namespace cp
 
     CBaseFunction* Global(const char* name, int params)
     {
+        std::lock_guard<std::mutex> g(cacheLock);
         static std::map<std::pair<std::string, int>, CBaseFunction*> cache;
         auto& f = cache[{ name, params }];
         if (f) return f;
@@ -147,6 +151,7 @@ namespace cp
     // Script static functions are not in the class's tables: redscript registers them as globals named "Class::Name;Args".
     CBaseFunction* ScriptStatic(const char* cls, const char* name, int params)
     {
+        std::lock_guard<std::mutex> g(cacheLock);
         static std::map<std::pair<std::string, int>, std::pair<bool, CBaseFunction*>> cache; // misses cached too: natives ask every frame
         std::string pre = std::string(cls) + "::" + name;
         auto& [done, f] = cache[{ pre, params }];

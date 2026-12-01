@@ -151,13 +151,33 @@ namespace se::json
         }
     };
 
+    // Well-formed UTF-8 (lead and continuation bytes only; overlong forms are not looked at).
+    inline bool Utf8(const std::string& s)
+    {
+        for (size_t i = 0; i < s.size();)
+        {
+            unsigned char c = s[i];
+            size_t n = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
+            if (!n || i + n > s.size()) return false;
+            for (size_t k = 1; k < n; k++) if ((s[i + k] & 0xC0) != 0x80) return false;
+            i += n;
+        }
+        return true;
+    }
+
+    // Older games hand out their texts in the Windows code page (German Fallout 3: "St\xE4rke"), which is no valid JSON
+    // string: the app showed a replacement sign for every umlaut (seen 2026-11-30). Such a text goes out byte by byte as
+    // Latin-1. shortcut: right for Western European game languages, wrong letters (but valid text) for the Cyrillic and
+    // Central European code pages; convert with the game's code page if a player reports it.
     inline void Quote(std::string& out, const std::string& s)
     {
+        bool latin1 = !Utf8(s);
         out += '"';
         for (unsigned char c : s)
         {
             if (c == '"' || c == '\\') { out += '\\'; out += (char)c; }
             else if (c < 0x20) { char u[8]; sprintf_s(u, "\\u%04x", c); out += u; }
+            else if (latin1 && c >= 0x80) { out += (char)(0xC0 | (c >> 6)); out += (char)(0x80 | (c & 0x3F)); }
             else out += (char)c;
         }
         out += '"';

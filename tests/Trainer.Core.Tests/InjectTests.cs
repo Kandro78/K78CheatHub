@@ -39,6 +39,26 @@ public class InjectTests
     }
 
     [Fact]
+    public void ModuleDir_PicksKeptFolderByExeStamp()
+    {
+        var app = Scratch.Dir("mod-");
+        var cur = Path.Combine(app, "games", "G");
+        var exe = typeof(Inject).Assembly.Location; // any PE file
+        var stamp = Inject.PeStamp(exe);
+        Assert.Matches("^[0-9A-F]{8}$", stamp);
+        Assert.Equal(cur, Inject.ModuleDir(app, "G", exe)); // nothing kept
+        Directory.CreateDirectory(Path.Combine(cur, "old", "other build"));
+        Assert.Equal(cur, Inject.ModuleDir(app, "G", exe)); // kept, but not for this exe
+        var kept = Path.Combine(cur, "old", stamp + " 1.0");
+        Directory.CreateDirectory(kept);
+        Assert.Equal(kept, Inject.ModuleDir(app, "G", exe));
+        Assert.Equal(cur, Inject.ModuleDir(app, "G", null)); // exe path unreadable
+        Assert.Null(Inject.PeStamp(Path.Combine(app, "missing.exe")));
+        File.WriteAllText(Path.Combine(app, "not-pe.exe"), new string('x', 100));
+        Assert.Null(Inject.PeStamp(Path.Combine(app, "not-pe.exe")));
+    }
+
+    [Fact]
     public void Prepare_WritesConfigBesideChosenBootstrap()
     {
         var tmp = Scratch.Dir("cfg-");

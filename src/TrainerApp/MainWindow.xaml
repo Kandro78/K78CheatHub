@@ -44,6 +44,11 @@
           <TextBox x:Name="GameSearch" DockPanel.Dock="Top" Tag="Search games" Margin="0,0,0,14"
                    TextChanged="GameSearch_TextChanged" PreviewKeyDown="GameSearch_PreviewKeyDown"/>
           <TextBlock DockPanel.Dock="Top" Text="G&#x200A;A&#x200A;M&#x200A;E&#x200A;S" Style="{StaticResource GroupHead}" Margin="12,0,0,8"/>
+          <Button DockPanel.Dock="Bottom" Content="Collect logs" Margin="0,10,0,0" Click="Logs_Click"
+                  ToolTip="For a bug report: zips this game's hub logs into the hub's logs folder and shows the file. The logs hold folder paths from this PC."/>
+          <!-- The hub's own texts (L.cs); the list is filled in the window's constructor. -->
+          <ComboBox x:Name="LangList" DockPanel.Dock="Bottom" Margin="0,10,0,0"
+                    ToolTip="Language of the hub's own texts. The cheat names come from each game's module. The translations are AI-written; corrections are welcome on GitHub."/>
           <ListBox x:Name="GameList" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    SelectionChanged="GameList_SelectionChanged">
             <ListBox.ItemTemplate>
@@ -133,9 +138,21 @@
         </Grid.ColumnDefinitions>
         <ListBox x:Name="GroupNav" Width="156" Margin="16,18,0,0" Background="Transparent" BorderThickness="0"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="GroupNav_SelectionChanged"/>
-        <ScrollViewer x:Name="ListScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="ListScroll_PreviewMouseWheel">
-          <StackPanel x:Name="CheatPanel" Grid.IsSharedSizeScope="True" Margin="12,18,16,16"/>
-        </ScrollViewer>
+        <DockPanel Grid.Column="1">
+          <!-- Search over the connected game's cheats, and its presets; shown once a game has sent its rows -->
+          <DockPanel x:Name="ToolBar" DockPanel.Dock="Top" Margin="12,14,16,0" Visibility="Collapsed">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <ComboBox x:Name="PresetList" Width="150" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Your saved presets for this game"/>
+              <Button Content="Apply" Margin="8,0,0,0" Click="PresetApply_Click" ToolTip="Switch on the picked preset's cheats and every other switch off"/>
+              <Button Content="Save" Margin="8,0,0,0" Click="PresetSave_Click" ToolTip="Save the switches that are on now as a preset"/>
+              <Button Content="Delete" Margin="8,0,0,0" Click="PresetDelete_Click" ToolTip="Delete the picked preset"/>
+            </StackPanel>
+            <TextBox x:Name="CheatSearch" Tag="Search cheats" TextChanged="CheatSearch_TextChanged" PreviewKeyDown="CheatSearch_PreviewKeyDown"/>
+          </DockPanel>
+          <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="ListScroll_PreviewMouseWheel">
+            <StackPanel x:Name="CheatPanel" Grid.IsSharedSizeScope="True" Margin="12,18,16,16"/>
+          </ScrollViewer>
+        </DockPanel>
       </Grid>
     </DockPanel>
   </Grid>

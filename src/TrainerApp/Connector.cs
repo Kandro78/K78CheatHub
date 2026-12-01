@@ -21,6 +21,7 @@ sealed class Connector : IDisposable
     Action<Message>? direct;
     IDisposable? session;
     readonly object writeLock = new();
+    DateTime began;
 
     public static string AppDir => AppContext.BaseDirectory;
 
@@ -30,6 +31,7 @@ sealed class Connector : IDisposable
 
     public async Task ConnectAsync(GameEntry g, int pid, string backupsRoot)
     {
+        began = DateTime.Now; // the module logs a refusal during the injection, before the pipe wait
         var since = StartTime(pid);
         BackupTask = Task.Run(() => Backup.Run(g, backupsRoot, since: since));
 
@@ -60,12 +62,13 @@ sealed class Connector : IDisposable
             string gameDir;
             using (var p = Process.GetProcessById(pid)) gameDir = Path.GetDirectoryName(p.MainModule!.FileName)!;
             if (BepInExPlugin.Install(Path.Combine(AppDir, "games", g.Name), gameDir) is string todo) throw new InvalidOperationException(todo);
-            await ConnectPipe(pid, "The hub's plugin didn't answer. See " + Path.Combine(BepInExPlugin.PluginDir(gameDir), "module.log") + " and BepInEx\\LogOutput.log in the game folder.");
+            await ConnectPipe(g, pid, Path.Combine(BepInExPlugin.PluginDir(gameDir), "module.log"), L.F("The hub's plugin didn't answer. See {0} and BepInEx\\LogOutput.log in the game folder.", Path.Combine(BepInExPlugin.PluginDir(gameDir), "module.log")));
             return;
         }
 
         var (injector, bootstrap) = Inject.Paths(AppDir, Inject.ArchOf(pid));
-        Inject.WriteConfig(bootstrap, Path.Combine(AppDir, "games", g.Name, g.ModuleDll), g.ModuleType, g.Method, Protocol.PipeName(pid));
+        var moduleDir = Inject.ModuleDir(AppDir, g.Name, ExePath(pid));
+        Inject.WriteConfig(bootstrap, Path.Combine(moduleDir, g.ModuleDll), g.ModuleType, g.Method, Protocol.PipeName(pid));
 
         var psi = new ProcessStartInfo(injector, $"{pid} \"{bootstrap}\"")
             { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
@@ -79,7 +82,14 @@ sealed class Connector : IDisposable
         // LuaBridge (native) and JavaBridge (jni) write bridge.log, SeHost modules <module>.log; the managed modules module.log
         var log = g.ModuleDll == "LuaBridge.dll" || g.ModuleType.StartsWith("jni|") ? "bridge.log"
             : g.ModuleType == "native" ? Path.ChangeExtension(g.ModuleDll, ".log") : "module.log";
-        await ConnectPipe(pid, "The game module didn't answer. See " + Path.GetFileName(Path.GetDirectoryName(bootstrap)) + "\\bootstrap.log and games\\" + g.Name + "\\" + log + ".");
+        await ConnectPipe(g, pid, Path.Combine(moduleDir, log), L.F("The game module didn't answer. See {0} and {1}.", Path.GetFileName(Path.GetDirectoryName(bootstrap)) + "\\bootstrap.log", Path.GetRelativePath(AppDir, Path.Combine(moduleDir, log))));
+    }
+
+    // Null if unreadable (a game run as administrator): then the current module is used.
+    static string? ExePath(int pid)
+    {
+        try { using var p = Process.GetProcessById(pid); return p.MainModule?.FileName; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
     }
 
     // Null if unknown (a game run as administrator): then every connect backs up, as before.
@@ -89,11 +99,20 @@ sealed class Connector : IDisposable
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
     }
 
-    async Task ConnectPipe(int pid, string noAnswer)
+    public const string Releases = "github.com/Kandro78/K78CheatHub/releases";
+
+    // No answer: when the module's log says why it refused (another game version, a mod loaded), say that instead of
+    // pointing at log files.
+    async Task ConnectPipe(GameEntry g, int pid, string logPath, string noAnswer)
     {
         pipe = new NamedPipeClientStream(".", Protocol.PipeName(pid), PipeDirection.InOut, PipeOptions.Asynchronous);
         try { await pipe.ConnectAsync(15000); }
-        catch (TimeoutException) { throw new InvalidOperationException(noAnswer); }
+        catch (TimeoutException)
+        {
+            if (Logs.Refusal(logPath, began) is not { } why) throw new InvalidOperationException(noAnswer);
+            throw new InvalidOperationException(L.F("{0} didn't start the cheats: {1}.", g.Title, why.TrimEnd('.'))
+                + (Logs.LooksLikeGameUpdate(why) ? " " + L.F("If the game was updated, the hub needs an update too: {0}", Releases) : ""));
+        }
         writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true };
         _ = Task.Run(ReadLoop);
     }

@@ -50,7 +50,7 @@ static se::Game Make()
     list.entries = [](const std::string& key) {
         Rec();
         if (key == "bad") throw se::InputError("bad key");
-        return std::vector<se::Entry>{ { "a", "Alpha" }, { "b", "Beta" } };
+        return std::vector<se::Entry>{ { "a", "Alpha" }, { "b", "St\xE4rke" } }; // a code-page text, as old games hand out
     };
     list.act = [](double, const std::string&, const std::string& key) { Rec(); return "picked " + key; };
 

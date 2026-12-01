@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <memory>
 
 namespace
 {
@@ -230,6 +231,97 @@ namespace
         return r;
     }
 
+    // A vanilla cheat that is one fact in the game's facts database (read in the scripts, 2026-11-30): switched with the
+    // game's own addfact / removefact, state read back with printfact. The facts are saved with the game, so the row
+    // goes off on disconnect.
+    bool FactOn(const std::string& fact) { return Has(Exec("printfact(\"" + fact + "\")").text, "has val of"); }
+
+    se::Row FactToggle(const char* id, const char* label, const char* tab, const char* fact, const char* desc)
+    {
+        auto wait = std::make_shared<int>(0);
+        std::string f = fact;
+        se::Row r;
+        r.id = id; r.label = label; r.tab = tab; r.desc = desc; r.kind = se::Toggle;
+        r.run = [f, wait](double) { if (--*wait <= 0) { *wait = 120; if (!FactOn(f)) Exec("addfact(\"" + f + "\")"); } };
+        r.off = [f, wait] { *wait = 0; if (FactOn(f)) Exec("removefact(\"" + f + "\")"); };
+        r.read = [f]() -> std::optional<double> { return FactOn(f) ? 1 : 0; };
+        return r;
+    }
+
+    // One pick list of fixed vanilla calls: options "Label=key", the key picks the command (never sent as code).
+    se::Row Pick(const char* id, const char* label, const char* tab, const char* verb, std::vector<std::pair<const char*, const char*>> items, const char* desc)
+    {
+        se::Row r;
+        r.id = id; r.label = label; r.tab = tab; r.desc = desc; r.kind = se::Action; r.verbs = { verb };
+        std::map<std::string, std::string> cmds;
+        for (size_t i = 0; i < items.size(); i++) { r.options.push_back(std::string(items[i].first) + "=" + std::to_string(i)); cmds[std::to_string(i)] = items[i].second; }
+        r.act = [cmds](double, const std::string& args, const std::string&) {
+            auto it = cmds.find(Trim(args));
+            if (it == cmds.end()) throw se::InputError("pick an entry");
+            Run(it->second);
+            return std::string("Done.");
+        };
+        return r;
+    }
+
+    // Buttons that each run one fixed vanilla call.
+    se::Row Buttons(const char* id, const char* label, const char* tab, std::vector<std::pair<const char*, const char*>> verbs, const char* desc)
+    {
+        se::Row r;
+        r.id = id; r.label = label; r.tab = tab; r.desc = desc; r.kind = se::Action;
+        std::vector<std::string> cmds;
+        for (auto& v : verbs) { r.verbs.push_back(v.first); cmds.push_back(v.second); }
+        r.act = [cmds](double verb, const std::string&, const std::string&) {
+            Run(cmds[verb >= 0 && (size_t)verb < cmds.size() ? (size_t)verb : 0]);
+            return std::string("Done.");
+        };
+        return r;
+    }
+
+    void MoreRows(std::vector<se::Row>& rows)
+    {
+        rows.push_back(FactToggle("w3.boss", "Heavy hits", "Player", "player_is_the_boss", "Vanilla likeaboss: each of your hits takes 40% of the target's full health."));
+        rows.push_back(FactToggle("w3.crit", "Always critical hit", "Player", "debug_fact_critical_boy", "Vanilla criticalboy."));
+        rows.push_back(FactToggle("w3.bombs", "Unlimited bombs", "Player", "debug_fact_inf_bombs", "Bombs are not used up."));
+        rows.push_back(FactToggle("w3.bolts", "Unlimited bolts", "Player", "debug_fact_inf_bolts", "Crossbow bolts are not used up."));
+        rows.push_back(FactToggle("w3.pony", "Infinite horse stamina", "Player", "debug_fact_stamina_pony", "Vanilla staminapony."));
+        rows.push_back(Buttons("w3.focus", "Fill adrenaline", "Player", { { "Fill", "addFocus()" } }, "Vanilla addFocus."));
+        rows.push_back(Buttons("w3.cat", "Cat vision", "Player", { { "On", "Cat(true)" }, { "Off", "Cat(false)" } }, "Vanilla Cat: the Cat potion's view without the potion."));
+        rows.push_back(Buttons("w3.beard", "Beard", "Looks", { { "Shave", "shave()" }, { "Full beard", "setbeard(true)" } }, "Vanilla shave, setbeard."));
+        rows.push_back(Buttons("w3.tattoo", "Neck tattoo", "Looks", { { "On", "settattoo(true)" }, { "Off", "settattoo(false)" } }, "Vanilla settattoo."));
+        rows.push_back(Pick("w3.packs", "Add an item pack", "Inventory", "Add", {
+            { "Potions", "addpotions()" }, { "Oils", "addoils()" }, { "Bombs", "addbombs(true)" }, { "Crossbow bolts", "addbolts()" },
+            { "Food and drink", "addfood()" }, { "Herbs (20 each)", "addherbs(20, true)" }, { "Crafting materials (20 each)", "addcraftingingre(20)" },
+            { "Repair kits", "addrepairkits()" }, { "Mutagens", "addmutagens()" }, { "Runes and glyphs", "addupgrades(1, true)" },
+            { "Horse gear", "addhorseitems()" }, { "Dyes", "adddye()" }, { "Steel swords", "addsteelswords()" }, { "Silver swords", "addsilverswords(true)" },
+            { "Bear school armour", "addBearArmors()" }, { "Griffin school armour", "addGryphonArmors()" }, { "Cat school armour", "addLynxArmors()" },
+            { "Viper school armour", "addViperArmors()" }, { "Wolf school gear", "addwolfdlc(true)" } },
+            "The game's own debug item packs. Some open the inventory."));
+        rows.push_back(Pick("w3.recipes", "Learn recipes", "Inventory", "Learn", {
+            { "Potion recipes", "addrecipespotions()" }, { "Oil recipes", "addrecipesoils()" }, { "Bomb recipes", "addrecipesbombs()" },
+            { "Mutagen recipes", "addmutagenrecipes()" }, { "All crafting diagrams", "learnallschematics()" } },
+            "The game's own debug recipe packs."));
+        rows.push_back(Buttons("w3.weather", "Weather", "World", { { "Clear", "stoprain()" }, { "Rain", "makeitrain()" } }, "Vanilla stoprain, makeitrain."));
+        rows.push_back(Buttons("w3.ftanywhere", "Fast travel from anywhere", "World", { { "On", "AllowFT(true)" }, { "Off", "AllowFT(false)" } }, "Vanilla AllowFT: open the map and pick a signpost, without standing at one."));
+        rows.push_back(Buttons("w3.ftall", "Show all signposts", "World", { { "On", "ShowAllFT(true)" }, { "Off", "ShowAllFT(false)" } }, "Vanilla ShowAllFT: every fast travel point on the map."));
+        rows.push_back(Buttons("w3.pins", "Show all map markers", "World", { { "On", "ShowPins(true)" }, { "Off", "ShowPins(false)" } }, "Vanilla ShowPins."));
+        rows.push_back(Pick("w3.region", "Travel to a region", "World", "Travel", {
+            { "White Orchard", "gotoProlog()" }, { "Velen and Novigrad", "gotoNovigrad()" }, { "Skellige", "gotoSkellige()" },
+            { "Kaer Morhen", "gotoKaerMorhen()" }, { "Vizima", "gotoWyzima()" }, { "Toussaint", "gotoBob()" } },
+            "The game's own debug travel: loads that region. The game autosaves when you travel."));
+        rows.push_back(Act("w3.teleport", "Teleport to map position", "World", "X=x;Y=y", [](double, auto& f) {
+            Run("xy(" + std::to_string(Int(f, "x", -100000, 100000)) + ", " + std::to_string(Int(f, "y", -100000, 100000)) + ")");
+            return std::string("Done."); }, "Vanilla xy: puts you on the ground at that world position. Where am I? shows yours."));
+        rows.push_back(Buttons("w3.pos", "Where am I?", "World", { { "Show", "pos()" } }, "Vanilla pos: shows your position as a message in the game."));
+        rows.push_back(Act("w3.spawn", "Spawn creature", "World", "Creature name=name;Count=n", [](double, auto& f) {
+            long long n = f.count("n") && !Trim(f.at("n")).empty() ? Int(f, "n", 1, 20) : 1;
+            Run("spawn('" + ItemName(f) + "', " + std::to_string(n) + ")");
+            return std::string("Sent. The game doesn't confirm creature names."); },
+            "Vanilla spawn, e.g. Nekker, Drowner, Wolf: appears in front of you."));
+        rows.push_back(Buttons("w3.gwent", "Win the Gwent match", "World", { { "Win", "winGwent(true)" } }, "Vanilla winGwent: ends the running Gwent match as won."));
+        rows.push_back(Buttons("w3.glossary", "Unlock glossary", "Character", { { "Bestiary", "activateAllGlossaryBeastiary()" }, { "Characters", "activateAllGlossaryCharacters()" } }, "The game's own debug unlocks."));
+    }
+
     std::vector<se::Row> MakeRows()
     {
         std::vector<se::Row> rows;
@@ -281,6 +373,7 @@ namespace
         sp.run = [](double v) { char c[32]; sprintf_s(c, "slow(%g)", v); Run(c); };
         sp.off = [] { Exec("slow(1)"); };
         rows.push_back(sp);
+        MoreRows(rows);
         rows.push_back(Act("w3.console", "Console command", "Debug", "Command=name", [](double, auto& f) {
             auto it = f.find("name");
             std::string c = it == f.end() ? "" : Trim(it->second);

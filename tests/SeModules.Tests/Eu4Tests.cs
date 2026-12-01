@@ -12,7 +12,12 @@ public class Eu4Tests
     {
         var rows = Rows(Out, "EU4.Module.Test.dll");
         var ids = new[] { "cash", "manpower", "sailors", "power", "stability", "prestige", "legitimacy", "tradition", "reform" };
-        Assert.Equal(ids.Select(i => ("eu4." + i, 2, "Country")).Append(("eu4.console", 2, "Debug")), rows.Select(r => (r.Id, r.Kind, r.Tab)));
+        Assert.Equal(ids.Select(i => ("eu4." + i, 2, "Country")), rows.Take(ids.Length).Select(r => (r.Id, r.Kind, r.Tab)));
+        Assert.Equal(("eu4.console", 2, "Debug"), (rows[^1].Id, rows[^1].Kind, rows[^1].Tab));
+        Assert.Equal(new[] { "Country", "Government", "Religion", "Court", "Diplomacy", "Provinces", "World", "Debug" }, rows.Select(r => r.Tab).Distinct());
+        Assert.Equal(69, rows.Count);
+        Assert.Equal(rows.Count, rows.Select(r => r.Id).Distinct().Count());
+        Assert.All(rows, r => Assert.Equal(2, r.Kind)); // every row is a console command
         Assert.DoesNotContain(rows, r => r.Label == "");
     }
 

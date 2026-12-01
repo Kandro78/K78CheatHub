@@ -11,7 +11,6 @@ It uses the same cheat code as my cheat menu mods, but you don't have to install
 ## Requirements
 
 - Windows 10 or 11, 64-bit
-- [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)
 - The game. Steam games start from the Play button; The Settlers 4 (Ubisoft Connect) you start yourself.
 
 ## Install
@@ -73,7 +72,8 @@ If a game gets patched past the version listed here, the hub may refuse to conne
   - Dragon Age: Origins: the hub puts the Cheat Menu's script and item table (`cm_cmd.ncs`, `cm_items.gda`, `m2da_base_cm.gda`) into `Documents\BioWare\Dragon Age\packages\core\override` and leaves them there, like the mod does.
   - The Witcher 3: script logging stays on (as with `-debugscripts`) until you restart the game.
 - Achievements: the hub doesn't touch them, so it depends on the game. Two exceptions. In Fallout: New Vegas almost every cheat runs a console command, and console use would block Steam achievements, so the hub turns that check off until you restart. In Europa Universalis IV the commands work in Ironman, and the hub clears the "console used" flag afterwards.
-- Found a bug? Every game folder under `games\` has a log, and `x86\bootstrap.log` / `x64\bootstrap.log` show whether the module started. Attach those to the report, it helps a lot.
+- Languages: the hub's own window comes in English, German, Spanish, French, Italian, Polish, Brazilian Portuguese, Russian, Turkish, Japanese, Korean and Simplified Chinese. It starts in your Windows language; change it in the list above **Collect logs** and restart the hub. The translations are AI-written, so corrections are welcome. Cheat names stay in English.
+- Found a bug? Pick the game, click **Collect logs** at the bottom of the game list and attach the zip it shows to your report. It helps a lot. (The logs hold folder paths from your PC.)
 
 ## Building
 

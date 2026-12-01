@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         public TextBox? Number;
         public ComboBox? Pick;
         public Border Root = null!;
+        public FrameworkElement Section = null!; // the group's header and card; hidden when the search leaves it no row
         public Grid Body = null!; // the row's controls; disabled while the cheat is broken
         public TextBlock BrokenNote = null!; // why the cheat is broken, shown under the row
         // List rows: all entries from the module, what the filter shows, the filter box.
@@ -55,7 +56,12 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        L.Use(settings.Language);
         InitializeComponent();
+        L.Apply(this);
+        LangList.ItemsSource = L.Languages.Select(l => l.Name).ToArray();
+        LangList.SelectedIndex = Array.FindIndex(L.Languages, l => l.Code == L.Code);
+        LangList.SelectionChanged += Lang_Changed;
         if (Games.All.Length <= 1) GameListPanel.Visibility = Visibility.Collapsed; // the title already names the game
         else { MinWidth += GameListPanel.Width; Width += GameListPanel.Width; }
         RestorePlacement();
@@ -79,16 +85,26 @@ public partial class MainWindow : Window
         {
             var v = typeof(MainWindow).Assembly.GetName().Version;
             if (await UpdateCheck.NewerAsync(v == null ? "" : $"{v.Major}.{v.Minor}.{v.Build}") is not { } u) return;
-            UpdateButton.Content = $"Update {u.Tag.TrimStart('v', 'V')} available";
-            UpdateButton.ToolTip = "A newer Cheat Hub is out. Opens its GitHub release page in your browser.";
+            UpdateButton.Content = L.F("Update {0} available", u.Tag.TrimStart('v', 'V'));
+            UpdateButton.ToolTip = L.T("A newer Cheat Hub is out. Opens its GitHub release page in your browser.");
             UpdateButton.Tag = u.Url;
         };
+    }
+
+    // The window's texts are set when it is built, so a new language shows after a restart (said in that language).
+    void Lang_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (LangList.SelectedIndex < 0) return;
+        settings.Language = L.Languages[LangList.SelectedIndex].Code;
+        Save();
+        L.Use(settings.Language);
+        Note(L.T("Restart the hub to switch the language."), error: false);
     }
 
     void Update_Click(object sender, RoutedEventArgs e)
     {
         try { Process.Start(new ProcessStartInfo((string)UpdateButton.Tag) { UseShellExecute = true }); }
-        catch (Exception ex) { MessageBox.Show(this, "Couldn't open the browser: " + ex.Message, "K78 Cheat Hub"); }
+        catch (Exception ex) { MessageBox.Show(this, L.T("Couldn't open the browser:") + " " + ex.Message, "K78 Cheat Hub"); }
     }
 
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
@@ -159,7 +175,7 @@ public partial class MainWindow : Window
         VersionText.Text = g == connGame && conn != null ? connVersion : ""; // only the connected game's hello knows its version
         RemoveButton.Visibility = g.ModuleType == "bepinex" ? Visibility.Visible : Visibility.Collapsed;
         AutoConnect.IsChecked = Picked.AutoConnect;
-        if (conn != null && g != connGame) Note($"Still connected to {connGame.Title}; its cheats stay on until you disconnect or close it.", error: false);
+        if (conn != null && g != connGame) Note(L.F("Still connected to {0}; its cheats stay on until you disconnect or close it.", connGame.Title), error: false);
         Watch(tick: false);
     }
 
@@ -188,6 +204,23 @@ public partial class MainWindow : Window
         catch (InvalidOperationException) { return null; } // exited meanwhile
     }
 
+    static string AdminText => L.T("Running as administrator, so the hub can't reach it. Close the hub and start it with right-click > Run as administrator.");
+
+    // The hub may not read the process (ExePath): the game runs as administrator and the hub does not.
+    static bool Denied(Process p)
+    {
+        try { return !p.HasExited && ExePath(p) == null; }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
+
+    // A game told apart by its exe path (Skyrim/Enderal) is never found when that path can't be read.
+    static bool DeniedByName(GameEntry g)
+    {
+        if (g.ExeFilter == null) return false;
+        var ps = Process.GetProcessesByName(g.ProcessName);
+        try { return ps.Any(Denied); } finally { foreach (var p in ps) p.Dispose(); }
+    }
+
     // Auto-connect waits for the game's own minimum age (main menu reached); a click on Connect only for the window.
     static bool Ready(Process p, TimeSpan minAge)
     {
@@ -211,10 +244,11 @@ public partial class MainWindow : Window
             Fast(false);
             // A listed game that just started (or was running when the app opened): show that one.
             if (tick && NewlyRunning() is { } other) { GameSearch.Clear(); GameList.SelectedItem = other; return; }
-            SetStatus("Not running.");
+            if (DeniedByName(game)) SetStatus(AdminText, "Wait"); else SetStatus(L.T("Not running."), idle: true);
             return;
         }
-        SetStatus($"Running (pid {p.Id}), not connected.");
+        if (Denied(p)) { Fast(false); SetStatus(AdminText, "Wait"); return; }
+        SetStatus(L.F("Running (pid {0}), not connected.", p.Id), "Wait");
         bool waiting = Picked.AutoConnect && attemptedPid != p.Id;
         if (waiting && Ready(p, game.InjectAfter)) _ = Connect(p.Id);
         else Fast(waiting); // the game is starting and auto-connect waits for it: look every 0.5 s, not every 2 s
@@ -251,7 +285,7 @@ public partial class MainWindow : Window
         connGame = game;
         attemptedPid = pid;
         Note("");
-        SetStatus("Connecting...");
+        SetStatus(L.T("Connecting..."));
         var c = new Connector();
         // Messages of an earlier or failed connection must not touch the window.
         c.Received += m => Dispatcher.BeginInvoke(() => { if (conn != c) return; if (m.Type == "hello") SendRemembered(c, m.Cheats ?? Array.Empty<CheatInfo>()); OnMessage(m); });
@@ -262,7 +296,7 @@ public partial class MainWindow : Window
             await c.ConnectAsync(connGame, pid, BackupsRoot());
             conn = c;
             connectedPid = pid;
-            SetStatus($"Connected (pid {pid}).");
+            SetStatus(L.F("Connected (pid {0}).", pid), "Good");
             _ = ReportBackup(c);
             if (c.Closed) Disconnect(); // closed before conn was set, so its Disconnected was ignored
         }
@@ -270,7 +304,7 @@ public partial class MainWindow : Window
         {
             c.Dispose();
             Note(ex.Message);
-            SetStatus("Not connected.");
+            SetStatus(L.T("Not connected."));
         }
         finally { connecting = false; ConnectButton.IsEnabled = true; }
     }
@@ -279,7 +313,7 @@ public partial class MainWindow : Window
     async Task ReportBackup(Connector c)
     {
         try { await c.BackupTask; }
-        catch (Exception ex) { if (conn == c) Note("Save backup failed: " + ex.Message); }
+        catch (Exception ex) { if (conn == c) Note(L.T("Save backup failed:") + " " + ex.Message); }
     }
 
     void Disconnect()
@@ -294,18 +328,18 @@ public partial class MainWindow : Window
         GroupNav.Items.Clear();
         rows.Clear();
         badges.Clear();
+        ToolBar.Visibility = Visibility.Collapsed;
         using var p = Running();
-        SetStatus(p == null ? "Not running." : "Disconnected.");
+        if (p == null) SetStatus(L.T("Not running."), idle: true); else SetStatus(L.T("Disconnected."));
     }
 
-    void SetStatus(string s)
+    // tone: the dot's colour (Dim grey, Wait amber, Good green); idle: the game is not running, so Play is the main button.
+    void SetStatus(string s, string tone = "Dim", bool idle = false)
     {
         Status.Text = s;
-        var tone = s.StartsWith("Connected") ? (s.Contains("Paused") ? "Wait" : "Good")
-            : s.StartsWith("Running") || s.StartsWith("Backing") ? "Wait" : "Dim";
         StatusDot.Fill = (Brush)FindResource(tone);
-        ConnectButton.Content = conn == null ? "Connect" : "Disconnect";
-        PlayButton.Style = (Style)FindResource(s.StartsWith("Not running") ? "Primary" : typeof(Button));
+        ConnectButton.Content = L.T(conn == null ? "Connect" : "Disconnect");
+        PlayButton.Style = (Style)FindResource(idle ? "Primary" : typeof(Button));
         ConnectButton.IsEnabled = !connecting;
     }
 
@@ -320,7 +354,7 @@ public partial class MainWindow : Window
             string? todo;
             try { todo = BepInExPlugin.Install(Path.Combine(Connector.AppDir, "games", game.Name), dir); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { todo = ex.Message; }
-            if (todo != null) { Note("The plugin wasn't updated, so the game wasn't started: " + todo); return; }
+            if (todo != null) { Note(L.T("The plugin wasn't updated, so the game wasn't started:") + " " + todo); return; }
         }
         Process.Start(new ProcessStartInfo(game.LaunchUri) { UseShellExecute = true });
     }
@@ -330,9 +364,10 @@ public partial class MainWindow : Window
         // Closing the pipe switches every cheat off; attemptedPid keeps auto-connect from reconnecting to this game run.
         if (conn != null) { Disconnect(); return; }
         using var p = Running();
-        if (p == null) { Note("Start the game first."); return; }
+        if (p == null) { Note(DeniedByName(game) ? AdminText : L.T("Start the game first.")); return; }
         if (conn != null || connecting) return;
-        if (!Ready(p, TimeSpan.FromSeconds(5))) { Note("The game is still starting; try again once its window is up."); return; }
+        if (Denied(p)) { Note(AdminText); return; }
+        if (!Ready(p, TimeSpan.FromSeconds(5))) { Note(L.T("The game is still starting; try again once its window is up.")); return; }
         _ = Connect(p.Id);
     }
 
@@ -340,20 +375,20 @@ public partial class MainWindow : Window
     void Support_Click(object sender, RoutedEventArgs e)
     {
         try { Process.Start(new ProcessStartInfo("https://ko-fi.com/kandro78") { UseShellExecute = true }); }
-        catch (Exception ex) { MessageBox.Show(this, "Couldn't open the browser: " + ex.Message, "K78 Cheat Hub"); }
+        catch (Exception ex) { MessageBox.Show(this, L.T("Couldn't open the browser:") + " " + ex.Message, "K78 Cheat Hub"); }
     }
 
     // The game must be closed: it holds the plugin's DLLs while running. Auto-connect is switched off, or the next game
     // start would put the plugin straight back.
     void Remove_Click(object sender, RoutedEventArgs e)
     {
-        using (var p = Running()) if (p != null) { Note("Close the game first, then remove the plugin."); return; }
+        using (var p = Running()) if (p != null) { Note(L.T("Close the game first, then remove the plugin.")); return; }
         var dir = SteamGameDir();
-        if (dir == null) { Note("Couldn't find the game folder through Steam."); return; }
+        if (dir == null) { Note(L.T("Couldn't find the game folder through Steam.")); return; }
         string done;
         try { done = BepInExPlugin.Uninstall(dir); }
         catch (InvalidOperationException ex) { Note(ex.Message); return; }
-        if (Picked.AutoConnect) { Picked.AutoConnect = false; AutoConnect.IsChecked = false; Save(); done += " Auto-connect is now off for this game."; }
+        if (Picked.AutoConnect) { Picked.AutoConnect = false; AutoConnect.IsChecked = false; Save(); done += " " + L.T("Auto-connect is now off for this game."); }
         Note(done, error: false);
     }
 
@@ -368,7 +403,7 @@ public partial class MainWindow : Window
     void Save()
     {
         try { settings.Save(SettingsPath); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note("Settings not saved: " + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note(L.T("Settings not saved:") + " " + ex.Message); }
     }
 
     void OnMessage(Message m)
@@ -386,13 +421,13 @@ public partial class MainWindow : Window
                 RememberToggles(m.Cheats ?? Array.Empty<CheatInfo>());
                 break;
             case "paused":
-                SetStatus($"Connected (pid {connectedPid}). " + m.Text switch
+                SetStatus(L.F("Connected (pid {0}).", connectedPid) + " " + m.Text switch
                 {
-                    "Running" => "Cheats active.",
-                    "TitleScreen" => "Paused: load a save.",
-                    "Multiplayer" => "Paused: multiplayer, cheats are off.",
+                    "Running" => L.T("Cheats active."),
+                    "TitleScreen" => L.T("Paused: load a save."),
+                    "Multiplayer" => L.T("Paused: multiplayer, cheats are off."),
                     _ => m.Text,
-                });
+                }, m.Text is "TitleScreen" or "Multiplayer" ? "Wait" : "Good");
                 if (m.Text == "Running") RequestLists();
                 break;
             case "error":
@@ -464,7 +499,7 @@ public partial class MainWindow : Window
 
     string NameOf(string id) => infos.TryGetValue(id, out var c) ? c.Name : id;
 
-    const string HotkeyHelp = "XNA key name, e.g. F1 or NumPad1. Works only while the game window is in front.";
+    static string HotkeyHelp => L.T("XNA key name, e.g. F1 or NumPad1. Works only while the game window is in front.");
 
     void Build(CheatInfo[] cheats)
     {
@@ -493,19 +528,119 @@ public partial class MainWindow : Window
             if (hotkeyHead && group.Any(c => c.Kind == CheatKind.Toggle || c.Kind == CheatKind.Action))
             {
                 hotkeyHead = false;
-                Place(head, new TextBlock { Text = Tracked("Hotkey"), Style = (Style)FindResource("GroupHead"), FontWeight = FontWeights.Normal,
+                Place(head, new TextBlock { Text = Tracked(L.T("Hotkey")), Style = (Style)FindResource("GroupHead"), FontWeight = FontWeights.Normal,
                     HorizontalAlignment = HorizontalAlignment.Center, ToolTip = HotkeyHelp }, 2);
             }
             section.Children.Add(head);
             // Each group is a glass card with a red light that follows the mouse (MagicCard).
             var rowsPanel = new StackPanel();
-            foreach (var c in group) rowsPanel.Children.Add(BuildRow(c));
+            foreach (var c in group) { rowsPanel.Children.Add(BuildRow(c)); rows[c.Id].Section = section; }
             section.Children.Add(MagicCard.Wrap(rowsPanel, ((SolidColorBrush)FindResource("Accent")).Color,
                 (Brush)FindResource("Card"), (Brush)FindResource("CardLine")));
             CheatPanel.Children.Add(section);
             GroupNav.Items.Add(NavItem(group.Key, section));
         }
         Update(cheats);
+        ToolBar.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowPresets(null);
+        ApplySearch();
+    }
+
+    // Shows only the rows whose name or group holds the search text; a group with no row left is hidden with its header.
+    void ApplySearch()
+    {
+        var q = CheatSearch.Text.Trim();
+        foreach (var (id, r) in rows)
+            r.Root.Visibility = q.Length == 0 || infos[id].Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || infos[id].Group.Contains(q, StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+        foreach (FrameworkElement section in CheatPanel.Children)
+            section.Visibility = rows.Values.Any(r => r.Section == section && r.Root.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void CheatSearch_TextChanged(object sender, TextChangedEventArgs e) { ApplySearch(); ListScroll.ScrollToVerticalOffset(0); }
+
+    void CheatSearch_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape) { CheatSearch.Clear(); e.Handled = true; }
+    }
+
+    // Presets: named sets of switches per game (GameSettings.Presets).
+    // shortcut: switches only; numbers and pick lists are left out (a saved "Max health" would overwrite another character's), add them per row kind if asked for.
+    void ShowPresets(string? select)
+    {
+        PresetList.ItemsSource = Gs.Presets.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToArray();
+        PresetList.SelectedItem = select ?? PresetList.Items.OfType<string>().FirstOrDefault();
+    }
+
+    void PresetSave_Click(object sender, RoutedEventArgs e)
+    {
+        var name = Ask(L.T("Save preset"), L.T("Name for the switches that are on now:"), PresetList.SelectedItem as string ?? L.T("My preset"))?.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+        var on = rows.Where(r => r.Value.Toggle?.IsChecked == true).Select(r => r.Key).ToList();
+        Gs.Presets[name] = on;
+        Save();
+        ShowPresets(name);
+        Note(L.F("Preset \"{0}\" saved: {1} on.", name, on.Count), error: false);
+    }
+
+    void PresetApply_Click(object sender, RoutedEventArgs e)
+    {
+        if (PresetList.SelectedItem is not string name || !Gs.Presets.TryGetValue(name, out var ids)) { Note(L.T("Save a preset first.")); return; }
+        int on = 0;
+        foreach (var (id, r) in rows)
+        {
+            if (r.Toggle == null || !r.Body.IsEnabled) continue; // broken rows stay as they are
+            var want = ids.Contains(id);
+            if (want) on++;
+            if (r.Toggle.IsChecked != want) r.Toggle.IsChecked = want; // its Checked/Unchecked handler sends it
+        }
+        Note(L.F("Preset \"{0}\" applied: {1} on.", name, on), error: false);
+    }
+
+    void PresetDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (PresetList.SelectedItem is not string name) return;
+        Gs.Presets.Remove(name);
+        Save();
+        ShowPresets(null);
+        Note(L.F("Preset \"{0}\" deleted.", name), error: false);
+    }
+
+    // A one-line question (WPF has no input box). Null when cancelled.
+    string? Ask(string title, string question, string initial)
+    {
+        var box = new TextBox { Text = initial, MinWidth = 260, Margin = new Thickness(0, 8, 0, 14) };
+        var ok = new Button { Content = L.T("Save"), IsDefault = true, Style = (Style)FindResource("Action") };
+        var cancel = new Button { Content = L.T("Cancel"), IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new TextBlock { Text = question });
+        panel.Children.Add(box);
+        panel.Children.Add(buttons);
+        var w = new Window { Title = title, Owner = this, Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = FontSize, ShowInTaskbar = false };
+        ok.Click += (_, _) => w.DialogResult = true;
+        w.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        return w.ShowDialog() == true ? box.Text : null;
+    }
+
+    // Bug reports: zips this game's logs and shows the file in Explorer.
+    void Logs_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string? dir = null;
+            using (var p = Running()) if (p != null && ExePath(p) is { } exe) dir = Path.GetDirectoryName(exe);
+            if (dir == null && game.ModuleType == "bepinex") dir = SteamGameDir();
+            var info = $"K78 Cheat Hub {typeof(MainWindow).Assembly.GetName().Version}\nGame: {game.Title}\nGame version (from its module): {(game == connGame ? connVersion : "")}\n"
+                + $"Status: {Status.Text}\nLast message: {MessageLine.Text}\nWindows: {Environment.OSVersion}\n";
+            var zip = Logs.Bundle(Connector.AppDir, game, dir, Path.Combine(Connector.AppDir, "logs"), info, DateTime.Now);
+            Process.Start("explorer.exe", $"/select,\"{zip}\"");
+            Note(L.T("Logs zipped. Attach the file to your bug report; it holds folder paths from this PC."), error: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note(L.T("Couldn't collect the logs:") + " " + ex.Message); }
     }
 
     // Small caps label with wide letter spacing (WPF has none, so hair spaces): "Player" -> "P L A Y E R".
@@ -591,7 +726,7 @@ public partial class MainWindow : Window
     // Button text for an action: "Heal fully" -> "Heal", "Rain on/off" -> "Toggle".
     // shortcut: derived from the cheat names, which all start with a verb or end in "on/off"; add a verb to CheatInfo if a name doesn't.
     static (string name, string verb) ActionText(string name) =>
-        name.EndsWith(" on/off", StringComparison.Ordinal) ? (name[..^7], "Toggle") : (name, name.Split(' ')[0]);
+        name.EndsWith(" on/off", StringComparison.Ordinal) ? (name[..^7], L.T("Toggle")) : (name, name.Split(' ')[0]);
 
     FrameworkElement Label(string name, string? note, string? tip = null)
     {
@@ -669,8 +804,8 @@ public partial class MainWindow : Window
                 }
                 var panel = Controls();
                 var digits = new[] { Fmt(c.Min), Fmt(c.Max), Fmt(c.Value) }.Max(s => s.Length) + 2; // room to type a little past the range
-                var box = new TextBox { Width = Math.Max(80, 30 + 9 * digits), Text = Fmt(c.Value), TextAlignment = TextAlignment.Center, /* Right-aligned content scrolls its last digit under the pill edge */ ToolTip = $"{Fmt(c.Min)} to {Fmt(c.Max)}" };
-                var set = new Button { Style = (Style)FindResource("Action"), Content = "Set", Margin = new Thickness(8, 0, 0, 0) };
+                var box = new TextBox { Width = Math.Max(80, 30 + 9 * digits), Text = Fmt(c.Value), TextAlignment = TextAlignment.Center, /* Right-aligned content scrolls its last digit under the pill edge */ ToolTip = L.F("{0} to {1}", Fmt(c.Min), Fmt(c.Max)) };
+                var set = new Button { Style = (Style)FindResource("Action"), Content = L.T("Set"), Margin = new Thickness(8, 0, 0, 0) };
                 set.Click += (_, _) => SetNumber(c, box);
                 box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) SetNumber(c, box); };
                 panel.Children.Add(Dim($"{Fmt(c.Min)} – {Fmt(c.Max)}"));
@@ -680,10 +815,10 @@ public partial class MainWindow : Window
                 {
                     var reset = new Button
                     {
-                        Style = (Style)FindResource("Ghost"), Margin = new Thickness(4, 0, 0, 0), ToolTip = $"Back to {Fmt(d)}",
+                        Style = (Style)FindResource("Ghost"), Margin = new Thickness(4, 0, 0, 0), ToolTip = L.F("Back to {0}", Fmt(d)),
                         Content = new System.Windows.Shapes.Path { Data = ResetIcon, Stroke = (Brush)FindResource("Soft"), StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round },
                     };
-                    System.Windows.Automation.AutomationProperties.SetName(reset, $"Reset to {Fmt(d)}");
+                    System.Windows.Automation.AutomationProperties.SetName(reset, L.F("Reset to {0}", Fmt(d)));
                     reset.Click += (_, _) => { box.Text = Fmt(d); SetNumber(c, box); };
                     panel.Children.Add(reset);
                 }
@@ -704,7 +839,7 @@ public partial class MainWindow : Window
                 Func<string?> args = () => null;
                 if (c.Kind == CheatKind.List)
                 {
-                    var filter = new TextBox { Width = 110, Tag = "Filter", ToolTip = "Type part of a name", Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 8, 0) };
+                    var filter = new TextBox { Width = 110, Tag = L.T("Filter"), ToolTip = L.T("Type part of a name"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 8, 0) };
                     var list = new ComboBox { Width = 240, VerticalAlignment = VerticalAlignment.Center };
                     filter.TextChanged += (_, _) => { ShowEntries(row); LoadChildren(c.Id); };
                     list.SelectionChanged += (_, _) => { if (!updating) LoadChildren(c.Id); };
@@ -788,7 +923,7 @@ public partial class MainWindow : Window
         try { text = args(); }
         catch (ArgumentException ex) { Note($"{c.Name}: {ex.Message}"); return; }
         string? key = null;
-        if (c.Kind == CheatKind.List && (key = SelectedKey(row!)) == null) { Note($"{c.Name}: pick an entry first."); return; }
+        if (c.Kind == CheatKind.List && (key = SelectedKey(row!)) == null) { Note(c.Name + ": " + L.T("pick an entry first.")); return; }
         Note("");
         conn?.Send(new Message { Type = "action", CheatId = c.Id, Text = text, Value = verb, Key = key });
     }
@@ -798,14 +933,14 @@ public partial class MainWindow : Window
     {
         if (key != "itemId" || itemNames == null || text.Trim().Length == 0) return text;
         return ItemPick.Resolve(text, itemNames)?.ToString(CultureInfo.InvariantCulture)
-            ?? throw new ArgumentException($"no item called \"{text.Trim()}\"; pick one from the list");
+            ?? throw new ArgumentException(L.F("no item called \"{0}\"; pick one from the list", text.Trim()));
     }
 
     // Search box: typing lists matching item names below it; arrows and Enter or a click pick one,
     // Enter with nothing to pick runs the action.
     TextBox ItemSearch(Action run)
     {
-        var tb = new TextBox { Width = 170, Tag = "Item name or ID", ToolTip = "Type part of a name, then pick from the list" };
+        var tb = new TextBox { Width = 170, Tag = L.T("Item name or ID"), ToolTip = L.T("Type part of a name, then pick from the list") };
         var list = new ListBox { MaxHeight = 280, Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
         var popup = new System.Windows.Controls.Primitives.Popup
@@ -879,7 +1014,7 @@ public partial class MainWindow : Window
             // The reason sits in the row: WPF shows no tooltip on a disabled control.
             r.Body.IsEnabled = !c.Broken;
             r.Body.Opacity = c.Broken ? 0.45 : 1;
-            r.BrokenNote.Text = c.Broken ? "Broken: " + (c.Error ?? "the game update changed this cheat's code") : "";
+            r.BrokenNote.Text = c.Broken ? L.T("Broken:") + " " + (c.Error ?? L.T("the game update changed this cheat's code")) : "";
             r.BrokenNote.Visibility = c.Broken ? Visibility.Visible : Visibility.Collapsed;
         }
         CountOn();
@@ -932,7 +1067,7 @@ public partial class MainWindow : Window
     {
         if (!double.TryParse(box.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
         {
-            Note($"{c.Name}: not a number.");
+            Note(c.Name + ": " + L.T("not a number."));
             return;
         }
         Note("");

@@ -8,6 +8,9 @@
 // so a loading screen switches nothing in the game off and on.
 #include "Tabs.cpp" // the mod's tab internals (its anonymous namespace), compiled once, here
 #include "host.h"
+#ifdef HUB_PROBE
+#include "../Fallout/probe_load.h" // test build only: loads a save from the main menu
+#endif
 #include <cstring>
 
 std::string FNVPatchAchievements(unsigned char* site); // below; also called by the test DLL
@@ -65,6 +68,9 @@ namespace
             } },
             { "apply", syncRows, [](const std::string& state) { if (state == "Running" && g_wasLive) ApplySyncs(); } },
             { "tick", tickRows, [](const std::string& state) { if (state == "Running" && g_wasLive) Tabs::OnFrame(); } },
+#ifdef HUB_PROBE
+            { "probe load", {}, [](const std::string& state) { ProbeLoad(state, [](const char* l) { return Game::Run("%s", l); }); } },
+#endif
             { "track", {}, [](const std::string& state) { g_wasLive = state == "Running"; } },
         };
     }

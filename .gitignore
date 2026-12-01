@@ -9,4 +9,5 @@ lib/
 TestResults/
 bin64/
 obj64/
+kept-modules/
 _release/

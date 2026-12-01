@@ -279,7 +279,7 @@ public class SeHostTests
         Assert.Equal("bad key", c.Wait(m => m.Type == "error" && m.CheatId == "fake.list").Text); // input error: not broken
         Assert.Empty(c.Wait(m => m.Type == "list" && m.CheatId == "fake.list").Items!);
         c.Send(new Message { Type = "list", CheatId = "fake.list" });
-        Assert.Equal(2, c.Wait(m => m.Type == "list" && m.CheatId == "fake.list").Items!.Length);
+        Assert.Equal(new[] { "a\tAlpha", "b\tSt\u00e4rke" }, c.Wait(m => m.Type == "list" && m.CheatId == "fake.list").Items!); // the code-page umlaut arrives as text
 
         c.Send(new Message { Type = "list", CheatId = "fake.badlist" });
         Assert.Contains("C0000005", c.Wait(m => m.Type == "error" && m.CheatId == "fake.badlist").Text);

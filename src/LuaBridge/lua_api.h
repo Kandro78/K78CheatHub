@@ -38,6 +38,9 @@ struct LuaApi
     int (__cdecl* pcall51)(lua_State*, int, int, int) = nullptr;
     void (__cdecl* call51)(lua_State*, int, int) = nullptr;
     int (__cdecl* loadbuffer51)(lua_State*, const char*, size_t, const char*) = nullptr;
+    // 5.1, only for bridge.txt's "fenv:<name>" line (resolved in Init; null otherwise)
+    void (__cdecl* getfenv)(lua_State*, int) = nullptr;
+    void (__cdecl* replace)(lua_State*, int) = nullptr;
     // 5.2/5.3 (ctx is int in 5.2, intptr_t in 5.3: same register/slot for the values passed here)
     // n is int in 5.2 and lua_Integer in 5.3 (64-bit unless LUA_32BITS); a 64-bit argument fits both: same register on
     // x64, and on x86 (cdecl, caller pops) the low dword sits where an int parameter would.

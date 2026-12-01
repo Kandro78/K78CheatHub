@@ -7,6 +7,8 @@
     <AssemblyName>Underrail.Module</AssemblyName>
     <RootNamespace>TrainerModule</RootNamespace>
     <DefineConstants>$(DefineConstants);TRAINER</DefineConstants>
+    <!-- in-game test build (testing\ur-hub-sandbox.ps1): -p:HubTest=1 -o obj\hubtest; never packaged -->
+    <DefineConstants Condition="'$(HubTest)' == '1'">$(DefineConstants);HUBTEST</DefineConstants>
     <Nullable>annotations</Nullable>
     <NoWarn>$(NoWarn);CS0618;CS0436;CS0108;CS0649;CS8632;CS0169;CS0414</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

@@ -12,4 +12,10 @@ if not exist out\x64 mkdir out\x64
 copy /y build\x64\Release\FO4.Module.dll out\x64\ >nul || exit /b 1
 copy /y build\x64\Release\FO4.Module.Test.dll out\x64\ >nul || exit /b 1
 echo built out\x64\FO4.Module.dll
+if /i not "%1"=="probe" exit /b 0
+rem the in-game test build (HUB_PROBE): copied over the hub's module for a pass by testing\hub-pass.ps1, never packaged
+"%CMAKE%" -S . -B build\x64 >nul || exit /b 1
+"%CMAKE%" --build build\x64 --config Release --target FO4.Module.Probe || exit /b 1
+copy /y build\x64\Release\FO4.Module.Probe.dll out\x64\ >nul || exit /b 1
+echo built out\x64\FO4.Module.Probe.dll
 exit /b 0

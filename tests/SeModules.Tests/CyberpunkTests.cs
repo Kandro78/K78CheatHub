@@ -11,17 +11,18 @@ public class CyberpunkTests
     static string Out => Path.Combine(Root, @"src\Games\Cyberpunk\out\x64");
     const string GameDir = @"G:\SteamLibrary\steamapps\common\Cyberpunk 2077\bin\x64";
     const uint FrameHash = 3592689218; // red::GameAppRunningState::OnTick, as adapter.cpp
+    const uint RunScriptHash = 588193222; // the script bytecode runner (the five hook cheats), as adapter.cpp
 
     // Kinds: 0 Toggle, 2 Action, 3 List.
     static readonly (string id, int kind, string tab)[] Expected =
     {
         ("god", 0, "Player"), ("stamina", 0, "Player"), ("ram", 0, "Player"), ("heal", 2, "Player"), ("money", 2, "Player"),
         ("level", 2, "Player"), ("attr", 2, "Player"), ("perk", 2, "Player"), ("cred", 2, "Player"), ("carry", 0, "Player"),
-        ("speed", 0, "Player"), ("doublejump", 0, "Player"), ("capacity", 0, "Player"),
+        ("speed", 0, "Player"), ("doublejump", 0, "Player"), ("capacity", 0, "Player"), ("xp2", 0, "Player"),
         ("attr_body", 2, "Character"), ("attr_reflexes", 2, "Character"), ("attr_tech", 2, "Character"), ("attr_int", 2, "Character"),
         ("attr_cool", 2, "Character"), ("skill_solo", 2, "Character"), ("skill_shinobi", 2, "Character"), ("skill_engineer", 2, "Character"),
-        ("skill_netrunner", 2, "Character"), ("skill_headhunter", 2, "Character"), ("skill_max", 2, "Character"), ("respec", 2, "Character"),
-        ("ammo", 0, "Combat"), ("norecoil", 0, "Combat"), ("breach", 0, "Combat"), ("nocooldown", 0, "Combat"), ("charges", 0, "Combat"),
+        ("skill_netrunner", 2, "Character"), ("skill_headhunter", 2, "Character"), ("skill_max", 2, "Character"), ("respec", 2, "Character"), ("freecraft", 0, "Character"),
+        ("onehit", 0, "Combat"), ("dmg5", 0, "Combat"), ("halfdmg", 0, "Combat"), ("ammo", 0, "Combat"), ("norecoil", 0, "Combat"), ("breach", 0, "Combat"), ("nocooldown", 0, "Combat"), ("charges", 0, "Combat"),
         ("noreload", 0, "Combat"), ("invisible", 0, "Combat"), ("freeze", 0, "Combat"), ("killtarget", 2, "Combat"), ("killhostile", 2, "Combat"),
         ("items", 3, "Items"),
         ("clearwanted", 2, "World"), ("nopolice", 0, "World"), ("tpmarker", 2, "World"), ("hour", 2, "World"), ("morning", 2, "World"),
@@ -58,7 +59,7 @@ public class CyberpunkTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
     delegate int AddrFn(string json, string exe, [MarshalAs(UnmanagedType.LPStr)] string hashes, byte[] buf, int n);
 
-    // Every hash the RED4ext SDK knows, plus the frame, is in the installed game's address file, and the file was made
+    // Every hash the RED4ext SDK knows, plus the frame and the script runner, is in the installed game's address file, and the file was made
     // for the installed exe (its stamp). Fails after a game patch until CDPR's file and the pinned SDK agree again.
     [Fact]
     public void CP_AddressFileCoversSdkHashes()
@@ -70,6 +71,7 @@ public class CyberpunkTests
             .ToDictionary(m => Convert.ToUInt32(m.Groups[2].Value, m.Groups[2].Value.StartsWith("0x") ? 16 : 10), m => m.Groups[1].Value);
         Assert.True(hashes.Count > 50, "SDK hash list not found");
         hashes[FrameHash] = "GameAppRunningState_OnTick";
+        hashes[RunScriptHash] = "script runner";
 
         var dir = Scratch.Dir("cp-");
         File.Copy(Path.Combine(Out, "Cyberpunk.Module.Test.dll"), Path.Combine(dir, "Cyberpunk.Module.Test.dll"));

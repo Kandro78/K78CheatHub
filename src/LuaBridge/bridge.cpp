@@ -235,12 +235,37 @@ static void Frame(lua_State* L)
 
 struct Busy { Busy() { t_busy = true; } ~Busy() { t_busy = false; } };
 
+// bridge.txt line 4 "fenv:<name>" (Lua 5.1; TWW3 "fenv:core"): the game's scripts live in an environment of their own and
+// the thread that calls them has another globals table, without the game's objects. Seen in TWW3 2026-11-30: after a
+// campaign load the calling threads' tables never get `core`, so the adapter waited forever and the app kept the main
+// menu's rows. When the function about to be called is a Lua function whose environment holds <name> (raw), that
+// environment stands in as the thread's globals table for the frame (init.lua's getfenv(0) and every global the bridge
+// reads or writes), and the thread's own table comes back before the game's call runs.
+static std::string g_fenvKey;
+
+static void FrameInCalleeEnv(lua_State* L, int nargs)
+{
+    int top = api.gettop(L), fn = top - nargs;
+    if (g_fenvKey.empty() || fn < 1 || api.type(L, fn) != LUA_TFUNCTION || !api.checkstack(L, 12)) { Frame(L); return; }
+    api.getfenv(L, fn);                               // env (a C function gives the thread's table or its own)
+    bool has = false;
+    if (api.type(L, -1) == 5 /* LUA_TTABLE */) { api.pushstring(L, g_fenvKey.c_str()); api.rawget(L, -2); has = api.type(L, -1) != LUA_TNIL; api.settop(L, top + 1); }
+    if (!has) { api.settop(L, top); Frame(L); return; }
+    api.pushvalue(L, LUA51_GLOBALSINDEX);             // env, the thread's own table
+    api.pushvalue(L, -2);
+    api.replace(L, LUA51_GLOBALSINDEX);               // the callee's environment is the globals table for the frame
+    Frame(L);
+    api.settop(L, top + 2);
+    api.replace(L, LUA51_GLOBALSINDEX);               // the thread's own table again
+    api.settop(L, top);
+}
+
 static int (__cdecl* g_pcall)(lua_State*, int, int, int);
 static int __cdecl HookPcall(lua_State* L, int nargs, int nres, int errfunc)
 {
     if (t_busy) return g_pcall(L, nargs, nres, errfunc);
     Busy b;
-    Frame(L);
+    FrameInCalleeEnv(L, nargs);
     return g_pcall(L, nargs, nres, errfunc);
 }
 
@@ -268,9 +293,9 @@ static int __cdecl HookGc(lua_State* L, int what, int data)
 static int Init(const char* pipeName)
 {
     std::ifstream f(g_dir + L"bridge.txt");
-    std::string module, version, hook;
-    std::getline(f, module); std::getline(f, version); std::getline(f, hook);
-    for (auto* s : { &module, &version, &hook }) while (!s->empty() && (s->back() == '\r' || s->back() == ' ')) s->pop_back();
+    std::string module, version, hook, extra;
+    std::getline(f, module); std::getline(f, version); std::getline(f, hook); std::getline(f, extra);
+    for (auto* s : { &module, &version, &hook, &extra }) while (!s->empty() && (s->back() == '\r' || s->back() == ' ')) s->pop_back();
     if (module.size() >= 3 && (unsigned char)module[0] == 0xEF) module.erase(0, 3); // UTF-8 BOM
     int ver = version == "5.1" ? 51 : version == "5.2" ? 52 : version == "5.3" ? 53 : 0;
     if (!ver || hook.empty()) { Log("bridge.txt: expected module, version (5.1/5.2/5.3), export"); return 2; }
@@ -292,6 +317,13 @@ static int Init(const char* pipeName)
     const char* what = pdbMode ? "symbol " : "export ";
     std::string missing = api.Resolve(find, ver);
     if (!missing.empty()) { Log("missing " + std::string(what) + missing + " in " + module); return 2; }
+    if (extra.rfind("fenv:", 0) == 0 && ver == 51)
+    {
+        *(void**)&api.getfenv = find("lua_getfenv");
+        *(void**)&api.replace = find("lua_replace");
+        if (api.getfenv && api.replace) g_fenvKey = extra.substr(5);
+        else Log("bridge.txt fenv: lua_getfenv or lua_replace not found in " + module + "; the thread's globals are used");
+    }
     // REPENTOGON's Repentogon\Lua5.3.3r.dll is Lua 5.4.6 with every 5.3 name too (dumpbin /exports); 5.4 alone exports
     // lua_newuserdatauv. Refuse before any hook: 5.4's lua_gc is variadic and its state layout differs.
     if (ver != 51 && find("lua_newuserdatauv")) { Log("Lua 5.4 under a 5.3 name (REPENTOGON?) in " + module + ": not hooked"); return 2; }

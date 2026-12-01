@@ -18,6 +18,11 @@ public class RecorderTests
         w.Toggle("God mode", () => false, v => { });
         Assert.Equal(new[] { "ur-combat-god-mode", "ur-combat-god-mode-2" }, w.Rows.Select(r => r.Info.Id));
         Assert.All(w.Rows, r => Assert.Equal("Combat", r.Info.Group));
+        w.GroupPrefix = "Sandbox: ";
+        w.Tab("Place");
+        w.Toggle("See everything", () => false, v => { });
+        Assert.Equal("Sandbox: Place", w.Rows.Last().Info.Group);
+        Assert.Equal("ur-sandbox--place-see-everything", w.Rows.Last().Info.Id);
     }
 
     [Fact]

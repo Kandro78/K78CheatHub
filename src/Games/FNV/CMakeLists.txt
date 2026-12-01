@@ -46,3 +46,8 @@ target_link_libraries(FNV.Module PRIVATE FNVCore)
 add_library(FNV.Module.Test SHARED adapter.cpp test_rows.cpp)
 target_compile_definitions(FNV.Module.Test PRIVATE SE_TEST)
 target_link_libraries(FNV.Module.Test PRIVATE FNVCore)
+
+# in-game test build (build.cmd probe): loads the save named in probe-load.txt from the main menu; never packaged
+add_library(FNV.Module.Probe SHARED EXCLUDE_FROM_ALL adapter.cpp)
+target_compile_definitions(FNV.Module.Probe PRIVATE HUB_PROBE)
+target_link_libraries(FNV.Module.Probe PRIVATE FNVCore)

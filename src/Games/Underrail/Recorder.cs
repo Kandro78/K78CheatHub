@@ -22,7 +22,8 @@ namespace UnderrailCheats
         string tab = "", header = "";
         Row last, info;
 
-        public void Tab(string title) { tab = title; header = ""; last = info = null; }
+        public string GroupPrefix = ""; // the sandbox tab set: "Characters" would sit beside the cheats' "Character"
+        public void Tab(string title) { tab = GroupPrefix + title; header = ""; last = info = null; }
         public void EndTab() => info = null;
         public void NextColumn() => info = null;
         public void Separator() => info = null;

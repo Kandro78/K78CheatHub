@@ -11,6 +11,9 @@
 #undef WritePrivateProfileStringA
 #include "f4se/GameAPI.h"
 #include "host.h"
+#ifdef HUB_PROBE
+#include "../Fallout/probe_load.h" // test build only: loads a save from the main menu
+#endif
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -193,6 +196,9 @@ namespace
             { "apply", { "fo4.godMode", "fo4.immortal", "fo4.noClip" }, [](const std::string& state) { if (state == "Running" && g_wasLive) ApplyEngine(); } },
             { "tick", { "fo4.unlimitedAp", "fo4.noRadiation", "fo4.noNeeds", "fo4.unlimitedAmmo", "fo4.noReload" },
                 [](const std::string& state) { if (state == "Running" && g_wasLive) TickStep(); } },
+#ifdef HUB_PROBE
+            { "probe load", {}, [](const std::string& state) { ProbeLoad(state, [](const char* l) { return Menu::Console(l); }); } },
+#endif
             { "track", {}, [](const std::string& state) { g_wasLive = state == "Running"; } },
         };
     }

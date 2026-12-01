@@ -13,6 +13,8 @@ namespace Trainer.Core
         [DataMember] public bool AutoConnect = true;
         [DataMember] public List<string> ActiveToggles = new List<string>();
         [DataMember] public Dictionary<string, string> Hotkeys = new Dictionary<string, string>();
+        // Preset name -> the toggle ids it switches on (every other toggle goes off when it is applied).
+        [DataMember] public Dictionary<string, List<string>> Presets = new Dictionary<string, List<string>>();
 
         // Remembered toggles to switch on again for a hello: only ids it lists and not broken. The others stay remembered
         // (a TWW3 battle hello lacks the campaign ids; sending them would toast "unknown or broken cheat").
@@ -29,6 +31,7 @@ namespace Trainer.Core
             AutoConnect = true;
             ActiveToggles = new List<string>();
             Hotkeys = new Dictionary<string, string>();
+            Presets = new Dictionary<string, List<string>>();
         }
     }
 
@@ -38,6 +41,8 @@ namespace Trainer.Core
         [DataMember] public Dictionary<string, GameSettings> Games = new Dictionary<string, GameSettings>();
         // Window left, top, width, height; null until the window was closed once.
         [DataMember] public double[]? Window;
+        // The hub's language code (TrainerApp L.cs); null = the Windows display language.
+        [DataMember] public string? Language;
 
         [OnDeserializing]
         void Defaults(StreamingContext _) => Games = new Dictionary<string, GameSettings>();

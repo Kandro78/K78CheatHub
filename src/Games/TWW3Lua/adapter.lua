@@ -247,16 +247,25 @@ local game = { name = "Total War WARHAMMER III", rows = {} } -- as the app entry
 
 -- The mode's libraries are loaded (lib_header: core, then cm or bm, then the mod loader). In a campaign the mods load on
 -- NewSession, before the first tick sets game_is_running.
+-- Why this script environment is not served yet, once per reason in bridge.log (a campaign that never reports its rows
+-- shows its reason there).
+local waited
+local function wait(reason)
+  if reason ~= waited then waited = reason; pcall(trainer_log, "not ready: " .. reason) end
+  return false
+end
+
 function game.ready()
   local core = rawget(G, "core")
-  if type(core) ~= "table" then return false end
+  if type(core) ~= "table" then return wait("no core in this environment") end
   if core:is_campaign() then
     local cm = rawget(G, "cm")
-    if not (cm and cm:is_game_running()) then return false end
+    if not cm then return wait("campaign without cm") end
+    if not cm:is_game_running() then return wait("campaign: cm:is_game_running() is false") end
   elseif core:is_battle() then
-    if not rawget(G, "bm") then return false end
+    if not rawget(G, "bm") then return wait("battle without bm") end
   elseif not core:is_frontend() then
-    return false
+    return wait("neither campaign, battle nor frontend")
   end
   -- The mod's pack is on (the game's mod loader marks each file it runs): a second copy would run every listener twice.
   if package.loaded.kandro_cheat_menu_main then error("the Cheat Menu pack is on (kandro_cheat_menu.pack): turn it off in the launcher's mod manager", 0) end

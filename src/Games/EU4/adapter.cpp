@@ -179,6 +179,134 @@ namespace
         return r;
     }
 
+    // The player's own tag ("VIJ"), for the commands that only act with a tag (add_missionary, add_colonist).
+    std::string MyTag()
+    {
+        BYTE* p = *(BYTE**)(Base() + PLAYER_GLOBAL);
+        uint32_t letters = p ? (uint32_t)*(uint64_t*)(p + 0x1E60) & 0xFFFFFF : 0;
+        return std::string((const char*)&letters, 3);
+    }
+
+    // An input field of a Con row: 'n' whole number min..max, 't' country tag (3 letters or digits), 'p' province id.
+    struct Field { const char* label; char key; long long min = 0, max = 0; };
+
+    std::string Value(const std::map<std::string, std::string>& f, const Field& fd)
+    {
+        std::string k(1, fd.key);
+        if (fd.key == 'n') return std::to_string(Int(f, k.c_str(), fd.min, fd.max));
+        if (fd.key == 'p') return std::to_string(Int(f, k.c_str(), 1, 99999));
+        auto it = f.find(k);
+        std::string v = it == f.end() ? "" : it->second;
+        while (!v.empty() && isspace((unsigned char)v.back())) v.pop_back();
+        while (!v.empty() && isspace((unsigned char)v.front())) v.erase(v.begin());
+        for (auto& c : v) c = (char)toupper((unsigned char)c);
+        if (v.size() != 3 || !isalnum((unsigned char)v[0]) || !isalnum((unsigned char)v[1]) || !isalnum((unsigned char)v[2]))
+            throw se::InputError("enter a country tag, three letters like FRA");
+        return v;
+    }
+
+    // Vanilla commands with input fields: one command template per verb, "{n}" "{t}" "{p}" take the fields and "{me}"
+    // the player's tag. All checked in the game without debug_mode (2026-11-30). lenient: vassalize and golden_age
+    // report failure although they worked (their answer text says so), so their answer is shown as the result.
+    se::Row Con(const char* id, const char* label, const char* tab, const char* desc, std::vector<std::string> verbs,
+        std::vector<std::string> cmds, std::vector<Field> fields = {}, bool lenient = false)
+    {
+        se::Row r;
+        r.id = id; r.label = label; r.tab = tab; r.desc = desc; r.kind = se::Action; r.verbs = verbs;
+        for (auto& f : fields) r.argsHint += (r.argsHint.empty() ? "" : ";") + std::string(f.label) + "=" + f.key;
+        r.act = [cmds, fields, lenient](double verb, const std::string& args, const std::string&) {
+            std::string line = cmds[verb >= 0 && (size_t)verb < cmds.size() ? (size_t)verb : 0];
+            auto f = Fields(args);
+            auto put = [&line](const std::string& what, const std::string& with) {
+                for (size_t at; (at = line.find(what)) != std::string::npos;) line.replace(at, what.size(), with);
+            };
+            for (auto& fd : fields) put(std::string("{") + fd.key + "}", Value(f, fd));
+            put("{me}", MyTag());
+            if (!lenient) return Run(line);
+            auto a = Console(line);
+            return a.text.empty() ? std::string(a.ok ? "Done." : "The game refused the command.") : a.text;
+        };
+        return r;
+    }
+
+    void MoreRows(std::vector<se::Row>& rows)
+    {
+        const Field N100{ "Amount", 'n', -100, 100 }, SET100{ "Value", 'n', 0, 100 }, TAG{ "Country tag", 't' }, PROV{ "Province ID", 'p' };
+        auto add = [&rows](se::Row r) { rows.push_back(std::move(r)); };
+        // Country
+        add(Con("eu4.allpower", "All monarch power", "Country", "Vanilla powerpoints: adds that much ADM, DIP and MIL.", { "Add" }, { "powerpoints {n}" }, { { "Amount", 'n', -10000, 10000 } }));
+        add(Con("eu4.corruption", "Corruption", "Country", "Vanilla corrupt: sets corruption.", { "Set" }, { "corrupt {n}" }, { SET100 }));
+        add(Con("eu4.exhaustion", "War exhaustion", "Country", "Vanilla exhaust: adds war exhaustion (negative lowers it).", { "Add" }, { "exhaust {n}" }, { { "Amount", 'n', -20, 20 } }));
+        add(Con("eu4.absolutism", "Absolutism", "Country", "Vanilla absolutism: adds absolutism.", { "Add" }, { "absolutism {n}" }, { N100 }));
+        add(Con("eu4.splendor", "Splendor", "Country", "Vanilla splendor: adds splendor for age abilities.", { "Add" }, { "splendor {n}" }, { { "Amount", 'n', -10000, 10000 } }));
+        add(Con("eu4.professionalism", "Army professionalism", "Country", "Vanilla army_professionalism: sets it, in percent.", { "Set" }, { "army_professionalism {n}" }, { SET100 }));
+        add(Con("eu4.drill", "Army drill", "Country", "Vanilla army_drill: sets the drill of all your regiments.", { "Set" }, { "army_drill {n}" }, { SET100 }));
+        add(Con("eu4.innovativeness", "Innovativeness", "Country", "Vanilla innovativeness: sets it.", { "Set" }, { "innovativeness {n}" }, { SET100 }));
+        add(Con("eu4.tech", "Technology", "Country", "Vanilla tech: that many levels in all three technologies.", { "Add" }, { "tech {n}" }, { { "Levels", 'n', 1, 32 } }));
+        add(Con("eu4.envoys", "Extra envoy", "Country", "Vanilla add_diplo, add_missionary, add_colonist: one more of that envoy.", { "Diplomat", "Missionary", "Colonist" },
+            { "add_diplo", "add_missionary {me}", "add_colonist {me}" }));
+        add(Con("eu4.golden", "Golden age", "Country", "Vanilla golden_age: starts your golden age now.", { "Start" }, { "golden_age {me}" }, {}, true));
+        add(Con("eu4.lucky", "Lucky nation on/off", "Country", "Vanilla lucky: switches the lucky nation bonuses for your country.", { "Toggle" }, { "lucky" }));
+        // Government
+        add(Con("eu4.republic", "Republican tradition", "Government", "Vanilla add_republican_tradition: adds republican tradition.", { "Add" }, { "add_republican_tradition {n}" }, { N100 }));
+        add(Con("eu4.devotion", "Devotion", "Government", "Vanilla devotion: sets a theocracy's devotion.", { "Set" }, { "devotion {n}" }, { SET100 }));
+        add(Con("eu4.unity", "Horde unity", "Government", "Vanilla horde_unity: sets a horde's unity.", { "Set" }, { "horde_unity {n}" }, { SET100 }));
+        add(Con("eu4.meritocracy", "Meritocracy", "Government", "Vanilla meritocracy: sets meritocracy.", { "Set" }, { "meritocracy {n}" }, { SET100 }));
+        add(Con("eu4.govpower", "Government power", "Government", "Vanilla government_power: adds to all your government powers (e.g. militarization).", { "Add" }, { "government_power {n}" }, { N100 }));
+        add(Con("eu4.crownland", "Crownland", "Government", "Vanilla crownland: adds crownland, in percent.", { "Add" }, { "crownland {n}" }, { N100 }));
+        add(Con("eu4.ia", "Imperial authority", "Government", "Vanilla imperial_authority: adds imperial authority (as the Emperor).", { "Add" }, { "imperial_authority {n}" }, { N100 }));
+        add(Con("eu4.liberty", "Liberty desire", "Government", "Vanilla add_liberty_desire: adds liberty desire to your country as a subject (negative lowers it).", { "Add" }, { "add_liberty_desire {n}" }, { N100 }));
+        // Religion
+        add(Con("eu4.piety", "Piety", "Religion", "Vanilla piety: adds piety.", { "Add" }, { "piety {n}" }, { N100 }));
+        add(Con("eu4.karma", "Karma", "Religion", "Vanilla karma: adds karma.", { "Add" }, { "karma {n}" }, { N100 }));
+        add(Con("eu4.church", "Church power", "Religion", "Vanilla church_power: adds church power.", { "Add" }, { "church_power {n}" }, { { "Amount", 'n', -1000, 1000 } }));
+        add(Con("eu4.fervor", "Fervor", "Religion", "Vanilla fervor: adds fervor.", { "Add" }, { "fervor {n}" }, { N100 }));
+        add(Con("eu4.harmony", "Harmony", "Religion", "Vanilla harmony: adds harmony.", { "Add" }, { "harmony {n}" }, { N100 }));
+        add(Con("eu4.doom", "Doom", "Religion", "Vanilla doom: adds doom (negative lowers it).", { "Add" }, { "doom {n}" }, { N100 }));
+        add(Con("eu4.authority", "Authority", "Religion", "Vanilla authority: adds Inti authority.", { "Add" }, { "authority {n}" }, { N100 }));
+        add(Con("eu4.patriarch", "Patriarch authority", "Religion", "Vanilla add_pa: adds patriarch authority, in percent.", { "Add" }, { "add_pa {n}" }, { N100 }));
+        add(Con("eu4.papal", "Papal influence", "Religion", "Vanilla add_pi: adds papal influence.", { "Add" }, { "add_pi {n}" }, { N100 }));
+        // Court
+        add(Con("eu4.ruler", "Ruler", "Court", "Vanilla add_monarch, die: a new random ruler, or the ruler dies.", { "New ruler", "Kill" }, { "add_monarch", "die" }));
+        add(Con("eu4.heir", "Heir", "Court", "Vanilla add_heir, kill_heir: a new random heir, or the heir dies.", { "New heir", "Kill" }, { "add_heir", "kill_heir" }));
+        add(Con("eu4.age", "Age", "Court", "Vanilla age_ruler, age_heir: sets the age in years.", { "Ruler", "Heir" }, { "age_ruler {n}", "age_heir {n}" }, { { "Age", 'n', 0, 100 } }));
+        add(Con("eu4.advisors", "Kill all advisors", "Court", "Vanilla kill_advisors: kills every advisor at court and in the pool.", { "Kill" }, { "kill_advisors" }));
+        // Diplomacy
+        add(Con("eu4.relations", "Relations with a country", "Diplomacy", "Vanilla add_opinion, trust, favors, spynetwork with that country (opinion is always +100).",
+            { "Opinion +100", "Trust", "Favors", "Spy network" }, { "add_opinion {t}", "trust {t} {n}", "favors {t} {n}", "spynetwork {t} {n}" }, { TAG, N100 }));
+        add(Con("eu4.discover", "Discover a country", "Diplomacy", "Vanilla discover: reveals that country's capital.", { "Discover" }, { "discover {t}" }, { TAG }));
+        add(Con("eu4.cb", "Casus belli: conquest", "Diplomacy", "Vanilla add_cb cb_conquest: a conquest casus belli against that country.", { "Add" }, { "add_cb cb_conquest {t}" }, { TAG }));
+        add(Con("eu4.subject", "Take over a country", "Diplomacy", "Vanilla vassalize, annex, integrate. Permanent once you save.", { "Vassalize", "Annex", "Integrate" },
+            { "vassalize {t}", "annex {t}", "integrate {t}" }, { TAG }, true));
+        add(Con("eu4.playas", "Play as another country", "Diplomacy", "Vanilla tag: you switch to that country.", { "Switch" }, { "tag {t}" }, { TAG }));
+        add(Con("eu4.winwars", "Win all wars", "Diplomacy", "Vanilla winwars: maximum war score in all your wars.", { "Win" }, { "winwars" }));
+        add(Con("eu4.clearae", "Clear aggressive expansion", "Diplomacy", "Vanilla clearae: removes your aggressive expansion.", { "Clear" }, { "clearae" }));
+        // Provinces
+        add(Con("eu4.own", "Take a province", "Provinces", "Vanilla own, own_core, control: you own it (with a core), or only control it. The ID shows in the province view's tooltip with debug info, or on the EU4 wiki.",
+            { "Own", "Own + core", "Control" }, { "own {p}", "own_core {p}", "control {p}" }, { PROV }));
+        add(Con("eu4.claim", "Core and claims", "Provinces", "Vanilla add_core, add_claim, add_permanent_claim on that province.", { "Core", "Claim", "Permanent claim" },
+            { "add_core {p}", "add_claim {p}", "add_permanent_claim {p}" }, { PROV }));
+        add(Con("eu4.siege", "Win the siege", "Provinces", "Vanilla siege: wins the siege running in that province.", { "Win" }, { "siege {p}" }, { PROV }));
+        add(Con("eu4.embrace", "Embrace institutions", "Provinces", "Vanilla embrace: every institution fully present in that province.", { "Embrace" }, { "embrace {p}" }, { PROV }));
+        add(Con("eu4.culture", "Culture to yours", "Provinces", "Vanilla culture: the province gets your primary culture.", { "Change" }, { "culture {p}" }, { PROV }));
+        add(Con("eu4.dev", "Development", "Provinces", "Vanilla set_base_tax, set_base_production, set_base_manpower: sets that development.", { "Tax", "Production", "Manpower" },
+            { "set_base_tax {p} {n}", "set_base_production {p} {n}", "set_base_manpower {p} {n}" }, { PROV, { "Value", 'n', 1, 999 } }));
+        add(Con("eu4.autonomy", "Local autonomy", "Provinces", "Vanilla add_local_autonomy: adds autonomy (negative lowers it).", { "Add" }, { "add_local_autonomy {p} {n}" }, { PROV, N100 }));
+        add(Con("eu4.prosperity", "Prosperity", "Provinces", "Vanilla add_prosperity: adds prosperity to the province's state.", { "Add" }, { "add_prosperity {p} {n}" }, { PROV, N100 }));
+        add(Con("eu4.colony", "Colony population", "Provinces", "Vanilla population: adds settlers to a colony.", { "Add" }, { "population {p} {n}" }, { PROV, { "Amount", 'n', 1, 1000 } }));
+        // World: the game's own switches; each answer says whether it is now on or off
+        add(Con("eu4.fow", "Fog of war on/off", "World", "Vanilla fow.", { "Toggle" }, { "fow" }));
+        add(Con("eu4.ti", "Terra incognita on/off", "World", "Vanilla ti.", { "Toggle" }, { "ti" }));
+        add(Con("eu4.yesman", "AI accepts every offer on/off", "World", "Vanilla yesman.", { "Toggle" }, { "yesman" }));
+        add(Con("eu4.nowar", "AI war declarations on/off", "World", "Vanilla nowar.", { "Toggle" }, { "nowar" }));
+        add(Con("eu4.norevolts", "Revolts on/off", "World", "Vanilla norevolts.", { "Toggle" }, { "norevolts" }));
+        add(Con("eu4.god", "God mode on/off", "World", "Vanilla god: the game's own godmode switch.", { "Toggle" }, { "god" }));
+        add(Con("eu4.fastdiplo", "Instant diplomats on/off", "World", "Vanilla fast_diplo.", { "Toggle" }, { "fast_diplo" }));
+        add(Con("eu4.fastcolonize", "Fast colonization on/off", "World", "Vanilla fast_colonize.", { "Toggle" }, { "fast_colonize" }));
+        add(Con("eu4.repair", "Repair all ships", "World", "Vanilla repair.", { "Repair" }, { "repair" }));
+        add(Con("eu4.mandate", "Mandate of the Emperor of China", "World", "Vanilla mandate: adds mandate to whoever holds the Mandate of Heaven.", { "Add" }, { "mandate {n}" }, { N100 }));
+    }
+
     std::vector<se::Row> MakeRows()
     {
         std::vector<se::Row> rows;
@@ -193,6 +321,7 @@ namespace
         rows.push_back(Cmd("eu4.tradition", "Tradition", { "army_tradition", "navy_tradition" }, -100, 100,
             "Vanilla army_tradition, navy_tradition: adds tradition.", { "Army", "Navy" }));
         rows.push_back(Cmd("eu4.reform", "Reform progress", { "reformprogress" }, -10000, 10000, "Vanilla reformprogress: adds government reform progress.", { "Add" }));
+        MoreRows(rows);
         se::Row c;
         c.id = "eu4.console"; c.label = "Console command"; c.tab = "Debug"; c.kind = se::Action; c.argsHint = "Command=name";
         c.desc = "Runs a vanilla console command, e.g. add_core 151. The answer is the game's own console text.";

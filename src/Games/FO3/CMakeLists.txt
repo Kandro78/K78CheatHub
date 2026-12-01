@@ -35,3 +35,8 @@ target_link_libraries(FO3.Module PRIVATE FO3Core)
 add_library(FO3.Module.Test SHARED adapter.cpp test_rows.cpp) # adapter.cpp again, with its SE_TEST code
 target_compile_definitions(FO3.Module.Test PRIVATE SE_TEST)
 target_link_libraries(FO3.Module.Test PRIVATE FO3Core)
+
+# in-game test build (build.cmd probe): loads the save named in probe-load.txt from the main menu; never packaged
+add_library(FO3.Module.Probe SHARED EXCLUDE_FROM_ALL adapter.cpp)
+target_compile_definitions(FO3.Module.Probe PRIVATE HUB_PROBE)
+target_link_libraries(FO3.Module.Probe PRIVATE FO3Core)

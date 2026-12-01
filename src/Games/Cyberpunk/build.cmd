@@ -12,4 +12,10 @@ if not exist out\x64 mkdir out\x64
 copy /y build\x64\Release\Cyberpunk.Module.dll out\x64\ >nul || exit /b 1
 copy /y build\x64\Release\Cyberpunk.Module.Test.dll out\x64\ >nul || exit /b 1
 echo built out\x64\Cyberpunk.Module.dll
+if /i not "%1"=="probe" exit /b 0
+rem the in-game test build with the cp.probe row: copy it over the hub's Cyberpunk.Module.dll for a test, never package it
+"%CMAKE%" -S . -B build\x64 >nul || exit /b 1
+"%CMAKE%" --build build\x64 --config Release --target Cyberpunk.Module.Probe || exit /b 1
+copy /y build\x64\Release\Cyberpunk.Module.Probe.dll out\x64\ >nul || exit /b 1
+echo built out\x64\Cyberpunk.Module.Probe.dll
 exit /b 0

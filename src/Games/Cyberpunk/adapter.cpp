@@ -3,13 +3,15 @@
 // (src\CheatMenu.reds) to calls of the game's own script functions through its RTTI (rtti.cpp, the RED4ext SDK headers),
 // with addresses from the game's own bin\x64\cyberpunk2077_addresses.json (addresses.cpp), so a patch needs no new offsets
 // as long as CDPR ships the matching file. The frame is red::GameAppRunningState::OnTick (main thread, every frame in
-// the main menu and in play). Left out: the mod's script hooks (5x damage, half damage, one-hit kills, Double XP, free
-// crafting) and its menu-key settings.
+// the main menu and in play). The mod's five @wrapMethod cheats (5x damage, half damage, one-hit kills, Double XP, free
+// crafting) are one detour on the game's script runner ("script hooks" below). Left out: the mod's menu-key settings.
 #include "addresses.h"
 #include "host.h"
 #include "rtti.h"
 #include <windows.h>
 #include <algorithm>
+#include <atomic>
+#include <climits>
 #include <cmath>
 #include <map>
 #include <set>
@@ -629,6 +631,174 @@ namespace
         return (int)((RED4ext::CRTTIArrayType*)list.type)->GetLength(list.p);
     }
 
+    // ---- script hooks: the mod's @wrapMethod cheats ----
+    // One detour on the function that runs a script function's bytecode: rtti::Function::InternalCall (native callers) and
+    // the VM's call opcode (script callers) both end in it (Cyberpunk2077.exe 2.5; no symbol in the address file, found by
+    // its callers). Arguments are in the frame's params buffer at each parameter's valueOffset. The hook runs on whatever
+    // thread runs the script, so it uses only what PrepareHooks resolved on the main thread, and any fault or error
+    // switches all five cheats off instead of taking the game down.
+    constexpr uint32_t RUN_SCRIPT_HASH = 588193222;
+    using RunScript_t = bool (*)(CBaseFunction*, RED4ext::CStackFrame*, void*, RED4ext::rtti::IType*);
+    RunScript_t runScript = nullptr;
+    std::atomic<bool> hDmg5{ false }, hHalf{ false }, hOneHit{ false }, hXp2{ false }, hCraft{ false };
+
+    struct
+    {
+        bool ready = false;
+        CBaseFunction *modify = nullptr, *addXp = nullptr, *craft = nullptr, *upgrade = nullptr, *damaged = nullptr;
+        CBaseFunction *getInstigator = nullptr, *getValues = nullptr, *setValues = nullptr;
+        RED4ext::CProperty *attackData = nullptr, *target = nullptr, *computed = nullptr, *evtHit = nullptr, *total = nullptr;
+        CClass *hitEvent = nullptr, *damageEvent = nullptr, *player = nullptr;
+        uint32_t xpAmount = 0, xpReason = 0;
+    } H;
+
+    void HookStop(const char* why)
+    {
+        hDmg5 = hHalf = hOneHit = hXp2 = hCraft = false;
+        se::Log(std::string("script hooks switched off: ") + why);
+    }
+
+    void HookNote(int which, const std::string& text) // the first three uses of each cheat, for the log
+    {
+        static std::atomic<int> shown[5];
+        if (shown[which]++ < 3) se::Log(text);
+    }
+
+    // Double XP: experience the game awards (reason Ignore is a level set by a cheat, as in the mod).
+    void DoubleXp(RED4ext::CStackFrame* frame)
+    {
+        __try
+        {
+            auto base = (uint8_t*)frame->params;
+            int32_t* amount = (int32_t*)(base + H.xpAmount);
+            if (*(int32_t*)(base + H.xpReason) != 0 && *amount > 0 && *amount < INT_MAX / 2) *amount *= 2;
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) { HookStop("fault in Double XP"); }
+    }
+
+    // The object of the function's first parameter when it is a live instance of cls, else null.
+    IScriptable* FirstArg(CBaseFunction* f, RED4ext::CStackFrame* frame, CClass* cls)
+    {
+        __try
+        {
+            auto p = *(IScriptable**)((uint8_t*)frame->params + f->params[0]->valueOffset);
+            return p && p->GetType()->IsA(cls) ? p : nullptr;
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) { HookStop("fault reading a hooked function's argument"); return nullptr; }
+    }
+
+    Obj ObjOf(IScriptable* p) { return p ? Obj(*(const WObj*)&p->ref) : Obj(); }
+    bool IsPlayer(const Obj& o) { return o && o.instance->GetType()->IsA(H.player); }
+
+    void AfterScript(CBaseFunction* f, IScriptable* self, const Obj& arg, void* result)
+    {
+        try
+        {
+            if (f == H.modify) // damage dealt and taken, where the game itself scales hits
+            {
+                Obj data = *H.attackData->GetValuePtr<Obj>(arg.instance), computed = *H.computed->GetValuePtr<Obj>(arg.instance);
+                Obj target = H.target->GetValuePtr<WObj>(arg.instance)->Lock();
+                if (!computed || !target) return;
+                float mult = 1;
+                if (IsPlayer(target)) { if (hHalf) mult = 0.5f; }
+                else if (hDmg5 && data && IsPlayer(Call(data.instance, H.getInstigator).obj())) mult = 5;
+                if (mult == 1) return;
+                Val values = Call(computed.instance, H.getValues);
+                float sum = 0;
+                for (auto& v : values.as<RED4ext::DynArray<float>>()) { sum += v; v *= mult; }
+                Call(computed.instance, H.setValues, { values.p });
+                HookNote(mult > 1 ? 0 : 1, (mult > 1 ? "5x damage: " : "half damage: ") + std::to_string(sum) + " -> " + std::to_string(sum * mult));
+            }
+            else if (f == H.damaged) // one-hit kills: a hostile the player damaged dies at once, unless the game protects it
+            {
+                if (*H.total->GetValuePtr<float>(arg.instance) <= 0) return;
+                Obj hit = *H.evtHit->GetValuePtr<Obj>(arg.instance);
+                Obj data = hit ? *H.attackData->GetValuePtr<Obj>(hit.instance) : Obj();
+                Obj by = data ? Call(data.instance, H.getInstigator).obj() : Obj();
+                Obj npc = ObjOf(self);
+                if (!IsPlayer(by) || !Killable(npc)) return;
+                WObj w(by);
+                bool no = false;
+                Method(npc, "Kill", { &w, &no, &no });
+                HookNote(2, "one-hit kill");
+            }
+            else if (result) // free crafting and upgrades: the cost list comes back empty
+            {
+                auto arr = (RED4ext::CRTTIBaseArrayType*)f->returnType->type;
+                uint32_t n = arr->GetLength(result);
+                if (!n) return;
+                arr->Resize(result, 0);
+                HookNote(3, "free crafting: " + std::to_string(n) + " ingredients dropped");
+            }
+        }
+        catch (const std::exception& e) { HookStop(e.what()); }
+    }
+
+    void AfterGuarded(CBaseFunction* f, IScriptable* self, const Obj& arg, void* result)
+    {
+        __try { AfterScript(f, self, arg, result); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { HookStop("fault after a hooked function"); }
+    }
+
+    bool RunScriptHook(CBaseFunction* f, RED4ext::CStackFrame* frame, void* result, RED4ext::rtti::IType* type)
+    {
+        bool mine = f == H.modify ? hDmg5 || hHalf : f == H.damaged ? hOneHit.load() : f == H.addXp ? hXp2.load()
+                  : (f == H.craft || f == H.upgrade) && hCraft;
+        if (!mine) return runScript(f, frame, result, type);
+        Obj arg;
+        if (f == H.addXp) DoubleXp(frame);
+        else if (f == H.modify) arg = ObjOf(FirstArg(f, frame, H.hitEvent));
+        else if (f == H.damaged) arg = ObjOf(FirstArg(f, frame, H.damageEvent));
+        IScriptable* self = frame->context;
+        bool ok = runScript(f, frame, result, type);
+        if (f != H.addXp && (arg || f == H.craft || f == H.upgrade)) AfterGuarded(f, self, arg, result);
+        return ok;
+    }
+
+    // Main thread, when a hook cheat is first switched on: a missing name throws and marks that row broken.
+    void PrepareHooks()
+    {
+        if (H.ready) return;
+        auto own = [](const char* cls, const char* name, int params) {
+            auto c = Class(cls);
+            auto f = Fn(c, name, params);
+            if (f->flags.isNative || f->GetParent() != c) throw std::runtime_error(std::string(cls) + "." + name + " is not that class's own script function");
+            return f;
+        };
+        auto prop = [](CClass* c, const char* name) {
+            auto p = c->GetProperty(name);
+            if (!p) throw std::runtime_error(std::string("game has no ") + c->GetName().ToString() + "." + name);
+            return p;
+        };
+        H.modify = own("DamageSystem", "ModifyHitData", 1);
+        H.addXp = own("PlayerDevelopmentData", "AddExperience", 4);
+        H.craft = own("CraftingSystem", "GetItemCraftingCost", 2);
+        H.upgrade = own("CraftingSystem", "GetItemFinalUpgradeCost", 1);
+        H.damaged = own("ScriptedPuppet", "OnDamageReceived", 1);
+        for (auto f : { H.craft, H.upgrade })
+            if (!f->returnType || f->returnType->type->GetType() != RED4ext::ERTTIType::Array) throw std::runtime_error("crafting cost is not a list any more");
+        if (H.addXp->params[0]->type->GetSize() != 4 || H.addXp->params[2]->type->GetSize() != 4 || Enum("telemetryLevelGainReason", "Ignore") != 0)
+            throw std::runtime_error("AddExperience has other parameters now");
+        H.xpAmount = H.addXp->params[0]->valueOffset;
+        H.xpReason = H.addXp->params[2]->valueOffset;
+        H.hitEvent = Class("gameHitEvent");
+        H.damageEvent = Class("gameDamageReceivedEvent");
+        H.player = Class("PlayerPuppet");
+        H.attackData = prop(H.hitEvent, "attackData");
+        H.target = prop(H.hitEvent, "target");
+        H.computed = prop(H.hitEvent, "attackComputed");
+        H.evtHit = prop(H.damageEvent, "hitEvent");
+        H.total = prop(H.damageEvent, "totalDamageReceived");
+        H.getInstigator = Fn(Class("AttackData"), "GetInstigator", 0);
+        H.getValues = Fn(Class("gameAttackComputed"), "GetAttackValues", 0);
+        H.setValues = Fn(Class("gameAttackComputed"), "SetAttackValues", 1);
+        void* target = (void*)Resolve(RUN_SCRIPT_HASH);
+        if (!target) throw std::runtime_error("the address file has no script runner");
+        if (!se::Detour(target, (void*)&RunScriptHook, (void**)&runScript)) throw std::runtime_error("the script hook could not be set");
+        H.ready = true;
+        se::Log("script hooks ready");
+    }
+
     struct Attr { const char* id; const char* stat; const char* name; };
     const Attr ATTRS[] = { { "attr_body", "Strength", "Body" }, { "attr_reflexes", "Reflexes", "Reflexes" },
                            { "attr_tech", "TechnicalAbility", "Technical Ability" }, { "attr_int", "Intelligence", "Intelligence" },
@@ -638,10 +808,20 @@ namespace
                              { "skill_engineer", "TechnicalAbilitySkill", "Engineer" }, { "skill_netrunner", "IntelligenceSkill", "Netrunner" },
                              { "skill_headhunter", "CoolSkill", "Headhunter" } };
 
+#ifdef CP_PROBE
+#include "probe.inl"
+#endif
+
     std::vector<se::Row> MakeRows()
     {
         std::vector<se::Row> rows;
         auto add = [&](se::Row r) { rows.push_back(std::move(r)); };
+        // the mod's script-hook cheats: the flag is what the hook reads, cleared whenever the row goes off
+        auto hook = [&](const char* id, const char* label, const char* tab, const char* desc, std::atomic<bool>* flag) {
+            se::Row r = Toggle(id, label, tab, desc, [flag](bool on) { if (on) PrepareHooks(); *flag = on; });
+            r.off = [flag, off = r.off] { off(); *flag = false; };
+            add(std::move(r));
+        };
         // Player
         add(Toggle("god", "God mode", "Player", "You take no damage.", God));
         add(Toggle("stamina", "Unlimited stamina", "Player", "Stamina stays full.", [](bool) {}, [] { TopUpPool(P(), "Stamina"); }));
@@ -668,6 +848,7 @@ namespace
             [](bool on) { Mod("doublejump", P().stats, "HasDoubleJump", "Additive", 1.f, on); }));
         add(Toggle("capacity", "Ignore cyberware capacity", "Player", "Raises cyberware capacity to the game's maximum (450).",
             [](bool on) { Mod("capacity", P().stats, "Humanity", "Additive", 500.f, on); }));
+        hook("xp2", "Double XP", "Player", "Level and skill experience you earn is doubled.", &hXp2);
         // Character
         for (auto& a : ATTRS)
             add(Action(a.id, (std::string("+1 ") + a.name).c_str(), "Character", (std::string("Raises ") + a.name + " by one, up to 20.").c_str(),
@@ -685,7 +866,11 @@ namespace
             Method(dev, "ResetNewPerks");
             Method(dev, "ResetAttributes");
             return std::string("All perks and attributes refunded"); }, true));
+        hook("freecraft", "Free crafting and upgrades", "Character", "Crafting and upgrading items costs no components.", &hCraft);
         // Combat
+        hook("onehit", "One-hit kills", "Combat", "Enemies you hurt die at once. Characters the game protects are left alone.", &hOneHit);
+        hook("dmg5", "Deal 5x damage", "Combat", "Your attacks do five times the damage.", &hDmg5);
+        hook("halfdmg", "Take half damage", "Combat", "Damage you take is halved.", &hHalf);
         add(Toggle("ammo", "Infinite ammo", "Combat", "Keeps at least 500 rounds of each ammo type. Turning it off takes back what it added.",
             [](bool on) { if (on) TopUpAmmo(); else TakeBackAmmo(); }, TopUpAmmo));
         add(Toggle("norecoil", "No recoil or spread", "Combat", "The weapon in your hands has no recoil and no spread.",
@@ -725,6 +910,9 @@ namespace
             int n = 0;
             for (auto& npc : HostilesNearby(m, 40.f)) if (n < 50) { Kill(npc, m); n++; }
             return "Killed " + std::to_string(n) + " hostile enemies"; }));
+#ifdef CP_PROBE
+        add(ProbeRow());
+#endif
         // Items
         se::Row items;
         items.id = "cp.items"; items.label = "Give item"; items.tab = "Items"; items.kind = se::List;
@@ -800,6 +988,10 @@ namespace
         Obj handler = Method(scenario, "GetSystemRequestsHandler", {}).obj();
         bool preGame = !handler || Get<bool>(Method(handler, "IsPreGame", {}));
         bool now = player && !preGame;
+#ifdef CP_PROBE
+        // the probe build continues from the main menu by itself (as the menu's Continue), about 10 s after the first frame
+        if (!now && handler && frameNo > 600) { static bool asked = false; if (!asked) { asked = true; bool no = false; Method(handler, "LoadLastCheckpoint", { &no }); se::Log("probe: loading the last save"); } }
+#endif
         // another save loaded while in play: a new player object, so a new session
         static IScriptable* lastPlayer = nullptr;
         IScriptable* p = now ? player.instance : nullptr;

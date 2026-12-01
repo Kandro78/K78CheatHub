@@ -1,3 +1,4 @@
 Warhammer3.exe
 5.1
 lua_pcall
+fenv:core

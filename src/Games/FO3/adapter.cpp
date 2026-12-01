@@ -8,6 +8,9 @@
 // Rows only record what the app wants; the engine toggles are synced on the second consecutive frame in the world.
 #include "Tabs.cpp" // the mod's tab internals (its anonymous namespace), compiled once, here
 #include "host.h"
+#ifdef HUB_PROBE
+#include "../Fallout/probe_load.h" // test build only: loads a save from the main menu
+#endif
 #include <cstring>
 
 namespace
@@ -16,23 +19,14 @@ namespace
 #include "../Fallout/rows.h" // Sync, Rows, ApplyCarry, CarryTweak, Hex, HexOf, FormOf, ModuleDir, Narrow (shared with FNV)
 
     // ---- state ----
-    // shortcut: the main menu and loading screens are read from engine bytes (task report); untested in the game
-    bool g_leaving = false;  // a quit to the main menu was seen; cleared by the next loading screen
-    UInt8 g_exitByte = 0;
-
+    // The mod's own two checks, both used in the game by its menu: a loaded save (the player has a cell) and no Start menu
+    // (kStartMenu: the main menu and the pause menu are the same StartMenu). So the cheats pause while the pause menu is
+    // open and there is no "Loading" state. Until 2026-11-30 this read FOSE's g_MenuVisibilityArray 0x011793DB for the
+    // loading screen: in the installed exe those bytes never change (most are set), so the state stayed "Loading" in
+    // play and every row answered "load a save first" (found by the in-game pass, menu log of the probe build).
     std::string State()
     {
-        // FOSE 1.2b2 GameInterface.cpp (1.7): g_MenuVisibilityArray 0x011793DB, indexed by menu type - kMenuType_Message
-        if (((UInt8*)0x011793DB)[kMenuType_Loading - kMenuType_Message]) { g_leaving = false; return "Loading"; }
-        // OSGlobals (FOSE 1.3b2 g_OSGlobals 0x0107A0D4) +2: set by the pause menu's quit to the main menu (0x6799B1);
-        // the game clears it again at 0x6E84CC (mov byte [eax+2],0, eax = OSGlobals from 0x6E84C3); only its rising edge counts, so a stale set byte
-        // can't keep the module out of a later save
-        auto os = *(UInt8**)0x0107A0D4;
-        UInt8 exit = os ? os[2] : 0;
-        if (exit && !g_exitByte) g_leaving = true;
-        g_exitByte = exit;
-        if (!Game::InGame() || g_leaving) return "TitleScreen";
-        return "Running";
+        return Game::InGame() && !Game::StartMenu() ? "Running" : "TitleScreen";
     }
 
     std::vector<se::Step> Steps(const std::vector<std::string>& syncRows)
@@ -43,7 +37,7 @@ namespace
             // (ResolveFrame refused unless its 7 bytes are there; if they change before the first frame, every Eval throws)
             { "console", {}, [](const std::string&) { static bool done = false; if (!done) { done = true; Game::Init(nullptr); } } },
             { "spawned", { "fo3.spawn", "fo3.removeSpawned" }, [](const std::string& state) {
-                if (state == "Loading" || state == "TitleScreen") s_spawned.clear(); // runtime ids are reused in another save
+                if (!Game::InGame()) s_spawned.clear(); // runtime ids are reused in another save (not on the pause menu, which also reads TitleScreen)
             } },
             { "settings", { "fo3.baseCarryWeight", "fo3.jumpHeight", "fo3.levelCap", "fo3.skillPointsPerLevel", "fo3.resetSettings", "fo3.unlimitedCarry" },
                 [](const std::string& state) { // the rows s_vanilla serves
@@ -51,6 +45,11 @@ namespace
             } },
             { "apply", syncRows, [](const std::string& state) { if (state == "Running" && g_wasLive) ApplySyncs(); } },
             { "tick", tickRows, [](const std::string& state) { if (state == "Running" && g_wasLive) Tabs::OnFrame(); } },
+#ifdef HUB_PROBE
+            { "probe load", {}, [](const std::string& state) {
+                ProbeLoad(state, [](const char* l) { return Game::Run("%s", l); });
+            } },
+#endif
             { "track", {}, [](const std::string& state) { g_wasLive = state == "Running"; } },
         };
     }

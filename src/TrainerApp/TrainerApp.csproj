@@ -7,13 +7,24 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>K78CheatHub</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.6</Version>
+    <Version>1.0.7</Version>
     <HadesModSrc>$(MSBuildThisFileDirectory)..\..\..\Hades CheatMenu\src\</HadesModSrc>
     <Hades2ModDir>$(MSBuildThisFileDirectory)..\..\..\Hades II CheatMenu\</Hades2ModDir>
     <TWW3ModDir>$(MSBuildThisFileDirectory)..\..\..\TWW3 CheatMenu\</TWW3ModDir>
     <IsaacModDir>$(MSBuildThisFileDirectory)..\..\..\cheatmenu\</IsaacModDir>
     <PZModDir>$(MSBuildThisFileDirectory)..\..\..\Project Zomboid CheatMenu\mod\PZCheatMenu\42\media\lua\client\PZCheatMenu\</PZModDir>
   </PropertyGroup>
+  <!-- Release ships its own .NET 8, so players need no runtime install (Debug stays small and quick). Set here, not
+       with -r on the command line, so the module projects below keep their own targets. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Lang\*.json" LogicalName="TrainerApp.Lang.%(Filename).json" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Trainer.Core\Trainer.Core.csproj" />
     <!-- Built first, copied next to the app (they are net48, not referenced). -->
@@ -165,6 +176,10 @@
     <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance II" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\EU4\out\x64\EU4.Module.dll" DestinationFolder="$(OutDir)games\Europa Universalis IV" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\Cyberpunk\out\x64\Cyberpunk.Module.dll" DestinationFolder="$(OutDir)games\Cyberpunk 2077" SkipUnchangedFiles="true" />
+    <!-- Modules kept for older game builds: kept-modules\<Game>\old\<exe PE stamp, 8 hex>[ label]\ goes into games\ as it is
+         (Inject.ModuleDir picks one by the running exe's stamp). Binaries, not in git; older ones are in the release zips. -->
+    <ItemGroup><KeptModule Include="$(MSBuildThisFileDirectory)..\..\kept-modules\**\*" /></ItemGroup>
+    <Copy SourceFiles="@(KeptModule)" DestinationFolder="$(OutDir)games\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
   <ItemGroup>
     <Compile Include="..\Games\Gothic1Remake\G1RSlotSession.cs" />

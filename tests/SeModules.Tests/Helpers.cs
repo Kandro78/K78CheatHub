@@ -84,6 +84,9 @@ static class SeModule
             text = System.Text.Encoding.UTF8.GetString(buf, 0, len);
         }
         Assert.True(text.Length > 0, "no rows");
+        // the wiki's cheat lists (tools\wiki-cheat-lists.py): the row table as the module builds it
+        if (Environment.GetEnvironmentVariable("K78_ROWS_DUMP") is { Length: > 0 } dump)
+            File.WriteAllText(Path.Combine(dump, Path.GetFileNameWithoutExtension(testDll) + ".tsv"), text);
         return text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(l => l.Split('\t')).Select(p => new RowInfo(p[0], int.Parse(p[1]), p[2], p[3])).ToList();
     }

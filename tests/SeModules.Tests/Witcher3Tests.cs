@@ -14,6 +14,11 @@ public class Witcher3Tests
         ("levelup", 2, "Character"), ("setlevel", 2, "Character"), ("addexp", 2, "Character"), ("skillpoints", 2, "Character"),
         ("money", 2, "Inventory"), ("additem", 2, "Inventory"),
         ("time", 4, "World"), ("wait", 2, "World"), ("speed", 1, "World"),
+        ("boss", 0, "Player"), ("crit", 0, "Player"), ("bombs", 0, "Player"), ("bolts", 0, "Player"), ("pony", 0, "Player"),
+        ("focus", 2, "Player"), ("cat", 2, "Player"), ("beard", 2, "Looks"), ("tattoo", 2, "Looks"),
+        ("packs", 2, "Inventory"), ("recipes", 2, "Inventory"),
+        ("weather", 2, "World"), ("ftanywhere", 2, "World"), ("ftall", 2, "World"), ("pins", 2, "World"), ("region", 2, "World"),
+        ("teleport", 2, "World"), ("pos", 2, "World"), ("spawn", 2, "World"), ("gwent", 2, "World"), ("glossary", 2, "Character"),
         ("console", 2, "Debug"),
     };
 

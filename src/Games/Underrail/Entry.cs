@@ -16,6 +16,11 @@ namespace TrainerModule
         static Host? host;
         static PipeServer? pipe;
         internal static tb? GameInstance;
+        static bool wasConnected;
+#if HUBTEST
+        static bool resumed;
+        static int menuFrames;
+#endif
 
         public static int Start(string pipeName)
         {
@@ -52,6 +57,8 @@ namespace TrainerModule
 
             var window = new UnderrailCheats.CheatWindow();
             UnderrailCheats.MenuContent.Build(window);
+            window.GroupPrefix = "Sandbox: ";
+            UnderrailCheats.MenuContent.BuildSandbox(window); // the mod's second tab set
 
             pipe = new PipeServer(pipeName, m => host?.Enqueue(m));
             // The assembly says 0.1.0.0; dm9.d is the version the main menu shows (obfuscated name, may move in an update).
@@ -67,7 +74,25 @@ namespace TrainerModule
         static void AfterUpdate(tb __instance)
         {
             GameInstance = __instance;
-            try { host?.Tick(); }
+            try
+            {
+                host?.Tick();
+                bool connected = host?.Connected == true;
+                if (connected && __instance.IsActive) UnderrailCheats.Sandbox.HoverKeep();
+                // The sandbox's drop-down settings (damage rolls, screen tint, music) and an armed tile click have no off of their own.
+                if (wasConnected && !connected) { UnderrailCheats.Sandbox.Reset(); UnderrailCheats.Patches.TileClick = null; }
+                wasConnected = connected;
+#if HUBTEST
+                // Test build only (-p:HubTest=1, testing\ur-hub-sandbox.ps1, never packaged): Resume Last Saved from the
+                // main menu without the mouse, as the mod's self-test does (the click handler of the menu's button, a8k.d).
+                if (!resumed && UnderrailCheats.Game.Player == null && ++menuFrames > 300 && bpo.GetService<bcm>()?.aau() is a8k menu)
+                {
+                    resumed = true;
+                    AccessTools.Method(typeof(a8k), "d", new[] { typeof(object), typeof(b25) }).Invoke(menu, new object[] { null, null });
+                    Log("hubtest: resume last saved");
+                }
+#endif
+            }
             catch (Exception e) { Log("tick: " + e); }
         }
 

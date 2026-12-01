@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 using Trainer.Core;
@@ -133,6 +133,18 @@ public class BridgeTests
     [LuaFact(Hades52)] public void Hades52_x64_Echo() => Echo(Hades52, "5.2", "lua_pcallk");
     [LuaFact(Isaac53)] public void Isaac53_x86_Echo() => Echo(Isaac53, "5.3", "lua_pcallk");
     [LuaFact(Isaac51)] public void Isaac51_x86_Echo() => Echo(Isaac51, "5.1", "lua_pcall");
+
+    // bridge.txt line 4 "fenv:core": the frame runs in the called function's own environment when it holds `core`
+    // (TWW3's campaign scripts); without the line it runs in the thread's globals, which have none.
+    [LuaFact(Isaac51)] public void Fenv_FrameUsesTheCalleesEnvironment() => Fenv("lua_pcall\nfenv:core", "true");
+    [LuaFact(Isaac51)] public void Fenv_WithoutTheLine_ThreadGlobals() => Fenv("lua_pcall", "nil");
+
+    static void Fenv(string hookLines, string core)
+    {
+        using var run = Start(Isaac51, "5.1", hookLines, "fenv_target.lua", 2000, 0, "fenv_echo.lua");
+        var (pipe, reader, _) = Connect(run);
+        using (pipe) Assert.True("{\"Type\":\"env\",\"Text\":\"" + core + "\"}" == ReadLine(reader), "bridge.log: " + run.BridgeLog);
+    }
 
     [LuaFact(Hades52)]
     public void ConnectBeforeFirstFrame_HelloArrivesLater()
