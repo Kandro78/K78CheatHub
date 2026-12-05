@@ -14,5 +14,6 @@
   <ItemGroup>
     <!-- The recorder only: its helpers take plain delegates, so no game or Unity DLL is loaded. -->
     <ProjectReference Include="..\..\src\Games\Magicraft\Magicraft.Module.csproj" />
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
   </ItemGroup>
 </Project>

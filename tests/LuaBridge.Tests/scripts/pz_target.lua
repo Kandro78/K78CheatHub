@@ -34,6 +34,9 @@ ISWorldMap = { onRightMouseUp = function() return false end }
 -- menu 1.2.0 wraps IsoPlayer getters in its class metatable and patches ISBaseTimedAction.adjustMaxTime at load
 IsoPlayer = { class = {} }
 __classmetatables[IsoPlayer.class] = { __index = { isGodMod = function() return false end } }
+-- menu 1.2.1 wraps ItemContainer's room check the same way
+ItemContainer = { class = {} }
+__classmetatables[ItemContainer.class] = { __index = { hasRoomFor = function() return true end, getEffectiveCapacity = function() return 50 end } }
 ISBaseTimedAction = { adjustMaxTime = function(_, t) return t end }
 ISPostDeathUI = { createChildren = function() end, prerender = function() end, onGainJoypadFocus = function() end,
   onJoypadReactivate = function() end, onJoypadBeforeDeactivate = function() end, instance = {} }

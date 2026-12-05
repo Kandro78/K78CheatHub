@@ -34,7 +34,12 @@ public class RowsTests
     };
 
     [Fact]
-    public void VS_RowsCoverMenu() => Assert.Equal(Expected, Rows.All().Select(r => r.Info.Id).ToArray());
+    public void VS_RowsCoverMenu()
+    {
+        var rows = Rows.All().ToArray();
+        Assert.Equal(Expected, rows.Select(r => r.Info.Id).ToArray());
+        CheatTexts.Dump("Vampire Survivors", rows.Select(r => r.Info));
+    }
 
     [Fact]
     public void VS_IdsUnique()

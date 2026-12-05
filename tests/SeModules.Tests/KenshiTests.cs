@@ -85,6 +85,7 @@ public class KenshiTests
     public void Kenshi_RowsCoverMenu()
     {
         var rows = Rows(Out, "Kenshi.Module.Test.dll");
+        Assert.Equal(rows.Select(r => r.Id), Cheats("Kenshi", Out, "Kenshi.Module.Test.dll").Select(c => c.Id)); // the hello's full rows, the same table
         Assert.Equal(Expected.Select(e => ("kenshi." + e.id, e.kind, e.tab)), rows.Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.NotEmpty(Dropped);
         Assert.Equal("God mode (squad)", rows.Single(r => r.Id == "kenshi.god").Label); // the mod's own English labels

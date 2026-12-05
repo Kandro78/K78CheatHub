@@ -47,6 +47,7 @@ public class RowsTests
         var rows = Rows.All();
         Assert.Equal(Expected, rows.Select(r => r.Info.Id).ToArray());
         Assert.Equal(Groups, rows.Select(r => r.Info.Group).Distinct().ToArray());
+        CheatTexts.Dump("Vampire Crawlers", rows.Select(r => r.Info));
     }
 
     [Fact]

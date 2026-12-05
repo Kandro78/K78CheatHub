@@ -18,6 +18,13 @@ public sealed class G1RSlotSession : IDisposable
 
     public static string DefaultDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "G1R", "Saved", "SaveGames");
 
+    // The Cheat Menu is ticked in the game's mod list (the game keeps the ticks in Saved\Mods.ini).
+    public static bool ModEnabled(string? savedDir = null)
+    {
+        var ini = Path.Combine(savedDir ?? Path.GetDirectoryName(DefaultDir)!, "Mods.ini");
+        return File.Exists(ini) && File.ReadLines(ini).Any(l => l.Trim().Equals("Kandro78-G1RCheatMenu=1", StringComparison.OrdinalIgnoreCase));
+    }
+
     public event Action<Message>? Received;
     public event Action? Disconnected;
 

@@ -92,6 +92,37 @@ static class SeModule
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate int GameRowsFn(int game, byte[] buf, int n);
+
+    // The hello's Cheats as the module sends them: <name>.Test.dll's se_test_cheats (x86: se_test_cheats_file through
+    // rundll32), SeHost's own serialiser, decoded with the app's Protocol. With K78_CHEAT_TEXTS=1 their English texts go
+    // to the hub's list for <game> (its GameEntry.Name). kcdGame: KCD's export takes the game (1 or 2).
+    public static CheatInfo[] Cheats(string game, string outDir, string testDll, params string[] siblings) => CheatsOf(game, outDir, testDll, 0, siblings);
+    public static CheatInfo[] KcdCheats(string game, int kcdGame, string outDir, string testDll) => CheatsOf(game, outDir, testDll, kcdGame);
+
+    static CheatInfo[] CheatsOf(string game, string outDir, string testDll, int kcdGame, params string[] siblings)
+    {
+        var dir = Scratch.Dir("cheats-");
+        foreach (var f in siblings.Append(testDll)) File.Copy(Path.Combine(outDir, f), Path.Combine(dir, f));
+        string json;
+        if (IsX86(Path.Combine(dir, testDll))) json = RunDll32(dir, testDll, "se_test_cheats_file");
+        else
+        {
+            var export = NativeLibrary.GetExport(NativeLibrary.Load(Path.Combine(dir, testDll)), "se_test_cheats");
+            var buf = new byte[1 << 22];
+            int len = kcdGame != 0 ? Marshal.GetDelegateForFunctionPointer<GameRowsFn>(export)(kcdGame, buf, buf.Length)
+                : Marshal.GetDelegateForFunctionPointer<RowsFn>(export)(buf, buf.Length);
+            Assert.True(len > 0 && len < buf.Length, "se_test_cheats returned " + len);
+            json = System.Text.Encoding.UTF8.GetString(buf, 0, len);
+        }
+        var cheats = Protocol.Decode("{\"Type\":\"hello\",\"Cheats\":" + json + "}").Cheats;
+        Assert.NotNull(cheats);
+        Assert.NotEmpty(cheats);
+        CheatTexts.Dump(game, cheats);
+        return cheats;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     delegate int IntFn();
 
     // An `int fn()` self-check export of <name>.Test.dll (a copy loaded into this process, as Rows).

@@ -89,6 +89,8 @@ namespace se
             return o.done();
         }
 
+    public:
+        // the hello's Cheats array (also CheatsJson below)
         std::string Infos() const
         {
             std::string s = "[";
@@ -96,6 +98,7 @@ namespace se
             return s + "]";
         }
 
+    private:
         void SendState() { Send(json::Object().str("Type", "state").raw("Cheats", Infos()).done()); }
 
         // A row that faults is marked broken instead of taking the game down.
@@ -322,6 +325,8 @@ namespace se
                 }
         }
     };
+
+    std::string CheatsJson(Game g) { return Host(std::move(g)).Infos(); }
 
     static std::unique_ptr<Host> g_host;
     static bool g_makeFailed;

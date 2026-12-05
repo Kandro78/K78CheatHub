@@ -16,6 +16,7 @@
     <!-- The recorder only: it touches no game code, but its helpers take Unity's RectTransform and return the mod's Btn,
          so those DLLs are copied into the test's bin folder (read from the game folder, never written there). -->
     <ProjectReference Include="..\..\src\Games\GK2\GK2.Module.csproj" />
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
     <Reference Include="$(GameManaged)\UnityEngine.CoreModule.dll;$(GameManaged)\UnityEngine.UI.dll" />
     <!-- Unity's DLLs reference netstandard 2.1, which .NET Framework lacks: the game's facade beside them -->
     <None Include="$(GameManaged)\netstandard.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />

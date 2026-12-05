@@ -31,3 +31,12 @@ extern "C" __declspec(dllexport) int __cdecl se_test_records() { return FO4TestR
 
 // "rva hexbytes\n" per site ResolveFrame compares
 extern "C" __declspec(dllexport) int __cdecl se_test_sites(char* buf, int n) { return Put(FO4Sites(), buf, n); }
+
+// the hello's Cheats JSON array (SeHost's own serialiser), for the hub's cheat-text list (tests\CheatTexts.cs)
+extern "C" __declspec(dllexport) int __cdecl se_test_cheats(char* buf, int n)
+{
+    auto out = se::CheatsJson(FO4Make());
+    if ((int)out.size() >= n) return -1;
+    memcpy(buf, out.data(), out.size());
+    return (int)out.size();
+}

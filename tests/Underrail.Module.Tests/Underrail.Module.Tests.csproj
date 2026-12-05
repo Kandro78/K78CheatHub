@@ -13,5 +13,6 @@
   <ItemGroup>
     <!-- Only the recorder is tested: it touches no game type, so underrail.exe is not needed at run time. -->
     <ProjectReference Include="..\..\src\Games\Underrail\Underrail.Module.csproj" />
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
   </ItemGroup>
 </Project>

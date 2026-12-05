@@ -7,7 +7,7 @@ using System.Windows.Controls;
 namespace TrainerApp;
 
 // The hub's own texts in other languages. The English text is the key; Lang\<code>.json (embedded) maps it to the
-// language, and a missing entry shows the English. Cheat names and module messages come from the games' modules and
+// language, and a missing entry shows the English. Cheat rows: UseGame and C below. Module messages come from the games' modules and
 // stay as they send them. tests\Trainer.Core.Tests\LangTests.cs checks every file against the keys used in the source.
 static class L
 {
@@ -33,6 +33,19 @@ static class L
     }
 
     public static string T(string english) => map.TryGetValue(english, out var t) && t.Length > 0 ? t : english;
+
+    // Cheat texts of the connected game (Lang\Cheats\<code>\<game>.json, keyed by the pieces Trainer.Core's CheatText
+    // returns). A module that already sends the game's language, or a text with no entry, shows as sent.
+    static Dictionary<string, string> cheats = new();
+
+    public static void UseGame(string game)
+    {
+        cheats = new();
+        using var s = typeof(L).Assembly.GetManifestResourceStream("TrainerApp.Cheats." + Code + "\\" + game + ".json");
+        if (s != null) cheats = JsonSerializer.Deserialize<Dictionary<string, string>>(s) ?? cheats;
+    }
+
+    public static string C(string english) => cheats.TryGetValue(english, out var t) && t.Length > 0 ? t : english;
     public static string F(string english, params object?[] args) => string.Format(CultureInfo.InvariantCulture, T(english), args);
 
     // The texts written in the XAML: translated in place once, after InitializeComponent. Letter-spaced headings

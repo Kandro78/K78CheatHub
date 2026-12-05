@@ -45,6 +45,7 @@ public class PZTests
         // The hello is a JSON object: encoding it needs `next`, which the target removed (Kahlua has none).
         var hello = c.Read("hello");
         Assert.Equal("Project Zomboid", hello.GetProperty("Game").GetString());
+        CheatTexts.Dump("Project Zomboid", Trainer.Core.Protocol.Decode(hello.GetRawText()).Cheats!);
         Assert.Equal("42.22.2", hello.GetProperty("Version").GetString());
         var ids = hello.GetProperty("Cheats").EnumerateArray().Select(x => x.GetProperty("Id").GetString()).ToArray();
         Assert.Equal(Expected.Select(e => "pz." + e), ids);

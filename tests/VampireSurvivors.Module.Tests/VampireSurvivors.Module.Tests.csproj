@@ -21,6 +21,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
     <ProjectReference Include="..\..\src\Games\VampireSurvivors\VampireSurvivors.Module.csproj" />
     <!-- Copied into this bin so the module's types load as metadata (the module itself does not copy them). -->
     <Reference Include="$(Snapshot)\core\0Harmony.dll;$(Snapshot)\core\BepInEx.Core.dll;$(Snapshot)\core\BepInEx.Unity.IL2CPP.dll;$(Snapshot)\core\Il2CppInterop.Runtime.dll;$(Snapshot)\core\Il2CppInterop.Common.dll;$(Snapshot)\core\Il2CppInterop.HarmonySupport.dll;$(Snapshot)\dotnet\Microsoft.Extensions.Logging.Abstractions.dll;$(Snapshot)\interop\*.dll" />

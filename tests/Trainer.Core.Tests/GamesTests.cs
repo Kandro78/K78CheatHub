@@ -108,7 +108,11 @@ public class GamesTests
         Assert.False(enderal.MatchesExe(skyrimExe));
         Assert.False(skyrim.MatchesExe(null)); // path unreadable: neither is picked
         Assert.False(enderal.MatchesExe(null));
-        Assert.All(Games.All.Where(e => e.ProcessName is not ("SkyrimSE" or "KingdomCome")), e => Assert.True(e.MatchesExe(null)));
+        Assert.All(Games.All.Where(e => e.ProcessName is not ("SkyrimSE" or "KingdomCome" or "G1R-Win64-Shipping")), e => Assert.True(e.MatchesExe(null)));
+        // Gothic 1 Remake: the exe in the game folder is a stub that starts the real one under the same name.
+        var g1r = Assert.Single(Games.All, e => e.Name == "Gothic 1 Remake");
+        Assert.True(g1r.MatchesExe(@"G:\Gothic 1 Remake\G1R\Binaries\Win64\G1R-Win64-Shipping.exe"));
+        Assert.False(g1r.MatchesExe(@"G:\Gothic 1 Remake\G1R-Win64-Shipping.exe"));
     }
 
     // KCD1 and KCD2 both run KingdomCome.exe: the exe's folder decides (KCD2 ships it in Bin\Win64MasterMasterSteamPGO).

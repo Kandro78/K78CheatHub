@@ -38,7 +38,12 @@ public class RowsTests
     static ICheat Row(string id) => Rows.All().Single(r => r.Info.Id == id);
 
     [Fact]
-    public void Rows_CoverEveryMenuCheat() => Assert.Equal(Expected, Rows.All().Select(r => r.Info.Id).ToArray());
+    public void Rows_CoverEveryMenuCheat()
+    {
+        var rows = Rows.All().ToArray();
+        Assert.Equal(Expected, rows.Select(r => r.Info.Id).ToArray());
+        CheatTexts.Dump("Slay the Spire 2", rows.Select(r => r.Info));
+    }
 
     [Fact]
     public void Rows_IdsUniqueAndPrefixed()

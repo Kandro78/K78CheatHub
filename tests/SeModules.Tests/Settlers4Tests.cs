@@ -42,6 +42,7 @@ public class Settlers4Tests
     public void S4_RowsCoverMenu()
     {
         var rows = Rows(Out, TestDll);
+        Assert.Equal(rows.Select(r => r.Id), Cheats("The Settlers 4", Out, TestDll).Select(c => c.Id)); // the hello's full rows, the same table
         Assert.Equal(Expected.Select(e => ("s4." + e.id, e.kind, e.tab)), rows.Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.NotEmpty(Dropped);
         Assert.Equal("God mode (heal soldiers)", rows.Single(r => r.Id == "s4.godMode").Label); // the mod's English texts

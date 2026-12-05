@@ -33,6 +33,7 @@ public class HadesIITests
         using var c = new Client(run);
         var hello = c.Read("hello");
         Assert.Equal("Hades II", hello.GetProperty("Game").GetString());
+        CheatTexts.Dump("Hades II", Trainer.Core.Protocol.Decode(hello.GetRawText()).Cheats!);
         var cheats = hello.GetProperty("Cheats").EnumerateArray().ToArray();
         // Melinoë 8, Night 6, Summon Boons 7 (3 gods + Hermes, Selene, Chaos, Hammer), Olympian Pool 3,
         // two resource tabs 2 + 2 (the pins tab has none), Unlocks 4.

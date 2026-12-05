@@ -35,7 +35,7 @@ sealed class Connector : IDisposable
         var since = StartTime(pid);
         BackupTask = Task.Run(() => Backup.Run(g, backupsRoot, since: since));
 
-        if (g.ModuleType == "g1rslot")
+        if (g.ModuleType == "g1rslot" && G1RSlotSession.ModEnabled())
         {
             var s = await G1RSlotSession.ConnectAsync();
             s.Received += m => Received?.Invoke(m);
@@ -66,9 +66,10 @@ sealed class Connector : IDisposable
             return;
         }
 
+        var type = g.ModuleType == "g1rslot" ? "native" : g.ModuleType; // Gothic 1 Remake without its mod: the injected module
         var (injector, bootstrap) = Inject.Paths(AppDir, Inject.ArchOf(pid));
         var moduleDir = Inject.ModuleDir(AppDir, g.Name, ExePath(pid));
-        Inject.WriteConfig(bootstrap, Path.Combine(moduleDir, g.ModuleDll), g.ModuleType, g.Method, Protocol.PipeName(pid));
+        Inject.WriteConfig(bootstrap, Path.Combine(moduleDir, g.ModuleDll), type, g.Method, Protocol.PipeName(pid));
 
         var psi = new ProcessStartInfo(injector, $"{pid} \"{bootstrap}\"")
             { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
@@ -80,8 +81,8 @@ sealed class Connector : IDisposable
         }
 
         // LuaBridge (native) and JavaBridge (jni) write bridge.log, SeHost modules <module>.log; the managed modules module.log
-        var log = g.ModuleDll == "LuaBridge.dll" || g.ModuleType.StartsWith("jni|") ? "bridge.log"
-            : g.ModuleType == "native" ? Path.ChangeExtension(g.ModuleDll, ".log") : "module.log";
+        var log = g.ModuleDll == "LuaBridge.dll" || type.StartsWith("jni|") ? "bridge.log"
+            : type == "native" ? Path.ChangeExtension(g.ModuleDll, ".log") : "module.log";
         await ConnectPipe(g, pid, Path.Combine(moduleDir, log), L.F("The game module didn't answer. See {0} and {1}.", Path.GetFileName(Path.GetDirectoryName(bootstrap)) + "\\bootstrap.log", Path.GetRelativePath(AppDir, Path.Combine(moduleDir, log))));
     }
 

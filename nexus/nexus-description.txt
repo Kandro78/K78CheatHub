@@ -1,0 +1,44 @@
+[center][size=6][color=#EF233C][b]K78 Cheat Hub[/b][/color][/size][/center]
+
+A trainer for Windows. Pick a game, press Play, and toggle cheats from the window or with hotkeys you set yourself. It runs the same cheats as my cheat menu mods, but for most games you don't install anything: the hub only touches the running game's memory, so your game files stay vanilla.
+
+[center][size=5][color=#EF233C][b]Features[/b][/color][/size][/center]
+[list]
+[*][color=#FF4258][b]Cheats:[/b][/color] switches, values and pick lists per game, a search box, your own hotkey next to each cheat[/*]
+[*][color=#FF4258][b]Presets:[/b][/color] save the switches you like per game and bring them back with one click[/*]
+[*][color=#FF4258][b]Safety:[/b][/color] a backup of the game's save folder once per session (the last 10 are kept), Disconnect turns everything off[/*]
+[*][color=#FF4258][b]Games:[/b][/color] Terraria, Underrail, Mount & Blade II: Bannerlord, Graveyard Keeper 2, Magicraft, Hades, Hades II, Total War: Warhammer III, The Binding of Isaac: Repentance+, Slay the Spire 2, Vampire Survivors, Vampire Crawlers, Project Zomboid, Skyrim Special Edition, Enderal Special Edition, Fallout: New Vegas, Fallout 3, Fallout 4, Kenshi, The Settlers 4: History Edition, The Witcher 3, Cyberpunk 2077, Kingdom Come: Deliverance I and II, Dragon Age: Origins, Europa Universalis IV, Gothic 1 Remake, Oblivion Remastered[/*]
+[*]12 languages for the hub and its cheats: English, German, Spanish, French, Italian, Polish, Brazilian Portuguese, Russian, Turkish, Japanese, Korean, Simplified Chinese. The translations are AI-written, corrections are welcome[/*]
+[/list]
+
+[center][size=5][color=#EF233C][b]Requirements[/b][/color][/size][/center]
+Windows 10 or 11, 64-bit, and the game. No .NET install needed.
+
+A few games need something extra (BepInEx 6 for Vampire Survivors and Vampire Crawlers, the Address Library for Skyrim and Enderal, my cheat menu mod for Oblivion Remastered). The README in the zip lists what each game needs before you connect.
+
+[center][size=5][color=#EF233C][b]Installation[/b][/color][/size][/center]
+[list=1]
+[*]Download manually and unpack the zip anywhere you can write to (not Program Files).[/*]
+[*]Run [color=#FF4258]K78CheatHub.exe[/color], pick the game on the left and press [b]Play[/b].[/*]
+[*]Once the game has loaded, the hub connects by itself.[/*]
+[/list]
+Some antivirus programs flag [color=#FF4258]Injector.exe[/color] / [color=#FF4258]Injector64.exe[/color]. Those load the cheat module into the game, as any trainer does. If yours complains, add an exception for the folder.
+
+[color=#FF4258][b]Internet:[/b][/color] on start the hub asks GitHub once whether a newer version exists and shows a note if so. It sends nothing else and downloads nothing by itself.
+
+[center][size=5][color=#EF233C][b]Uninstallation[/b][/color][/size][/center]
+Delete the folder. For Vampire Survivors and Vampire Crawlers press [b]Remove plugin[/b] first.
+
+[center][size=5][color=#EF233C][b]Compatibility[/b][/color][/size][/center]
+[list]
+[*]Single player only. Cheats pause in multiplayer.[/*]
+[*]Don't run a game's cheat menu mod and the hub at the same time (Gothic 1 Remake and Oblivion Remastered excepted). The README says what to switch off per game.[/*]
+[*]Each game is tied to a game version. After a game patch the hub may refuse to connect, and tells you why, until I update it.[/*]
+[*]Found a bug? Pick the game, click [b]Collect logs[/b] and attach the zip to your report in the Bugs tab.[/*]
+[/list]
+
+Source code and the cheat list per game: [url=https://github.com/Kandro78/K78CheatHub]github.com/Kandro78/K78CheatHub[/url]
+
+Thanks to everyone who has endorsed, reported bugs or left feedback.
+[line]
+If you'd like to support my work: [url=https://ko-fi.com/kandro78]ko-fi.com/kandro78[/url]

@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="scripts\*.lua" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
   </ItemGroup>
 
   <!-- The native parts: the bridge and its host always (incremental), the bootstrap when missing. -->

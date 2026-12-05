@@ -478,7 +478,7 @@ namespace
             if (k2) horse.push_back({ "Summon", "local h = K.myHorse() if not h then return 'You have no horse.' end\n"
                 "if K.ridden() then return 'You are already riding.' end h:SetWorldPos(K.near(4, 2)) return 'Your horse is here.'" });
             horse.push_back({ "Restore", "local h = K.myHorse() if not h then return 'You have no horse.' end\n"
-                "if K2 then K.restore(h) else h.soul:SetState('health', 100) h.soul:SetState('stamina', 100) end return 'Horse health and stamina restored.'" });
+                "if K2 then K.restore(h) else h.soul:SetState('health', 100) h.soul:SetState('stamina', 1000) end return 'Horse health and stamina restored.'" });
             rows.push_back(Buttons("kcd.horse", "Horse", "Companions", horse, "Your own horse."));
         }
         if (k2)
@@ -499,7 +499,7 @@ namespace
         rows.push_back(Keep("kcd.needs", "No hunger or tiredness",
             "player.soul:SetState('hunger', 100) player.soul:SetState('exhaust', 100)", "Keeps nourishment and energy full."));
         rows.push_back(Act("kcd.heal", "Heal", "Player", nullptr, [](double, auto&) {
-            return Run("for _, s in ipairs({ 'health', 'stamina', 'hunger', 'exhaust' }) do player.soul:SetState(s, 100) end return 'Healed.'"); },
+            return Run("for _, s in ipairs({ 'health', 'stamina', 'hunger', 'exhaust' }) do player.soul:SetState(s, s == 'stamina' and 1000 or 100) end return 'Healed.'"); },
             "Health, stamina, nourishment and energy to full, as the Cheat Menu's Heal."));
         rows.push_back(Act("kcd.money", "Add groschen", "Player", "Groschen=n", [](double, auto& f) {
             long long n = Int(f, "n", 1, 10000000);

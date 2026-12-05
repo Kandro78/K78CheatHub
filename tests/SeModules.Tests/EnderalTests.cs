@@ -42,6 +42,7 @@ public class EnderalTests
     public void Enderal_RowsCoverMenu()
     {
         var rows = Rows(Out, "Enderal.Module.Test.dll", Texts);
+        Assert.Equal(rows.Select(r => r.Id), Cheats("Enderal Special Edition", Out, "Enderal.Module.Test.dll", Texts).Select(c => c.Id)); // the hello's full rows, the same table
         Assert.Equal(Expected.Select(e => ("enderal." + e.id, e.kind, e.tab)), rows.Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.NotEmpty(Dropped);
         // labels are the mod's own English texts

@@ -73,3 +73,14 @@ extern "C" void __stdcall se_test_sync_file(void*, void*, const char* path, int)
     fputs(fail.empty() ? "ok" : fail.c_str(), f);
     fclose(f);
 }
+
+// rundll32 entry: the hello's Cheats JSON array (SeHost's own serialiser), for the hub's cheat-text list (tests\CheatTexts.cs)
+#pragma comment(linker, "/EXPORT:se_test_cheats_file=_se_test_cheats_file@16")
+extern "C" void __stdcall se_test_cheats_file(void*, void*, const char* path, int)
+{
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "wb") || !f) return;
+    auto out = se::CheatsJson(FNVMake());
+    fwrite(out.data(), 1, out.size(), f);
+    fclose(f);
+}

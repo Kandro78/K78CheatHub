@@ -19,6 +19,7 @@ public class OblivionRemasteredTests
         Assert.Equal("END", lines[^1]);
         var kinds = new Dictionary<string, string>();
         var rows = ORFileSession.Rows(lines.Skip(3), kinds).ToDictionary(r => r.Id);
+        CheatTexts.Dump("Oblivion Remastered", rows.Values);
         Assert.True(rows.Count >= 60, rows.Count + " rows");
         Assert.Equal(CheatKind.Toggle, rows["Player/God mode"].Kind);
         var luck = rows["Player/Luck"];

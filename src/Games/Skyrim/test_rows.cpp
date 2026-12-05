@@ -56,3 +56,12 @@ extern "C" __declspec(dllexport) int __cdecl se_test_bonus()
 // The Skyrim module's refusal check for an Enderal game folder (SkyrimTests.Skyrim_RefusesInEnderalFolder): 1 = Enderal.
 bool SkyrimIsEnderalFolder(const wchar_t* gameDir);
 extern "C" __declspec(dllexport) int __cdecl se_test_is_enderal(const wchar_t* gameDir) { return SkyrimIsEnderalFolder(gameDir) ? 1 : 0; }
+
+// the hello's Cheats JSON array (SeHost's own serialiser), for the hub's cheat-text list (tests\CheatTexts.cs)
+extern "C" __declspec(dllexport) int __cdecl se_test_cheats(char* buf, int n)
+{
+    auto out = se::CheatsJson(SkyrimMake());
+    if ((int)out.size() >= n) return -1;
+    memcpy(buf, out.data(), out.size());
+    return (int)out.size();
+}

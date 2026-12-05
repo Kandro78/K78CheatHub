@@ -39,5 +39,6 @@
   <ItemGroup>
     <Compile Include="..\..\src\Games\Gothic1Remake\G1RSlotSession.cs" />
     <Compile Include="..\..\src\Games\OblivionRemastered\ORFileSession.cs" />
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
   </ItemGroup>
 </Project>

@@ -56,7 +56,7 @@ The hub also backs up the game's save folder once per session, to `backups\<game
 | Kingdom Come: Deliverance I and II | - |
 | Dragon Age: Origins - Ultimate Edition | Current Steam version. Take the DAO Cheat Menu mod (`bin_ship\dinput8.dll`) out while you use the hub. Giving items works after one game restart once the hub has connected. |
 | Europa Universalis IV | Version 1.37.5. Works in Ironman, not in multiplayer. |
-| Gothic 1 Remake | Needs the G1R Cheat Menu mod (2.8.0 or newer) enabled in the game's Mods menu. |
+| Gothic 1 Remake | Works without a mod, with 62 cheats that cover the Cheat Menu mod's pages: player switches (god mode, invisible, fly, one-hit kills and more), stats, skills with reset, faction, quests, time, weather, chapter, items by kind with the game's own item names, teleports (places, people, map markers, coordinates, your saved positions), NPCs (spawn, heal, kill, bring, dismiss, control, remove, camp attitude) and achievements. Switch "Unbreakable lockpicks", "Sure pickpocketing" and the camp attitude switches off before you save, or their changes end up in the save. Achievement unlocks are permanent on your Steam account. With the G1R Cheat Menu mod (2.8.0 or newer) enabled in the game's Mods menu, the hub shows the mod's whole menu instead. Without the mod the hub loads its own code into the game, which THQ Nordic's modding policy does not cover. |
 | The Elder Scrolls IV: Oblivion Remastered | Needs the Oblivion Remastered Cheat Menu mod (UE4SS) installed. |
 
 If a game gets patched past the version listed here, the hub may refuse to connect (it tells you why) until I update it.
@@ -66,13 +66,13 @@ If a game gets patched past the version listed here, the hub may refuse to conne
 - Single player only. Cheats pause in multiplayer.
 - Rows marked "(saved)" change your save on purpose. Everything else goes away when you disconnect or quit, except:
   - Vampire Survivors and Vampire Crawlers: the plugin stays in `BepInEx\plugins` until you press **Remove plugin**.
-  - Gothic 1 Remake: the hub talks to the Cheat Menu mod through two save slots and deletes them when it disconnects.
+  - Gothic 1 Remake with the Cheat Menu mod: the hub talks to the mod through two save slots and deletes them when it disconnects.
   - Oblivion Remastered: two small text files in the Cheat Menu mod's folder carry the commands. They get deleted on disconnect.
   - Project Zomboid: worlds you play while connected get the Cheat Menu's small data table in their save.
   - Dragon Age: Origins: the hub puts the Cheat Menu's script and item table (`cm_cmd.ncs`, `cm_items.gda`, `m2da_base_cm.gda`) into `Documents\BioWare\Dragon Age\packages\core\override` and leaves them there, like the mod does.
   - The Witcher 3: script logging stays on (as with `-debugscripts`) until you restart the game.
 - Achievements: the hub doesn't touch them, so it depends on the game. Two exceptions. In Fallout: New Vegas almost every cheat runs a console command, and console use would block Steam achievements, so the hub turns that check off until you restart. In Europa Universalis IV the commands work in Ironman, and the hub clears the "console used" flag afterwards.
-- Languages: the hub's own window comes in English, German, Spanish, French, Italian, Polish, Brazilian Portuguese, Russian, Turkish, Japanese, Korean and Simplified Chinese. It starts in your Windows language; change it in the list above **Collect logs** and restart the hub. The translations are AI-written, so corrections are welcome. Cheat names stay in English.
+- Languages: the hub's own window comes in English, German, Spanish, French, Italian, Polish, Brazilian Portuguese, Russian, Turkish, Japanese, Korean and Simplified Chinese. It starts in your Windows language; change it in the list above **Collect logs** and restart the hub. The cheats themselves (names, groups, tooltips, buttons) follow the same language for every game; item and list names come from the game, and games that already send their own language (Graveyard Keeper 2, Magicraft, Gothic 1 Remake with its Cheat Menu mod) keep it. The translations are AI-written, so corrections are welcome.
 - Found a bug? Pick the game, click **Collect logs** at the bottom of the game list and attach the zip it shows to your report. It helps a lot. (The logs hold folder paths from your PC.)
 
 ## Building

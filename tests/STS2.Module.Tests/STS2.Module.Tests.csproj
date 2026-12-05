@@ -15,6 +15,7 @@
     <PackageReference Include="Lib.Harmony" Version="2.4.2" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
     <ProjectReference Include="..\..\src\Games\STS2\STS2.Module.csproj" />
     <!-- Copied into this bin so the module's types load; no test calls code that reaches Godot natives (ruling R1). -->
     <Reference Include="$(GameData)\sts2.dll;$(GameData)\GodotSharp.dll" />

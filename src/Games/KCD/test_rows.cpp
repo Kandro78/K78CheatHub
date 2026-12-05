@@ -44,3 +44,14 @@ extern "C" __declspec(dllexport) int __cdecl se_test_lua(int game, char* buf, in
     memcpy(buf, out.data(), out.size());
     return (int)out.size();
 }
+
+// the hello's Cheats JSON array (SeHost's own serialiser) for one game (1 = KCD1, 2 = KCD2), for tests\CheatTexts.cs
+extern "C" __declspec(dllexport) int __cdecl se_test_cheats(int game, char* buf, int n)
+{
+    KcdTestGame(game);
+    auto out = se::CheatsJson(KcdMake());
+    KcdTestGame(0);
+    if ((int)out.size() >= n) return -1;
+    memcpy(buf, out.data(), out.size());
+    return (int)out.size();
+}

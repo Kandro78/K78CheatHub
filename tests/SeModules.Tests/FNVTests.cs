@@ -56,6 +56,7 @@ public class FNVTests
     public void FNV_RowsCoverMenu()
     {
         var rows = Rows(Out, "FNV.Module.Test.dll");
+        Assert.Equal(rows.Select(r => r.Id), Cheats("Fallout New Vegas", Out, "FNV.Module.Test.dll").Select(c => c.Id)); // the hello's full rows, the same table
         Assert.Equal(Expected.Select(e => ("fnv." + e.id, e.kind, e.tab)), rows.Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.NotEmpty(Dropped);
         // labels are the mod's own English texts

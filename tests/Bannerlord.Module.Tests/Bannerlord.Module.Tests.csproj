@@ -14,5 +14,6 @@
   <ItemGroup>
     <!-- Recorder and Lifecycle only: they touch no game type, so the game's DLLs are not needed at run time. -->
     <ProjectReference Include="..\..\src\Games\Bannerlord\Bannerlord.Module.csproj" />
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
   </ItemGroup>
 </Project>

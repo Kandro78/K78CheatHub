@@ -11,6 +11,7 @@ public class Eu4Tests
     public void Eu4_Rows()
     {
         var rows = Rows(Out, "EU4.Module.Test.dll");
+        Assert.Equal(rows.Select(r => r.Id), Cheats("Europa Universalis IV", Out, "EU4.Module.Test.dll").Select(c => c.Id)); // the hello's full rows, the same table
         var ids = new[] { "cash", "manpower", "sailors", "power", "stability", "prestige", "legitimacy", "tradition", "reform" };
         Assert.Equal(ids.Select(i => ("eu4." + i, 2, "Country")), rows.Take(ids.Length).Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.Equal(("eu4.console", 2, "Debug"), (rows[^1].Id, rows[^1].Kind, rows[^1].Tab));

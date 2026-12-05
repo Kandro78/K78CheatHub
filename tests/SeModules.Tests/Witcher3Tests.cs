@@ -26,6 +26,7 @@ public class Witcher3Tests
     public void W3_Rows()
     {
         var rows = Rows(Out, "Witcher3.Module.Test.dll");
+        Assert.Equal(rows.Select(r => r.Id), Cheats("The Witcher 3", Out, "Witcher3.Module.Test.dll").Select(c => c.Id)); // the hello's full rows, the same table
         Assert.Equal(Expected.Select(e => ("w3." + e.id, e.kind, e.tab)), rows.Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.DoesNotContain(rows, r => r.Label == "");
     }

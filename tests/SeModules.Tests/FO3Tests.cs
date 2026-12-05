@@ -53,6 +53,7 @@ public class FO3Tests
     public void FO3_RowsCoverMenu()
     {
         var rows = Rows(Out, "FO3.Module.Test.dll");
+        Assert.Equal(rows.Select(r => r.Id), Cheats("Fallout 3", Out, "FO3.Module.Test.dll").Select(c => c.Id)); // the hello's full rows, the same table
         Assert.Equal(Expected.Select(e => ("fo3." + e.id, e.kind, e.tab)), rows.Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.NotEmpty(Dropped);
         // labels are the mod's own English texts

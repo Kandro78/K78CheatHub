@@ -56,4 +56,33 @@ public class LangTests
         }
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
+
+    // Cheat texts: Lang\Cheats\en\<game>.json lists a game's English texts (written by tools\dump-cheat-texts.ps1 from the
+    // offline tests); every listed language has a file per English list with exactly those keys, none empty.
+    [Fact]
+    public void CheatFiles_TranslateEveryEnglishList()
+    {
+        var root = Path.Combine(AppDir(), "Lang", "Cheats");
+        var en = Directory.GetFiles(Path.Combine(root, "en"), "*.json").ToDictionary(f => Path.GetFileNameWithoutExtension(f)!,
+            f => JsonSerializer.Deserialize<string[]>(File.ReadAllText(f))!.ToHashSet());
+        Assert.True(en.Count > 0, "no English cheat lists in Lang\\Cheats\\en");
+        var names = TrainerApp.Games.All.Select(g => g.Name).ToHashSet();
+        var codes = Regex.Matches(File.ReadAllText(Path.Combine(AppDir(), "L.cs")), @"\(""([A-Za-z-]+)"", """).Select(m => m.Groups[1].Value).Where(c => c != "en").ToArray();
+        var problems = en.Keys.Where(g => !names.Contains(g)).Select(g => "en\\" + g + ".json: no game of that name in Games.cs").ToList();
+        problems.AddRange(Directory.GetDirectories(root).Select(Path.GetFileName).Where(d => d != "en" && !codes.Contains(d)).Select(d => d + ": not a hub language"));
+        foreach (var code in codes)
+            foreach (var (game, keys) in en)
+            {
+                var file = Path.Combine(root, code, game + ".json");
+                var name = code + "\\" + game + ".json";
+                if (!File.Exists(file)) { problems.Add(name + " missing"); continue; }
+                var map = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
+                problems.AddRange(keys.Where(k => !map.ContainsKey(k)).Select(k => name + " misses: " + k));
+                problems.AddRange(map.Keys.Where(k => !keys.Contains(k)).Select(k => name + " has a text the game no longer sends: " + k));
+                problems.AddRange(map.Where(kv => kv.Value.Trim().Length == 0 || !Holes(kv.Key).SequenceEqual(Holes(kv.Value))).Select(kv => name + " empty or other placeholders: " + kv.Key));
+            }
+        foreach (var file in Directory.GetFiles(root, "*.json", SearchOption.AllDirectories).Where(f => !en.ContainsKey(Path.GetFileNameWithoutExtension(f)!)))
+            problems.Add(Path.GetRelativePath(root, file) + ": no English list for that game");
+        Assert.True(problems.Count == 0, string.Join("\n", problems.Take(200)) + (problems.Count > 200 ? $"\n... {problems.Count} in all" : ""));
+    }
 }

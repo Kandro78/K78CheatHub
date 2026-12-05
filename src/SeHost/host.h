@@ -81,6 +81,9 @@ namespace se
     // served (later calls from other threads pass straight through), so frameFn must be a main-thread function.
     int Start(const char* pipeName, Game (*make)(), void* (*resolveFrame)(), Refuse checks);
 
+    // The hello's Cheats JSON array for these rows, as the host sends it (the offline row tests in the .Test.dll builds).
+    std::string CheatsJson(Game g);
+
     // One line to <module dir>\<module name>.log (the DLL that links SeHost).
     void Log(const std::string& line);
 }

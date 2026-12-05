@@ -411,6 +411,7 @@ public partial class MainWindow : Window
         switch (m.Type)
         {
             case "hello":
+                L.UseGame(connGame.Name);
                 Title = $"K78 Cheat Hub - {m.Game} {m.Version}";
                 VersionText.Text = connVersion = m.Version ?? "";
                 itemNames = m.Items;
@@ -497,7 +498,10 @@ public partial class MainWindow : Window
     static string? SelectedKey(Row r) =>
         r.List != null && r.List.SelectedIndex >= 0 && r.List.SelectedIndex < r.Shown.Length ? r.Shown[r.List.SelectedIndex].key : null;
 
-    string NameOf(string id) => infos.TryGetValue(id, out var c) ? c.Name : id;
+    string NameOf(string id) => infos.TryGetValue(id, out var c) ? Shown(c) : id;
+
+    // The row's name as shown: the label in the hub's language, without its note.
+    static string Shown(CheatInfo c) => L.C(CheatText.Row(c).label);
 
     static string HotkeyHelp => L.T("XNA key name, e.g. F1 or NumPad1. Works only while the game window is in front.");
 
@@ -518,7 +522,7 @@ public partial class MainWindow : Window
             var title = new DockPanel();
             var tick = new System.Windows.Shapes.Rectangle { Width = 3, Height = 12, RadiusX = 1.5, RadiusY = 1.5, Fill = (Brush)FindResource("Accent"), Margin = new Thickness(0, 0, 9, 0) };
             DockPanel.SetDock(tick, Dock.Left);
-            var name = new TextBlock { Text = Tracked(group.Key), Style = (Style)FindResource("GroupHead"), Foreground = (Brush)FindResource("Soft"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var name = new TextBlock { Text = Tracked(L.C(group.Key)), Style = (Style)FindResource("GroupHead"), Foreground = (Brush)FindResource("Soft"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(name, Dock.Left);
             title.Children.Add(tick);
             title.Children.Add(name);
@@ -538,7 +542,7 @@ public partial class MainWindow : Window
             section.Children.Add(MagicCard.Wrap(rowsPanel, ((SolidColorBrush)FindResource("Accent")).Color,
                 (Brush)FindResource("Card"), (Brush)FindResource("CardLine")));
             CheatPanel.Children.Add(section);
-            GroupNav.Items.Add(NavItem(group.Key, section));
+            GroupNav.Items.Add(NavItem(L.C(group.Key), section));
         }
         Update(cheats);
         ToolBar.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -551,8 +555,8 @@ public partial class MainWindow : Window
     {
         var q = CheatSearch.Text.Trim();
         foreach (var (id, r) in rows)
-            r.Root.Visibility = q.Length == 0 || infos[id].Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || infos[id].Group.Contains(q, StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+            r.Root.Visibility = q.Length == 0 || new[] { infos[id].Name, infos[id].Group, Shown(infos[id]), L.C(infos[id].Group) }
+                .Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)) ? Visibility.Visible : Visibility.Collapsed; // English names still match
         foreach (FrameworkElement section in CheatPanel.Children)
             section.Visibility = rows.Values.Any(r => r.Section == section && r.Root.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -715,19 +719,6 @@ public partial class MainWindow : Window
     }
 
     // "Max health (saved to character)" -> name "Max health", note "Saved to character".
-    static (string name, string? note) SplitNote(string name)
-    {
-        var i = name.IndexOf(" (", StringComparison.Ordinal);
-        if (i < 0 || !name.EndsWith(')') || name.Length - i <= 3) return (name, null); // "Foo ()": no note
-        var note = name[(i + 2)..^1];
-        return (name[..i], char.ToUpperInvariant(note[0]) + note[1..]);
-    }
-
-    // Button text for an action: "Heal fully" -> "Heal", "Rain on/off" -> "Toggle".
-    // shortcut: derived from the cheat names, which all start with a verb or end in "on/off"; add a verb to CheatInfo if a name doesn't.
-    static (string name, string verb) ActionText(string name) =>
-        name.EndsWith(" on/off", StringComparison.Ordinal) ? (name[..^7], L.T("Toggle")) : (name, name.Split(' ')[0]);
-
     FrameworkElement Label(string name, string? note, string? tip = null)
     {
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = tip, Background = Brushes.Transparent };
@@ -754,7 +745,7 @@ public partial class MainWindow : Window
     static ComboBox Picker(string[] options)
     {
         var combo = new ComboBox { MinWidth = 150, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var o in options) combo.Items.Add(o.Split('=')[0]);
+        foreach (var o in options) combo.Items.Add(L.C(CheatText.OptionLabel(o)));
         return combo;
     }
 
@@ -768,11 +759,14 @@ public partial class MainWindow : Window
     {
         var row = new Row();
         var grid = NewRowGrid(new Thickness(0));
-        var (name, note) = SplitNote(c.Name);
+        var (name, note, rowVerb) = CheatText.Row(c);
+        name = L.C(name);
+        note = note == null ? null : L.C(note);
+        var tip = c.Tip == null ? null : L.C(c.Tip);
         switch (c.Kind)
         {
             case CheatKind.Toggle:
-                var cb = new CheckBox { Style = (Style)FindResource("RowSwitch"), Content = Label(name, note, c.Tip), MinHeight = 32 };
+                var cb = new CheckBox { Style = (Style)FindResource("RowSwitch"), Content = Label(name, note, tip), MinHeight = 32 };
                 // Checked/Unchecked, not Click: UI Automation's Toggle changes IsChecked without a Click.
                 RoutedEventHandler changed = (_, _) =>
                 {
@@ -788,7 +782,7 @@ public partial class MainWindow : Window
                 break;
 
             case CheatKind.Number:
-                Place(grid, Label(name, note, c.Tip), 0);
+                Place(grid, Label(name, note, tip), 0);
                 if (c.Options is { Length: > 0 } values)
                 {
                     var pick = Picker(values);
@@ -827,14 +821,14 @@ public partial class MainWindow : Window
                 break;
 
             case CheatKind.Info:
-                Place(grid, Label(name, note, c.Tip), 0);
+                Place(grid, Label(name, note, tip), 0);
                 row.Lines = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
                 Place(grid, row.Lines, 1, 2);
                 break;
 
             default:
-                var (label, verb) = c.Verbs != null || c.Kind == CheatKind.List ? (name, "") : ActionText(name);
-                Place(grid, Label(label, note, c.Tip), 0);
+                var verb = c.Verbs != null || c.Kind == CheatKind.List ? "" : rowVerb != null ? L.C(rowVerb) : L.T("Toggle");
+                Place(grid, Label(name, note, tip), 0);
                 var inputs = Controls();
                 Func<string?> args = () => null;
                 if (c.Kind == CheatKind.List)
@@ -859,10 +853,11 @@ public partial class MainWindow : Window
                 {
                     var fields = ArgFields.Parse(c.ArgsHint);
                     var boxes = new List<TextBox>();
-                    foreach (var (fieldLabel, key) in fields)
+                    foreach (var (english, key) in fields)
                     {
                         var items = key == "itemId" && itemNames != null;
                         // The label sits in the box as a placeholder, so the row stays narrow.
+                        var fieldLabel = L.C(english);
                         var tb = items ? ItemSearch(() => RunAction(c, args)) : new TextBox { Width = key == "name" ? 120 : Math.Max(72, 36 + 8 * fieldLabel.Length), Tag = fieldLabel, ToolTip = fieldLabel };
                         if (inputs.Children.Count > 0) tb.Margin = new Thickness(8, 0, 0, 0);
                         if (!items) tb.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) RunAction(c, args); };
@@ -871,11 +866,11 @@ public partial class MainWindow : Window
                     }
                     args = () => ArgFields.Build(fields.Select(f => f.key).ToArray(), fields.Select((f, i) => ArgText(f.key, boxes[i].Text)).ToArray());
                 }
-                var verbs = c.Verbs ?? (verb.Length > 0 ? new[] { verb } : Array.Empty<string>());
+                var verbs = c.Verbs?.Select(L.C).ToArray() ?? (verb.Length > 0 ? new[] { verb } : Array.Empty<string>());
                 for (int v = 0; v < verbs.Length; v++)
                 {
                     int index = v;
-                    var btn = new Button { Style = (Style)FindResource(v == 0 ? "Action" : typeof(Button)), MinWidth = 76, Content = verbs[v], ToolTip = c.Name, Margin = new Thickness(inputs.Children.Count > 0 ? 8 : 0, 0, 0, 0) };
+                    var btn = new Button { Style = (Style)FindResource(v == 0 ? "Action" : typeof(Button)), MinWidth = 76, Content = verbs[v], ToolTip = name, Margin = new Thickness(inputs.Children.Count > 0 ? 8 : 0, 0, 0, 0) };
                     btn.Click += (_, _) => RunAction(c, args, index, row);
                     inputs.Children.Add(btn);
                 }
@@ -921,9 +916,9 @@ public partial class MainWindow : Window
     {
         string? text;
         try { text = args(); }
-        catch (ArgumentException ex) { Note($"{c.Name}: {ex.Message}"); return; }
+        catch (ArgumentException ex) { Note($"{Shown(c)}: {ex.Message}"); return; }
         string? key = null;
-        if (c.Kind == CheatKind.List && (key = SelectedKey(row!)) == null) { Note(c.Name + ": " + L.T("pick an entry first.")); return; }
+        if (c.Kind == CheatKind.List && (key = SelectedKey(row!)) == null) { Note(Shown(c) + ": " + L.T("pick an entry first.")); return; }
         Note("");
         conn?.Send(new Message { Type = "action", CheatId = c.Id, Text = text, Value = verb, Key = key });
     }
@@ -1067,7 +1062,7 @@ public partial class MainWindow : Window
     {
         if (!double.TryParse(box.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
         {
-            Note(c.Name + ": " + L.T("not a number."));
+            Note(Shown(c) + ": " + L.T("not a number."));
             return;
         }
         Note("");

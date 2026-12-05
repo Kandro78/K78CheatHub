@@ -59,3 +59,14 @@ extern "C" void __stdcall se_test_blocked_file(void*, void*, const char* path, i
     for (auto n : { L"S4_Main.exe", L"S4ModApi.dll", L"S3Tribes.asi", L"Settlers4.Module.dll" }) out += S4Blocked(n) ? '1' : '0';
     Write(path, out);
 }
+
+// rundll32 entry: the hello's Cheats JSON array (SeHost's own serialiser), for the hub's cheat-text list (tests\CheatTexts.cs)
+#pragma comment(linker, "/EXPORT:se_test_cheats_file=_se_test_cheats_file@16")
+extern "C" void __stdcall se_test_cheats_file(void*, void*, const char* path, int)
+{
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "wb") || !f) return;
+    auto out = se::CheatsJson(S4Make());
+    fwrite(out.data(), 1, out.size(), f);
+    fclose(f);
+}

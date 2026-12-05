@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\src\Injector\Injector.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="..\..\src\Injector\Injector64.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <Compile Include="..\Trainer.Core.Tests\Scratch.cs" Link="Scratch.cs" />
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
   </ItemGroup>
 
   <!-- The native parts: the stand-in target and the modules always (incremental), the bootstrap when missing. -->
@@ -32,6 +33,7 @@
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\Witcher3\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\KCD\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\EU4\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\G1R\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\DAO\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\Cyberpunk\build.cmd&quot;" />
   </Target>

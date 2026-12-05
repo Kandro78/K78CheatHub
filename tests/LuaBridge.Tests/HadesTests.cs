@@ -46,6 +46,7 @@ public class HadesTests
         using var c = new Client(run);
         var hello = c.Read("hello");
         Assert.Equal("Hades", hello.GetProperty("Game").GetString());
+        CheatTexts.Dump("Hades", Trainer.Core.Protocol.Decode(hello.GetRawText()).Cheats!);
         var cheats = hello.GetProperty("Cheats").EnumerateArray().ToArray();
         // Zagreus 7, Escape 6, Summon Boons 11, Olympians 8, Resources 8 (All + 7; UISkins has no ResourceData), Unlocks 2.
         Assert.Equal(42, cheats.Length);

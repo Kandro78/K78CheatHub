@@ -53,3 +53,12 @@ extern "C" __declspec(dllexport) int __cdecl cp_test_addresses(const wchar_t* js
     }
     return Out("entries=" + std::to_string(t.entries.size()) + " stamp=" + (stamp == t.stamp ? "match" : "differs") + " missing=" + missing, buf, n);
 }
+
+// the hello's Cheats JSON array (SeHost's own serialiser), for the hub's cheat-text list (tests\CheatTexts.cs)
+extern "C" __declspec(dllexport) int __cdecl se_test_cheats(char* buf, int n)
+{
+    auto out = se::CheatsJson(CPMake());
+    if ((int)out.size() >= n) return -1;
+    memcpy(buf, out.data(), out.size());
+    return (int)out.size();
+}

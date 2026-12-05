@@ -35,6 +35,7 @@ public class IsaacTests
         using var c = new Client(run);
         var hello = c.Read("hello");
         Assert.Equal("The Binding of Isaac Rebirth", hello.GetProperty("Game").GetString());
+        CheatTexts.Dump("The Binding of Isaac Rebirth", Trainer.Core.Protocol.Decode(hello.GetRawText()).Cheats!);
         var cheats = hello.GetProperty("Cheats").EnumerateArray().ToArray();
         // Player 1 list; Toggles 12; Stats 6 numbers + reset + Info; Health & pickups 14; Items 3 browse lists + 3 other
         // actions (pickers and their "selected" actions dropped); Inventory 1 list; Pills 1 browse list + 4 actions;

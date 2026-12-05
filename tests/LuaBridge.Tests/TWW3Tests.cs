@@ -33,6 +33,7 @@ public class TWW3Tests
         using var c = new Client(run);
         var hello = c.Read("hello");
         Assert.Equal("Total War WARHAMMER III", hello.GetProperty("Game").GetString());
+        CheatTexts.Dump("Total War WARHAMMER III", Trainer.Core.Protocol.Decode(hello.GetRawText()).Cheats!); // campaign mode only
         var cheats = hello.GetProperty("Cheats").EnumerateArray().ToArray();
         // Faction 10, Toggles 9, Resources 1 (the unnamed one hidden), Character 6, Settlement 5, Items 1 list,
         // Diplomacy 5, Battle (setup) 4 + 2, Debug 1 (log switch, console, resources dump and reset dropped), plus an Info

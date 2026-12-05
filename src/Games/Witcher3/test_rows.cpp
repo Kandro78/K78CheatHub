@@ -14,3 +14,12 @@ extern "C" __declspec(dllexport) int __cdecl se_test_rows(char* buf, int n)
     memcpy(buf, out.data(), out.size());
     return (int)out.size();
 }
+
+// the hello's Cheats JSON array (SeHost's own serialiser), for the hub's cheat-text list (tests\CheatTexts.cs)
+extern "C" __declspec(dllexport) int __cdecl se_test_cheats(char* buf, int n)
+{
+    auto out = se::CheatsJson(W3Make());
+    if ((int)out.size() >= n) return -1;
+    memcpy(buf, out.data(), out.size());
+    return (int)out.size();
+}

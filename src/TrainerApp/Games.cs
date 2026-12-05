@@ -102,9 +102,12 @@ static class Games
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BioWare", "Dragon Age", "Characters") },
             injectAfterSeconds: 10, method: "trainer_start", title: "Dragon Age: Origins"),
         // No injection (update 1.1 quits on injected code, and THQ's policy bans it): the app drives the G1R Cheat Menu mod
-        // (2.8.0+) through two save slots it polls (G1RSlotSession). Route "g1rslot"; the module and method fields are unused.
-        new("Gothic 1 Remake", "G1R-Win64-Shipping", 1297900, "", "g1rslot",
-            new[] { G1RSlotSession.DefaultDir }, injectAfterSeconds: 20),
+        // (2.8.0+) through two save slots it polls (G1RSlotSession). Route "g1rslot". Without the mod enabled (Mods.ini) the
+        // app injects G1R.Module.dll instead (native, the game's own Marvin commands; outside THQ's modding policy).
+        // The game folder's exe is a stub that starts the real one under the same name: only that one is the game.
+        new("Gothic 1 Remake", "G1R-Win64-Shipping", 1297900, "G1R.Module.dll", "g1rslot",
+            new[] { G1RSlotSession.DefaultDir }, injectAfterSeconds: 20, method: "trainer_start",
+            exeFilter: p => p.Contains(@"\Binaries\Win64\", StringComparison.OrdinalIgnoreCase)),
         // No injection: the Oblivion Remastered Cheat Menu (UE4SS Lua, 1.1.0+) answers commands through two text files in its
         // mod folder (ORFileSession). Route "orfile"; the module and method fields are unused.
         new("Oblivion Remastered", "OblivionRemastered-Win64-Shipping", 2623190, "", "orfile",

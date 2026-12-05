@@ -52,3 +52,12 @@ extern "C" __declspec(dllexport) int __cdecl se_test_sites(char* buf, int n) { r
 
 // rows switched off before Kenshi.Cheats.dll loaded: how many threw (0 = none would be marked broken)
 extern "C" __declspec(dllexport) int __cdecl se_test_off_unloaded() { return KenshiOffBeforeLoad(); }
+
+// the hello's Cheats JSON array (SeHost's own serialiser), for the hub's cheat-text list (tests\CheatTexts.cs)
+extern "C" __declspec(dllexport) int __cdecl se_test_cheats(char* buf, int n)
+{
+    auto out = se::CheatsJson(KenshiMake());
+    if ((int)out.size() >= n) return -1;
+    memcpy(buf, out.data(), out.size());
+    return (int)out.size();
+}

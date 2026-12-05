@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>K78CheatHub</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.7</Version>
+    <Version>1.0.8</Version>
     <HadesModSrc>$(MSBuildThisFileDirectory)..\..\..\Hades CheatMenu\src\</HadesModSrc>
     <Hades2ModDir>$(MSBuildThisFileDirectory)..\..\..\Hades II CheatMenu\</Hades2ModDir>
     <TWW3ModDir>$(MSBuildThisFileDirectory)..\..\..\TWW3 CheatMenu\</TWW3ModDir>
@@ -24,6 +24,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Lang\*.json" LogicalName="TrainerApp.Lang.%(Filename).json" />
+    <!-- Lang\Cheats\<code>\<game>.json; the English lists in Lang\Cheats\en are the source, not embedded -->
+    <EmbeddedResource Include="Lang\Cheats\**\*.json" Exclude="Lang\Cheats\en\**" LogicalName="TrainerApp.Cheats.%(RecursiveDir)%(Filename).json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Trainer.Core\Trainer.Core.csproj" />
@@ -80,6 +82,7 @@
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Witcher3\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\KCD\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\EU4\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\G1R\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\DAO\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Cyberpunk\build.cmd&quot;" />
   </Target>
@@ -175,6 +178,7 @@
     <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\KCD\out\x64\KCD.Module.dll" DestinationFolder="$(OutDir)games\Kingdom Come Deliverance II" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\EU4\out\x64\EU4.Module.dll" DestinationFolder="$(OutDir)games\Europa Universalis IV" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\G1R\out\x64\G1R.Module.dll" DestinationFolder="$(OutDir)games\Gothic 1 Remake" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\Cyberpunk\out\x64\Cyberpunk.Module.dll" DestinationFolder="$(OutDir)games\Cyberpunk 2077" SkipUnchangedFiles="true" />
     <!-- Modules kept for older game builds: kept-modules\<Game>\old\<exe PE stamp, 8 hex>[ label]\ goes into games\ as it is
          (Inject.ModuleDir picks one by the running exe's stamp). Binaries, not in git; older ones are in the release zips. -->

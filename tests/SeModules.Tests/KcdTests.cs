@@ -27,6 +27,9 @@ public class KcdTests
     public void Kcd_Rows()
     {
         var rows = Rows(Out, "KCD.Module.Test.dll");
+        // the hello's full rows per game: each a part of the both-games table above
+        foreach (var (game, n) in new[] { ("Kingdom Come Deliverance", 1), ("Kingdom Come Deliverance II", 2) })
+            Assert.Subset(rows.Select(r => r.Id).ToHashSet(), KcdCheats(game, n, Out, "KCD.Module.Test.dll").Select(c => c.Id).ToHashSet());
         Assert.Equal(Expected.Select(e => ("kcd." + e.id, e.kind, e.tab)), rows.Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.DoesNotContain(rows, r => r.Label == "");
     }
