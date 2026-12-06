@@ -23,4 +23,20 @@ public class LifecycleTests
         life.CampaignLoaded();
         Assert.Equal(2, applied);
     }
+
+    [Fact]
+    public void Lifecycle_AttachedMidBattle_AppliesMissionOnce()
+    {
+        object mission = new object();
+        int missions = 0;
+        var life = new Lifecycle(() => { }, _ => missions++, _ => { }, () => null, () => mission);
+
+        life.OnConnect();
+        life.OnConnect();
+        Assert.Equal(1, missions);
+
+        mission = new object();
+        life.OnConnect();
+        Assert.Equal(2, missions);
+    }
 }

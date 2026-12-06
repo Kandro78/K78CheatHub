@@ -1,0 +1,119 @@
+using System.IO;
+using Trainer.Core;
+
+namespace TrainerApp;
+
+// Shared serialized queue, hotkey polling, and file cleanup for sessions that talk to an in-game mod through files
+// (G1RSlotSession, ORFileSession) instead of an injected pipe module.
+public abstract class PolledSession : IDisposable
+{
+    public event Action<Message>? Received;
+    public event Action? Disconnected;
+
+    protected readonly string dir;
+    protected readonly int answerMs;
+    protected readonly object gate = new();
+    protected readonly Dictionary<string, CheatInfo> rows = new();
+    readonly int pid;
+    Task tail = Task.CompletedTask;
+    protected long seq = DateTime.UtcNow.Ticks / 10_000; // never repeats a number an earlier run left in the file
+    protected bool closed, lost;
+    Dictionary<string, string> hotkeys = new();
+    readonly HashSet<string> held = new();
+    Timer? keyTimer;
+
+    protected PolledSession(string dir, int answerMs, int pid)
+    {
+        this.dir = dir;
+        this.answerMs = answerMs;
+        this.pid = pid;
+    }
+
+    protected void StartSession(string game, CheatInfo[] cheats)
+    {
+        foreach (var c in cheats) rows[c.Id] = c;
+        Reply(new Message { Type = "hello", Game = game, Version = "Cheat Menu bridge", Cheats = cheats });
+        Reply(new Message { Type = "paused", Text = "Running" });
+        if (pid > 0) keyTimer = new Timer(_ => PollKeys(), null, 50, 50);
+    }
+
+    public void Send(Message m)
+    {
+        lock (gate) tail = tail.ContinueWith(_ => Dispatch(m), TaskScheduler.Default);
+    }
+
+    void Dispatch(Message m)
+    {
+        try
+        {
+            lock (gate)
+            {
+                if (closed || lost) return;
+                if (m.Type == "hotkeys")
+                {
+                    hotkeys = m.Hotkeys != null ? new Dictionary<string, string>(m.Hotkeys) : new();
+                    held.Clear();
+                    return;
+                }
+                Handle(m);
+            }
+        }
+        catch (ArgumentException e) { Reply(new Message { Type = "error", CheatId = m.CheatId, Text = e.Message }); }
+        catch (IOException) { Lost(); }
+    }
+
+    protected abstract void Handle(Message m);
+
+    void PollKeys()
+    {
+        List<Message>? fire = null;
+        lock (gate)
+        {
+            if (closed || lost || hotkeys.Count == 0) return;
+            bool fg = Win32Key.Foreground(pid);
+            foreach (var (id, key) in hotkeys)
+            {
+                if (!fg || !Win32Key.KeyDown(key)) { held.Remove(id); continue; }
+                if (!held.Add(id) || !rows.TryGetValue(id, out var c) || c.Broken) continue;
+                if (c.Kind == CheatKind.Toggle) (fire ??= new()).Add(new Message { Type = "set", CheatId = id, Value = c.Value == 0 ? 1 : 0 });
+                else if (c.Kind == CheatKind.Action) (fire ??= new()).Add(new Message { Type = "action", CheatId = id, Value = 0 });
+            }
+        }
+        if (fire != null) foreach (var m in fire) Send(m);
+    }
+
+    protected void WriteSlot(string fileName, byte[] bytes)
+    {
+        // In place, one write: a sandboxed test runner only reaches the real file by overwriting.
+        for (int tries = 1; ; tries++)
+        {
+            try { File.WriteAllBytes(Path.Combine(dir, fileName), bytes); return; }
+            catch (IOException) when (tries < 10) { Thread.Sleep(50); }
+        }
+    }
+
+    protected void Reply(Message m)
+    {
+        if (m.Type == "state" && m.Cheats != null)
+            foreach (var s in m.Cheats)
+                if (rows.TryGetValue(s.Id, out var c)) c.Value = s.Value;
+        Received?.Invoke(m);
+    }
+
+    protected void Lost()
+    {
+        lock (gate) { if (closed || lost) return; lost = true; }
+        Disconnected?.Invoke();
+    }
+
+    protected void FinishDispose(params string[] files)
+    {
+        keyTimer?.Dispose();
+        keyTimer = null;
+        closed = true;
+        foreach (var n in files)
+            try { File.Delete(Path.Combine(dir, n)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    public abstract void Dispose();
+}

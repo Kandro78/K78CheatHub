@@ -529,6 +529,11 @@ static int SetById(const char* id, double value)
         if (!strcmp(id, TOGGLES[i].id)) { SetToggle(TOGGLES[i].flag, value != 0); return 0; }
     for (size_t i = 0; i < sizeof(MULTS) / sizeof(MULTS[0]); ++i)
         if (!strcmp(id, MULTS[i].id)) { SetMultiplier(MULTS[i].m, value); return 0; }
+    if (!strcmp(id, "xpSkill"))
+    {
+        for (int s = STAT_STRENGTH; s < STAT_END; ++s) g_skillXp[s].step = 0;
+        return 0;
+    }
     if (!strcmp(id, "squadSize"))
     {
         try { SetSquadSize(value); } catch (const Bad&) { return 1; }

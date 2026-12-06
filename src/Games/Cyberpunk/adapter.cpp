@@ -14,6 +14,7 @@
 #include <climits>
 #include <cmath>
 #include <map>
+#include <mutex>
 #include <set>
 
 using namespace cp;
@@ -652,9 +653,18 @@ namespace
         uint32_t xpAmount = 0, xpReason = 0;
     } H;
 
+    std::mutex hookMutex;
+    std::string hookError;
+    std::vector<std::pair<WObj, WObj>> pendingKills;
+
     void HookStop(const char* why)
     {
         hDmg5 = hHalf = hOneHit = hXp2 = hCraft = false;
+        {
+            std::lock_guard<std::mutex> g(hookMutex);
+            if (hookError.empty()) hookError = why;
+            pendingKills.clear();
+        }
         se::Log(std::string("script hooks switched off: ") + why);
     }
 
@@ -709,18 +719,15 @@ namespace
                 Call(computed.instance, H.setValues, { values.p });
                 HookNote(mult > 1 ? 0 : 1, (mult > 1 ? "5x damage: " : "half damage: ") + std::to_string(sum) + " -> " + std::to_string(sum * mult));
             }
-            else if (f == H.damaged) // one-hit kills: a hostile the player damaged dies at once, unless the game protects it
+            else if (f == H.damaged) // one-hit kills: queued here, checked and killed on the main thread
             {
-                if (*H.total->GetValuePtr<float>(arg.instance) <= 0) return;
+                if (!self || *H.total->GetValuePtr<float>(arg.instance) <= 0) return;
                 Obj hit = *H.evtHit->GetValuePtr<Obj>(arg.instance);
                 Obj data = hit ? *H.attackData->GetValuePtr<Obj>(hit.instance) : Obj();
                 Obj by = data ? Call(data.instance, H.getInstigator).obj() : Obj();
-                Obj npc = ObjOf(self);
-                if (!IsPlayer(by) || !Killable(npc)) return;
-                WObj w(by);
-                bool no = false;
-                Method(npc, "Kill", { &w, &no, &no });
-                HookNote(2, "one-hit kill");
+                if (!IsPlayer(by)) return;
+                std::lock_guard<std::mutex> g(hookMutex);
+                if (pendingKills.size() < 64) pendingKills.emplace_back(*(const WObj*)&self->ref, WObj(by));
             }
             else if (result) // free crafting and upgrades: the cost list comes back empty
             {
@@ -1023,7 +1030,27 @@ namespace
 
     std::string State() { return stateText; }
 
-    std::string loadError;
+    void TickHooks(const std::string& state)
+    {
+        std::string err;
+        std::vector<std::pair<WObj, WObj>> kills;
+        {
+            std::lock_guard<std::mutex> g(hookMutex);
+            err = hookError;
+            kills.swap(pendingKills);
+        }
+        if (!err.empty()) throw std::runtime_error(err);
+        if (state != "Running" || !hOneHit.load()) return;
+        for (auto& [npcWeak, byWeak] : kills)
+        {
+            Obj npc = npcWeak.Lock(), by = byWeak.Lock();
+            if (!npc || !by || !Killable(npc)) continue;
+            bool no = false;
+            Method(npc, "Kill", { &byWeak, &no, &no });
+            HookNote(2, "one-hit kill");
+        }
+    }
+
     void* ResolveFrame() { return (void*)Resolve(FRAME_HASH); }
 
     std::wstring AddressFile()
@@ -1042,7 +1069,10 @@ se::Game CPMake()
     g.version = [] { return std::string("2.5"); };
     g.state = State;
     g.rows = MakeRows();
-    g.frame = { { "state", { "*" }, [](const std::string&) { CheckState(); } } };
+    g.frame = {
+        { "state", { "*" }, [](const std::string&) { CheckState(); } },
+        { "hooks", { "cp.xp2", "cp.freecraft", "cp.onehit", "cp.dmg5", "cp.halfdmg" }, TickHooks },
+    };
     return g;
 }
 

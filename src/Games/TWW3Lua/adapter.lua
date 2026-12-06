@@ -36,6 +36,39 @@ local function find_upvalue(fn, name)
   end
 end
 
+-- Without kandro_cheat_menu.pack, the mod's custom bundle keys do not exist in db.pack; point them at unused vanilla
+-- dummy bundles (faction and region targets, 0 effects and 0 script references in db.pack).
+local VANILLA_BUNDLES = {
+  kcm_cheat_menu_bundle = "wh2_dlc14_bundle_dust_cooldown_dummy",
+  kcm_cheat_menu_production = "wh_main_bundle_dummy_region",
+}
+
+local function patch_bundles(root)
+  local seen = {}
+  local function walk(x)
+    if seen[x] then return end
+    local t = type(x)
+    if t == "table" then
+      seen[x] = true
+      for k, v in pairs(x) do walk(k); walk(v) end
+    elseif t == "function" then
+      seen[x] = true
+      local i = 1
+      while true do
+        local n, v = debug.getupvalue(x, i)
+        if n == nil then break end
+        if (n == "BUNDLE" or n == "PROD_BUNDLE") and VANILLA_BUNDLES[v] then
+          debug.setupvalue(x, i, VANILLA_BUNDLES[v])
+        else
+          walk(v)
+        end
+        i = i + 1
+      end
+    end
+  end
+  walk(root)
+end
+
 -- Runs the mod's files in P. Returns P and the mod's KCM table (a local of its main file, reached through the upvalues of
 -- its F8 handler, which is kept here and never registered).
 local function load_mod(core)
@@ -65,6 +98,11 @@ local function load_mod(core)
   if not ok then error(err, 0) end
   local KCM = kept.kcm_shortcut and find_upvalue(kept.kcm_shortcut, "KCM")
   if type(KCM) ~= "table" then error("KCM not found in the mod's F8 handler", 0) end
+  local shared = rawget(_G, "_k78_tww3_settings")
+  if type(shared) ~= "table" then shared = {}; rawset(_G, "_k78_tww3_settings", shared) end
+  for k, v in pairs(shared) do KCM.settings[k] = v end
+  KCM.settings = shared
+  patch_bundles(KCM)
   return P, KCM
 end
 
@@ -224,6 +262,7 @@ local function build_rows(P, KCM, core)
           local on = it.on ~= nil and state_of(tip)
           if on then
             row.kind = "toggle"
+            row.default = on() and 1 or 0
             -- A failing apply (e.g. no units yet in a battle) is logged; the mod's state is already flipped by then.
             local function press()
               local ok, err = pcall(now)
@@ -288,6 +327,9 @@ function game.net_mode()
   return 0
 end
 
-function game.in_menu() return rawget(G, "core"):is_frontend() end
+function game.in_menu()
+  local core = rawget(G, "core")
+  return core:is_campaign() and not rawget(G, "cm"):is_game_running()
+end
 
 return game

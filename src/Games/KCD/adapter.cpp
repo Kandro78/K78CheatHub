@@ -172,6 +172,7 @@ namespace
     bool inWorld = false;
     void CheckWorld()
     {
+        if (!se::Connected()) { sinceCheck = 1000; return; }
         if (++sinceCheck < 60) return;
         sinceCheck = 0;
         auto a = Lua(IN_WORLD);
@@ -180,33 +181,8 @@ namespace
         inWorld = now;
     }
 
-    std::map<std::string, std::string> Fields(const std::string& args)
-    {
-        std::map<std::string, std::string> f;
-        size_t p = 0;
-        while (p <= args.size())
-        {
-            size_t e = args.find(';', p);
-            if (e == std::string::npos) e = args.size();
-            auto part = args.substr(p, e - p);
-            if (auto eq = part.find('='); eq != std::string::npos) f[part.substr(0, eq)] = part.substr(eq + 1);
-            p = e + 1;
-        }
-        return f;
-    }
-
-    long long Int(const std::map<std::string, std::string>& f, const char* key, long long min, long long max)
-    {
-        auto it = f.find(key);
-        std::string s = it == f.end() ? "" : it->second;
-        while (!s.empty() && isspace((unsigned char)s.back())) s.pop_back();
-        while (!s.empty() && isspace((unsigned char)s.front())) s.erase(s.begin());
-        char* end = nullptr;
-        long long v = s.empty() ? 0 : strtoll(s.c_str(), &end, 10);
-        if (s.empty() || *end || v < min || v > max)
-            throw se::InputError("enter a whole number from " + std::to_string(min) + " to " + std::to_string(max));
-        return v;
-    }
+    using se::Fields;
+    using se::Int;
 
     // Runs a chunk for a row: a Lua error is the row's error text (bad state, not a broken row).
     std::string Run(const std::string& body)

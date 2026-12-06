@@ -3,7 +3,12 @@
 // report_game_values) over the LuaBridge pipe, driven by one MinHook detour on the game's per-frame function.
 // Every row call runs on the thread that calls the frame function, under SEH: a faulting row is marked broken.
 #pragma once
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <cstdlib>
 #include <functional>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -20,6 +25,71 @@ namespace se
     // Thrown by a row for bad input (actions and lists): reported as an error, the row stays usable.
     // Any other exception or an SEH fault marks the row broken.
     struct InputError : std::runtime_error { using std::runtime_error::runtime_error; };
+
+    // Shared input, formatting and module-path helpers used by the adapters.
+    inline std::string Trim(std::string s)
+    {
+        while (!s.empty() && std::isspace((unsigned char)s.front())) s.erase(s.begin());
+        while (!s.empty() && std::isspace((unsigned char)s.back())) s.pop_back();
+        return s;
+    }
+
+    inline std::map<std::string, std::string> Fields(const std::string& args)
+    {
+        std::map<std::string, std::string> f;
+        size_t p = 0;
+        while (p <= args.size())
+        {
+            size_t e = args.find(';', p);
+            if (e == std::string::npos) e = args.size();
+            auto part = args.substr(p, e - p);
+            if (auto eq = part.find('='); eq != std::string::npos) f[part.substr(0, eq)] = part.substr(eq + 1);
+            p = e + 1;
+        }
+        return f;
+    }
+
+    inline long long Int(const std::map<std::string, std::string>& f, const char* key, long long min, long long max)
+    {
+        auto it = f.find(key);
+        std::string s = it == f.end() ? "" : Trim(it->second);
+        char* end = nullptr;
+        long long v = s.empty() ? 0 : std::strtoll(s.c_str(), &end, 10);
+        if (s.empty() || *end || v < min || v > max)
+            throw InputError("enter a whole number from " + std::to_string(min) + " to " + std::to_string(max));
+        return v;
+    }
+
+    inline size_t Index(const std::string& key, size_t count, const char* emptyMsg = "pick an entry first")
+    {
+        char* end = nullptr;
+        unsigned long long v = key.empty() ? 0 : std::strtoull(key.c_str(), &end, 10);
+        if (key.empty() || *end || v >= count) throw InputError(emptyMsg);
+        return (size_t)v;
+    }
+
+    // Locale-independent number string (never uses comma decimals under LC_NUMERIC).
+    inline std::string NumStr(double v)
+    {
+        if (!std::isfinite(v)) return "0";
+        char buf[32];
+        auto r = std::to_chars(buf, buf + sizeof buf, v);
+        return std::string(buf, r.ptr);
+    }
+
+    inline std::string Narrow(const std::wstring& w)
+    {
+        std::string s;
+        s.reserve(w.size());
+        for (wchar_t c : w) s += c < 128 ? (char)c : '?';
+        return s;
+    }
+
+    std::string ModuleDir();
+    std::wstring ModuleDirW();
+    bool Connected();
+    void SwitchAllOff();
+    void RefreshValues();
 
     struct Row
     {

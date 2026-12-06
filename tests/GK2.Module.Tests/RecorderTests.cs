@@ -172,4 +172,16 @@ public class RecorderTests
         var ids = rec.Rows.Select(r => r.Info.Id).ToArray();
         Assert.Equal(new[] { "Graveyard/Zombie", "Graveyard/Zombie#2", "Village/Zombie", "Village/Perfect Body [wskull]" }, ids);
     }
+
+    [Fact]
+    public void SwitchRow_StepperThrowsMidCycle_RollsBackExactStepCount()
+    {
+        int pos = 0;
+        var rec = New();
+        rec.SwitchRow(null, 0, "speed",
+            () => pos == 2 ? throw new InvalidOperationException("bad label") : "L" + pos,
+            d => pos += d,
+            () => pos != 0);
+        Assert.Equal(0, pos); // stepped +1 twice before throwing on pos==2, so rolled back -2 to 0
+    }
 }

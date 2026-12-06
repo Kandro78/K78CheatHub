@@ -7,7 +7,8 @@ cd /d "%~dp0"
 set "MOD=%~dp0..\..\..\..\Skyrim Mod Sources\CheatMenu"
 set "TEXTS=%MOD%\dist\Interface\Translations\SkyrimCheatMenu_ENGLISH.txt"
 if not exist "%TEXTS%" (echo missing %TEXTS%: run python tools\translations.py in the mod & exit /b 1)
-call D:\VS2022BuildTools\VC\Auxiliary\Build\vcvars64.bat >nul || exit /b 1
+call "%~dp0..\..\cmake-env.cmd"
+call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 rem MinHook for SeHost: LuaBridge's fetched copy (nothing downloaded twice).
 set "MHDIR=%~dp0..\..\LuaBridge\build\x64\_deps\minhook-src"
 if not exist build\x64\build.ninja (

@@ -326,7 +326,7 @@ static int Init(const char* pipeName)
     }
     // REPENTOGON's Repentogon\Lua5.3.3r.dll is Lua 5.4.6 with every 5.3 name too (dumpbin /exports); 5.4 alone exports
     // lua_newuserdatauv. Refuse before any hook: 5.4's lua_gc is variadic and its state layout differs.
-    if (ver != 51 && find("lua_newuserdatauv")) { Log("Lua 5.4 under a 5.3 name (REPENTOGON?) in " + module + ": not hooked"); return 2; }
+    if (ver != 51 && find("lua_newuserdatauv")) { Log("refused: REPENTOGON (Lua 5.4) is loaded in " + module + "; start without REPENTOGON"); return 2; }
 
     // Line 3 names one export or several, comma-separated (Isaac: "lua_pcallk,lua_gc"); each gets the same frame logic.
     struct Target { std::string name; void* target; void* detour; void** orig; };

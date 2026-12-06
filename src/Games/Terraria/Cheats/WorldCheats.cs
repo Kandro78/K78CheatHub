@@ -59,7 +59,11 @@ namespace TrainerModule
                 var name = CheatMath.TextArg(args, "name") ?? throw new System.ArgumentException("enter a name for the spot");
                 var spots = Spots();
                 spots.Save(Main.worldID, name, p.position.X, p.position.Y);
-                System.IO.File.WriteAllText(SpotsPath(), spots.Format());
+                var path = SpotsPath();
+                var tmp = path + ".tmp";
+                System.IO.File.WriteAllText(tmp, spots.Format());
+                if (System.IO.File.Exists(path)) System.IO.File.Replace(tmp, path, null);
+                else System.IO.File.Move(tmp, path);
                 return $"Saved spot {name}";
             }, argsHint: "Name=name"));
             list.Add(new ActionCheat("go-spot", "Go to spot", "World", (p, args) =>
@@ -226,7 +230,7 @@ namespace TrainerModule
             if (Main.netMode != 0 || __instance.friendly || __instance.townNPC) return;
             if (owner >= 0 && owner != Main.myPlayer) return;
             if (damageMult != 1) Damage = (int)System.Math.Min(int.MaxValue / 2, Damage * damageMult);
-            if (oneHit!.On) Damage = System.Math.Max(Damage, __instance.life * 2 + __instance.defense * 2 + 10);
+            if (oneHit!.On) Damage = System.Math.Max(Damage, (int)System.Math.Min(int.MaxValue / 2, __instance.life * 2L + __instance.defense * 2L + 10));
         }
     }
 }

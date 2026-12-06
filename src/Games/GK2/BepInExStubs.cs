@@ -9,14 +9,3 @@ namespace GK2CheatMenu
         internal static readonly TrainerModule.ManualLogSource Log = new TrainerModule.ManualLogSource();
     }
 }
-
-namespace TrainerModule
-{
-    // The three BepInEx ManualLogSource calls the mod makes.
-    internal class ManualLogSource
-    {
-        public void LogInfo(object data) => Entry.Log("mod: " + data);
-        public void LogWarning(object data) => Entry.Log("mod warning: " + data);
-        public void LogError(object data) => Entry.Log("mod error: " + data);
-    }
-}

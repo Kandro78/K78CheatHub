@@ -12,7 +12,7 @@ static class Games
     // updated past the module; EU4 and Settlers 4 need a launcher click).
     public static readonly GameEntry[] All =
     {
-        new("Terraria", "Terraria", 105600, "Terraria.Module.dll", "TrainerModule.Entry", TerrariaSaves()),
+        new("Terraria", "Terraria", 105600, "Terraria.Module.dll", "TrainerModule.Entry", TerrariaSaves),
         // The game itself (underrail.exe), not the Cheat Menu's launcher: the module runs the mod's code in its place.
         new("Underrail", "underrail", 250520, "Underrail.Module.dll", "TrainerModule.Entry",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Underrail") }),
@@ -41,24 +41,24 @@ static class Games
         // only lua_gc, on room loads) and runs the Isaac Cheat Menu's main.lua; the mod must be off in the Mods menu and the
         // game started without REPENTOGON, or the adapter refuses. Rows come at the first room load of a run.
         new("The Binding of Isaac Rebirth", "isaac-ng", 250900, "LuaBridge.dll", "native",
-            SteamCloud(250900).Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Binding of Isaac Repentance+")).ToArray(),
+            () => SteamCloud(250900).Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Binding of Isaac Repentance+")).ToArray(),
             injectAfterSeconds: 3, title: "The Binding of Isaac: Rebirth"),
         // Godot .NET 9 game (self-contained host): the bootstrap's coreclr route loads STS2.Module into the game's own runtime
         // (hostfxr in the game folder); the module runs the STS2 Cheat Menu's code. The mod loader must stay off (no mods in
         // the game's mods folder, or the "Load Mods?" prompt appears and play moves to the modded profile).
         new("Slay the Spire 2", "SlayTheSpire2", 2868840, "STS2.Module.dll", "coreclr|TrainerModule.Native, STS2.Module",
-            Sts2Saves(), injectAfterSeconds: 5, method: "StartNative"),
+            Sts2Saves, injectAfterSeconds: 5, method: "StartNative"),
         // x64 Unity 6 IL2CPP games, route "bepinex" (BepInExPlugin): the player's own BepInEx 6 loads the module as a plugin at
         // game start, on BepInEx's runtime and interop assemblies; the app copies the plugin in and connects to its pipe. No
         // injection; the module and method fields are unused. BepInEx skips the plugin beside the game's Cheat Menu mod.
         new("Vampire Survivors", "VampireSurvivors", 1794680, "VampireSurvivors.Module.dll", "bepinex",
-            SteamCloud(1794680).ToArray(), injectAfterSeconds: 10),
+            () => SteamCloud(1794680).ToArray(), injectAfterSeconds: 10),
         new("Vampire Crawlers", "Vampire Crawlers", 3265700, "VampireCrawlers.Module.dll", "bepinex",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Nosebleed Interactive", "Vampire Crawlers", "Save") }, injectAfterSeconds: 10),
         // x64 Java game: the bootstrap's jni route attaches to the JVM the game already runs (JNI Invocation API), loads
         // TrainerPZ.jar and calls trainer.pz.Module.start(String); the module runs the PZ Cheat Menu's Lua in the game's
         // Kahlua state. Single player only (rows refuse on a multiplayer client).
-        new("Project Zomboid", "ProjectZomboid64", 108600, "TrainerPZ.jar", "jni|trainer.pz.Module", PZSaves(), injectAfterSeconds: 5, method: "start"),
+        new("Project Zomboid", "ProjectZomboid64", 108600, "TrainerPZ.jar", "jni|trainer.pz.Module", PZSaves, injectAfterSeconds: 5, method: "start"),
         // Script-extender family (SeHost native modules, export trainer_start): each runs its Cheat Menu's cheats without
         // SKSE/NVSE/FOSE/F4SE and refuses beside the extender (Enderal: beside the mod's DLL only) or another exe version.
         // Skyrim SE and Enderal SE run the identical SkyrimSE.exe 1.7.104: the game folder tells them apart.
@@ -108,11 +108,11 @@ static class Games
         new("Gothic 1 Remake", "G1R-Win64-Shipping", 1297900, "G1R.Module.dll", "g1rslot",
             new[] { G1RSlotSession.DefaultDir }, injectAfterSeconds: 20, method: "trainer_start",
             exeFilter: p => p.Contains(@"\Binaries\Win64\", StringComparison.OrdinalIgnoreCase)),
-        // No injection: the Oblivion Remastered Cheat Menu (UE4SS Lua, 1.1.0+) answers commands through two text files in its
-        // mod folder (ORFileSession). Route "orfile"; the module and method fields are unused.
-        new("Oblivion Remastered", "OblivionRemastered-Win64-Shipping", 2623190, "", "orfile",
+        // With UE4SS + ORCheatMenu enabled (ORFileSession.ModEnabled), the app drives the mod through two text files in its
+        // mod folder (route "orfile", no injection); without the mod enabled, it injects OR.Module.dll (native, SeHost).
+        new("Oblivion Remastered", "OblivionRemastered-Win64-Shipping", 2623190, "OR.Module.dll", "orfile",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Oblivion Remastered", "Saved", "SaveGames") },
-            injectAfterSeconds: 20, title: "The Elder Scrolls IV: Oblivion Remastered"),
+            injectAfterSeconds: 20, method: "trainer_start", title: "The Elder Scrolls IV: Oblivion Remastered"),
         // x86, Ubisoft Connect (no Steam id: attach-only). Needs Settlers United's S4ModApi 2.3.2 loaded; refuses with the CheatMenu .asi or in a network game.
         new("The Settlers 4", "S4_Main", 0, "Settlers4.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "TheSettlers4", "Save") }, injectAfterSeconds: 30, method: "trainer_start", title: "The Settlers IV: History Edition"),

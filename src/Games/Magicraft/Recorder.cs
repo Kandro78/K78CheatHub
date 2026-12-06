@@ -168,7 +168,7 @@ namespace TrainerModule
 
         public static Row Info(string name, Func<string> value) => new Row(Kind.Info, name)
         {
-            Source = () =>
+            Source = _ =>
             {
                 try
                 {
@@ -207,12 +207,7 @@ namespace TrainerModule
             return string.IsNullOrEmpty(said) ? name + ": done" : said;
         }
 
-        internal static int Verb(double v, int count)
-        {
-            int i = (int)v;
-            if (i < 0 || i >= count) throw new ArgumentException("unknown button");
-            return i;
-        }
+        internal static int Verb(double v, int count) => ModuleCommon.Verb(v, count);
 
         // Input fields arrive as "key=value;key=value"
         internal static int Int(string args, string key)
@@ -226,23 +221,6 @@ namespace TrainerModule
             }
             throw new ArgumentException("type a number first");
         }
-    }
-
-    internal class Row : ICheat, IListSource
-    {
-        public CheatInfo Info { get; }
-        public Func<double, string, string, string> Run;
-        public Action Stop;
-        public Func<double?> ReadValue;
-        public Func<string[]> Source;
-
-        public Row(Kind kind, string name) { Info = new CheatInfo { Kind = kind, Name = (name ?? "").Trim() }; }
-
-        public void Patch(Harmony h) { }
-        public string Apply(double value, string args, string key = null) => Run?.Invoke(value, args, key);
-        public void Off() => Stop?.Invoke();
-        public double? Read() => ReadValue?.Invoke();
-        public string[] Entries(string parentKey) => Source?.Invoke() ?? new string[0];
     }
 }
 

@@ -46,8 +46,7 @@ namespace
     void* ResolveFrame() { return (void*)(Base() + K_CHECKS[0].rva); }
 
     std::vector<std::wstring> (*g_modules)() = se::LoadedModules; // the test DLL swaps in a stand-in list
-
-    std::string Narrow(const std::wstring& w) { std::string n; for (wchar_t c : w) n += char(c); return n; } // DLL names are ASCII
+    using se::Narrow;
 
     // ---- Kenshi.Cheats.dll ----
     struct Api
@@ -60,20 +59,10 @@ namespace
     int __cdecl DetourCb(void* target, void* detour, void** original) { return se::Detour(target, detour, original) ? 1 : 0; }
     void __cdecl LogCb(int error, const char* line) { se::Log(std::string(error ? "cheats error: " : "cheats: ") + (line ? line : "")); }
 
-    std::wstring ModuleDir()
-    {
-        HMODULE self = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&ModuleDir, &self);
-        wchar_t path[MAX_PATH];
-        GetModuleFileNameW(self, path, MAX_PATH);
-        std::wstring p(path);
-        return p.substr(0, p.find_last_of(L'\\') + 1);
-    }
-
     // From the first frame step (se::Detour works only there): load by full path, fill its stubs, install its hooks.
     void LoadCheats()
     {
-        HMODULE m = LoadLibraryExW((ModuleDir() + L"Kenshi.Cheats.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        HMODULE m = LoadLibraryExW((se::ModuleDirW() + L"Kenshi.Cheats.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
         if (!m) throw std::runtime_error("could not load Kenshi.Cheats.dll (error " + std::to_string(GetLastError()) + ")");
         auto get = [m](const char* name) {
             FARPROC f = GetProcAddress(m, name);
@@ -166,9 +155,8 @@ namespace
             auto& r = Add(id, label, tab, se::Number, desc);
             for (double s : steps)
             {
-                char b[64];
-                sprintf_s(b, s == 0 && normal == 0 ? "Off=0" : "x%g=%g", s, s);
-                r.options.push_back(b);
+                std::string n = se::NumStr(s);
+                r.options.push_back(s == 0 && normal == 0 ? "Off=0" : "x" + n + "=" + n);
             }
             r.min = *std::min_element(steps.begin(), steps.end());
             r.max = *std::max_element(steps.begin(), steps.end());
@@ -224,7 +212,7 @@ namespace
         r.Mult("damage", "Damage (squad)", S, MULT);
         r.Mult("xp", "Skill XP (squad)", S, MULT);
         r.List("xpSkill", "XP per skill", S, { "x1", "x2", "x5", "x10", "x50", "x100" },
-            "The higher of this and Skill XP (squad) counts.");
+            "The higher of this and Skill XP (squad) counts.").off = [] { Unset("xpSkill", 0); };
         r.Act("restoreLimbs", "Restore lost limbs", S, { "Restore" }, PERMANENT);
         r.Act("wakeUp", "Wake up squad", S, { "Wake up" });
         r.Act("fillHunger", "Fill hunger (squad)", S, { "Fill" });

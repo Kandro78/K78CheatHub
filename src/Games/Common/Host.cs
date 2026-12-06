@@ -105,7 +105,7 @@ namespace TrainerModule
                     Table.AllOff();
                     SwitchOffApplied();
                     pendingNumbers.Clear();
-                    foreach (var c in cheats) if (c.Info.Kind == CheatKind.Number) Off(c); // continuous numbers back to normal
+                    foreach (var c in cheats) if (c.Info.Kind != CheatKind.Toggle) Off(c); // continuous numbers and stateful actions back to normal
                     break;
                 case "hotkeys":
                     hotkeys = m.Hotkeys ?? new Dictionary<string, string>();
@@ -151,7 +151,7 @@ namespace TrainerModule
         {
             foreach (var c in cheats)
             {
-                if (c.Info.Broken) continue;
+                if (c.Info.Broken || (c.Info.Kind == CheatKind.Toggle && c.Info.Value != 0)) continue;
                 double? v;
                 try { v = c.Read(); }
                 catch (Exception e) { Break(c, e); continue; }
@@ -172,8 +172,8 @@ namespace TrainerModule
             foreach (var kv in hotkeys)
             {
                 bool down = game.Foreground && game.KeyDown(kv.Value);
-                if (!down) { keysHeld.Remove(kv.Value); continue; }
-                if (!keysHeld.Add(kv.Value)) continue; // still held
+                if (!down) { keysHeld.Remove(kv.Key); continue; }
+                if (!keysHeld.Add(kv.Key)) continue; // still held
                 if (!Table.TryGet(kv.Key, out var info)) continue; // hotkey for a cheat this module doesn't have
                 if (info.Kind == CheatKind.Toggle) Set(kv.Key, info.Value == 0 ? 1 : 0);
                 else if (info.Kind == CheatKind.Action && state == GuardState.Running && !info.Broken) Run(byId[kv.Key], 0, null);

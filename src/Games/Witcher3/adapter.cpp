@@ -122,6 +122,7 @@ namespace
 
     void CheckWorld()
     {
+        if (!se::Connected()) { sinceCheck = 1000; return; }
         if (++sinceCheck < 60) return;
         sinceCheck = 0;
         auto a = Exec("printstate()");
@@ -157,38 +158,9 @@ namespace
     }
 
     // ---- actions ----
-    std::map<std::string, std::string> Fields(const std::string& args)
-    {
-        std::map<std::string, std::string> f;
-        size_t p = 0;
-        while (p <= args.size())
-        {
-            size_t e = args.find(';', p);
-            if (e == std::string::npos) e = args.size();
-            auto part = args.substr(p, e - p);
-            if (auto eq = part.find('='); eq != std::string::npos) f[part.substr(0, eq)] = part.substr(eq + 1);
-            p = e + 1;
-        }
-        return f;
-    }
-
-    std::string Trim(std::string s)
-    {
-        while (!s.empty() && isspace((unsigned char)s.front())) s.erase(s.begin());
-        while (!s.empty() && isspace((unsigned char)s.back())) s.pop_back();
-        return s;
-    }
-
-    long long Int(const std::map<std::string, std::string>& f, const char* key, long long min, long long max)
-    {
-        auto it = f.find(key);
-        std::string s = it == f.end() ? "" : Trim(it->second);
-        char* end = nullptr;
-        long long v = s.empty() ? 0 : strtoll(s.c_str(), &end, 10);
-        if (s.empty() || *end || v < min || v > max)
-            throw se::InputError("enter a whole number from " + std::to_string(min) + " to " + std::to_string(max));
-        return v;
-    }
+    using se::Fields;
+    using se::Int;
+    using se::Trim;
 
     // item names go inside quotes: refuse anything that could end the string or chain a second call
     std::string ItemName(const std::map<std::string, std::string>& f)
@@ -338,7 +310,7 @@ namespace
         s.desc = "Vanilla staminaboy(). God mode switches it too.";
         s.run = [](double) { if (!stamina && --staminaTry <= 0) { staminaTry = 60; SetStamina(true); } };
         s.off = [] { SetStamina(false); };
-        s.read = []() -> std::optional<double> { stamina = ReadStamina(); return stamina ? 1 : 0; };
+        s.read = []() -> std::optional<double> { if (god) return std::nullopt; stamina = ReadStamina(); return stamina ? 1 : 0; };
         rows.push_back(s);
         rows.push_back(Act("w3.heal", "Full heal", "Player", nullptr, [](double, auto&) { Run("healme()"); return std::string("Done."); }));
         rows.push_back(Act("w3.restoreStamina", "Restore stamina", "Player", nullptr, [](double, auto&) { Run("RestoreStamina()"); return std::string("Done."); }));
@@ -370,7 +342,7 @@ namespace
         sp.id = "w3.speed"; sp.label = "Game speed"; sp.tab = "World"; sp.kind = se::Number;
         sp.min = 0.1; sp.max = 4; sp.def = 1;
         sp.options = { "0.25x=0.25", "0.5x=0.5", "1x=1", "2x=2", "3x=3" };
-        sp.run = [](double v) { char c[32]; sprintf_s(c, "slow(%g)", v); Run(c); };
+        sp.run = [](double v) { Run("slow(" + se::NumStr(v) + ")"); };
         sp.off = [] { Exec("slow(1)"); };
         rows.push_back(sp);
         MoreRows(rows);

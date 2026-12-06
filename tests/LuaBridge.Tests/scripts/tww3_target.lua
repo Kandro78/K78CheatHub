@@ -58,14 +58,14 @@ common = {
 }
 
 core = {
-  is_campaign = function() return true end,
+  is_campaign = function() return not TWW3_FRONTEND end,
   is_battle = function() return false end,
-  is_frontend = function() return false end,
+  is_frontend = function() return TWW3_FRONTEND == true end,
   add_listener = function(_, name) listeners[#listeners + 1] = name end,
   remove_listener = function() end,
 }
 
-cm = {
+cm = not TWW3_FRONTEND and {
   is_game_running = function() return frames >= 3 end,
   is_multiplayer = function() return TWW3_MP == true end,
   get_local_faction = function() return make_faction(frames) end,
@@ -76,8 +76,13 @@ cm = {
   char_lookup_str = function() return "" end,
   show_shroud = function() end,
   remove_effect_bundle = function() end,
+  create_new_custom_effect_bundle = function(_, key)
+    print("bundle " .. key)
+    return { is_null_interface = function() return false end, add_effect = function() end, set_duration = function() end }
+  end,
+  apply_custom_effect_bundle_to_faction = function() end,
   add_ancillary_to_faction = function(_, f, key) print("ancillary " .. key) end,
-}
+} or nil
 
 real_timer = { register_repeating = function(id, ms) print("timer " .. id .. " " .. ms) end, register_singleshot = function() end }
 

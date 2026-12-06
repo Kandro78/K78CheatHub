@@ -40,7 +40,7 @@ function Host.new(game, json)
     local info = { Id = r.id, Name = r.name, Group = r.group, Kind = kind, Value = r.default or 0,
       Min = r.min, Max = r.max, Options = r.options, ArgsHint = r.args_hint, Default = r.default,
       Verbs = r.verbs, ListParent = r.list_parent, Tip = r.tip }
-    if kind == 0 then info.Min, info.Max = 0, 1 end
+    if kind == 0 then info.Min, info.Max = 0, 1; if info.Value ~= 0 then self.applied[r.id] = true end end
     local e = { row = r, info = info }
     self.list[#self.list + 1] = e
     self.byId[r.id] = e
@@ -105,7 +105,7 @@ end
 -- On entering a world (or a new client connecting in one): show the game's own values. Only reads.
 function Host:report_game_values()
   for _, e in ipairs(self.list) do
-    if not e.info.Broken and e.row.read then
+    if not e.info.Broken and e.row.read and not (e.info.Kind == 0 and e.info.Value ~= 0) then
       local ok, v = pcall(e.row.read)
       if not ok then self:brk(e, v) elseif type(v) == "number" then self:set_value(e, v) end
     end
@@ -157,7 +157,7 @@ function Host:handle(m, state)
     for _, e in ipairs(self.list) do if e.info.Kind == 0 then e.info.Value = 0 end end
     self:switch_off_applied()
     self.pending = {}
-    for _, e in ipairs(self.list) do if e.info.Kind == 1 then self:off(e) end end -- continuous numbers back to normal
+    for _, e in ipairs(self.list) do if e.info.Kind ~= 0 then self:off(e) end end -- continuous numbers and stateful actions back to normal
   elseif t == "hotkeys" then
     self.hotkeys = type(m.Hotkeys) == "table" and m.Hotkeys or {}
   elseif t == "set" then
@@ -197,9 +197,9 @@ end
 function Host:poll_hotkeys(state)
   for id, name in pairs(self.hotkeys) do
     if not trainer_keydown(name) then
-      self.held[name] = nil
-    elseif not self.held[name] then
-      self.held[name] = true
+      self.held[id] = nil
+    elseif not self.held[id] then
+      self.held[id] = true
       local e = self.byId[id]
       if e then -- a hotkey for a cheat this game doesn't have is ignored
         if e.info.Kind == 0 then self:set(id, e.info.Value == 0 and 1 or 0)

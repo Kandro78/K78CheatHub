@@ -10,12 +10,9 @@ namespace Shims
 {
     std::string ModuleDir()
     {
-        HMODULE self = nullptr;
-        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)&ModuleDir, &self);
-        char path[MAX_PATH]{};
-        GetModuleFileNameA(self, path, MAX_PATH); // shortcut: ANSI path, a folder outside the code page would fail; fine for this private app
-        std::string s = path;
-        return s.substr(0, s.find_last_of("\\/"));
+        std::string s = se::ModuleDir();
+        if (!s.empty() && (s.back() == '\\' || s.back() == '/')) s.pop_back();
+        return s;
     }
 
     void InitLog()
@@ -60,5 +57,33 @@ namespace Shims
         if (!ui || !player || ui->IsMenuOpen(RE::MainMenu::MENU_NAME)) return "TitleScreen";
         if (ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || !player->GetParentCell() || !player->Is3DLoaded()) return "Loading";
         return "Running";
+    }
+
+    constexpr unsigned char SAVE_IMPL_START[16]{ 0x44, 0x89, 0x44, 0x24, 0x18, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
+    constexpr unsigned char MAIN_LOOP_START[16]{ 0x48, 0x8B, 0xC4, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x81, 0xEC, 0x30 };
+
+    void HookSaveImpl(SaveFn detour, SaveFn& orig, unsigned long& mainTid, const char* mismatch)
+    {
+        auto fn = reinterpret_cast<unsigned char*>(REL::ID(35727).address());
+        if (std::memcmp(fn, SAVE_IMPL_START, sizeof SAVE_IMPL_START) != 0) throw std::runtime_error(mismatch);
+        mainTid = GetCurrentThreadId();
+        if (!se::Detour(fn, reinterpret_cast<void*>(detour), reinterpret_cast<void**>(&orig))) throw std::runtime_error("save hook failed");
+        se::Log("save hook at Save_Impl");
+    }
+
+    void* ResolveMainLoop()
+    {
+        if (!std::filesystem::exists(L"Data/SKSE/Plugins/versionlib-1-7-104-0.bin"))
+        {
+            se::Log("refused: the Address Library (Data\\SKSE\\Plugins\\versionlib-1-7-104-0.bin) is not in the game folder");
+            return nullptr;
+        }
+        auto fn = reinterpret_cast<unsigned char*>(REL::ID(36564).address());
+        if (std::memcmp(fn, MAIN_LOOP_START, sizeof MAIN_LOOP_START) != 0)
+        {
+            se::Log(std::format("refused: id 36564 at {} does not start like the main-loop body (hooked by another mod or not 1.7.104's)", (const void*)fn));
+            return nullptr;
+        }
+        return fn;
     }
 }

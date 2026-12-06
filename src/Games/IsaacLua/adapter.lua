@@ -100,18 +100,23 @@ local function press(id, label, fn)
 end
 
 -- Update callbacks: presses before the mod's own update (which runs its later() actions), the messages after it.
+-- At most one reply-bearing action runs per update so two actions in one frame cannot overwrite cm.menu.msg.
 local function run_queue()
   in_run = true
-  local q = queue
-  queue = {}
+  local q, rest, sent = queue, {}, false
+  queue = rest
   for _, p in ipairs(q) do
-    cm.menu.msg = nil
-    local ok, err = pcall(p.fn)
-    if not ok then
-      local h = host()
-      if h then h:error(p.id, p.label .. ": " .. tostring(type(err) == "table" and err.input or err)) end
-    elseif p.id then
-      waiting[#waiting + 1] = p
+    if p.id and sent then
+      rest[#rest + 1] = p
+    else
+      if p.id then cm.menu.msg = nil; sent = true end
+      local ok, err = pcall(p.fn)
+      if not ok then
+        local h = host()
+        if h then h:error(p.id, p.label .. ": " .. tostring(type(err) == "table" and err.input or err)) end
+      elseif p.id then
+        waiting[#waiting + 1] = p
+      end
     end
   end
 end
@@ -372,6 +377,10 @@ function game.ready()
       callbacks_seen = true
       in_run = true
       if cm then send_done() end
+    end)
+    Isaac.AddPriorityCallback(me, ModCallbacks.MC_POST_GAME_STARTED, CallbackPriority.IMPORTANT, function()
+      in_run = true
+      if cm and #queue > 0 then run_queue() end -- clear toggles queued on exit before the mod's run-start callback reads them
     end)
     Isaac.AddPriorityCallback(me, ModCallbacks.MC_PRE_GAME_EXIT, CallbackPriority.DEFAULT, function() in_run = false end)
     return false

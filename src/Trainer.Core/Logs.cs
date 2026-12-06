@@ -10,8 +10,8 @@ namespace Trainer.Core
 {
     public static class Logs
     {
-        static readonly Regex Why = new Regex("refused|not started|start failed|out of date", RegexOptions.IgnoreCase);
-        static readonly Regex Patch = new Regex("version|build|stamp|out of date|hooked|does not start", RegexOptions.IgnoreCase);
+        static readonly Regex Why = new Regex("refused|not started|not hooked|start failed|out of date|missing (symbol|export)|frame function not found|hook failed|make failed", RegexOptions.IgnoreCase);
+        static readonly Regex Patch = new Regex("version|build|stamp|out of date|hooked|does not start|missing (symbol|export)|frame function not found|hook failed", RegexOptions.IgnoreCase);
 
         // Why a module refused this connect: the last "refused: ..." (or failed-start) line a log got at or after `since`.
         // Lines start "yyyy-MM-dd HH:mm:ss "; others are skipped. Null: no such line (or no log).

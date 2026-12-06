@@ -68,7 +68,11 @@ static class Program
                 {
                     if (WaitForSingleObject(thread, 15000) != 0) { stillLoading = true; return Fail(5, "LoadLibraryW timed out"); }
                     GetExitCodeThread(thread, out var module);
-                    return module == 0 ? Fail(5, "LoadLibraryW failed in the target") : Fail(0, "injected");
+                    if (module != 0) return Fail(0, "injected");
+                    // GetExitCodeThread returns only the low 32 bits of HMODULE; check Modules on a 4 GB-aligned x64 base.
+                    target.Refresh();
+                    return target.Modules.Cast<ProcessModule>().Any(m => string.Equals(m.ModuleName, Path.GetFileName(dll), StringComparison.OrdinalIgnoreCase))
+                        ? Fail(0, "injected") : Fail(5, "LoadLibraryW failed in the target");
                 }
                 finally { CloseHandle(thread); }
             }

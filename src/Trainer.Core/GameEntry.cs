@@ -8,7 +8,15 @@ namespace Trainer.Core
         public int SteamAppId { get; }
         public string ModuleDll { get; }
         public string ModuleType { get; }
-        public string[] SaveDirs { get; }
+        readonly System.Func<string[]> saveDirs;
+        public string[] SaveDirs
+        {
+            get
+            {
+                try { return saveDirs(); }
+                catch (System.Exception e) when (e is System.IO.IOException || e is System.UnauthorizedAccessException) { return new string[0]; }
+            }
+        }
         // Auto-connect waits this long after the game starts: the module builds its rows (labels in the game's
         // language, ids from them) at start, so it must not come in while the game is still loading.
         public System.TimeSpan InjectAfter { get; }
@@ -23,9 +31,12 @@ namespace Trainer.Core
         public string SortTitle => Title.StartsWith("The ", System.StringComparison.OrdinalIgnoreCase) ? Title.Substring(4) : Title;
 
         public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, string[] saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null)
+            : this(name, processName, steamAppId, moduleDll, moduleType, () => saveDirs, injectAfterSeconds, method, exeFilter, title) { }
+
+        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, System.Func<string[]> saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null)
         {
             Name = name; Title = title ?? name; ProcessName = processName; SteamAppId = steamAppId;
-            ModuleDll = moduleDll; ModuleType = moduleType; SaveDirs = saveDirs;
+            ModuleDll = moduleDll; ModuleType = moduleType; this.saveDirs = saveDirs;
             InjectAfter = System.TimeSpan.FromSeconds(injectAfterSeconds);
             Method = method;
             ExeFilter = exeFilter;

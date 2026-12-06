@@ -107,15 +107,7 @@ namespace TrainerModule
         static readonly HashSet<string> logged = new HashSet<string>();
         public static void LogOnce(string line) { lock (logged) if (!logged.Add(line)) return; Log(line); }
 
-        static void DefaultLog(string line)
-        {
-            try
-            {
-                var dir = Path.GetDirectoryName(typeof(Il2CppStart).Assembly.Location)!;
-                File.AppendAllText(Path.Combine(dir, "module.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line + Environment.NewLine);
-            }
-            catch (Exception) { } // never throws: Log runs inside catch blocks and the game's frame
-        }
+        static void DefaultLog(string line) => ModuleCommon.Log(line);
 
         internal static void ResetForTests()
         {
@@ -129,33 +121,18 @@ namespace TrainerModule
     // NetMode 0 and GameMenu false: both games are single player, and run rows check for a run themselves (the mod's messages).
     class Win32GameState : IGameState
     {
-        static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
+        static readonly int Pid = Process.GetCurrentProcess().Id;
         public int NetMode => 0;
         public bool GameMenu => false;
-        public bool Foreground => GetWindowThreadProcessId(GetForegroundWindow(), out uint pid) != 0 && pid == Pid;
-        public bool KeyDown(string key) => Vk(key) is int vk && (GetAsyncKeyState(vk) & 0x8000) != 0;
+        public bool Foreground => Trainer.Core.Win32Key.Foreground(Pid);
+        public bool KeyDown(string key) => Trainer.Core.Win32Key.KeyDown(key);
+        internal static int? Vk(string n) => Trainer.Core.Win32Key.Vk(n);
+    }
 
-        // The app's key names, as LuaBridge's keys.cpp: A-Z, D0-D9, NumPad0-9, F1-F24, Insert, Home, End, Delete, PageUp, PageDown.
-        internal static int? Vk(string n)
-        {
-            if (n.Length == 1 && n[0] >= 'A' && n[0] <= 'Z') return n[0];
-            if (n.Length == 2 && n[0] == 'D' && char.IsDigit(n[1])) return n[1];
-            if (n.Length == 7 && n.StartsWith("NumPad", StringComparison.Ordinal) && char.IsDigit(n[6])) return 0x60 + (n[6] - '0');
-            if (n.Length >= 2 && n.Length <= 3 && n[0] == 'F' && int.TryParse(n.Substring(1), out int f) && f >= 1 && f <= 24) return 0x70 + f - 1;
-            switch (n)
-            {
-                case "Insert": return 0x2D;
-                case "Home": return 0x24;
-                case "End": return 0x23;
-                case "Delete": return 0x2E;
-                case "PageUp": return 0x21;
-                case "PageDown": return 0x22;
-                default: return null;
-            }
-        }
-
-        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
+    internal sealed class Il2CppLog
+    {
+        public void LogInfo(object line) => Il2CppStart.Log("" + line);
+        public void LogWarning(object line) => Il2CppStart.Log("warning: " + line);
+        public void LogError(object line) => Il2CppStart.LogOnce("error: " + line);
     }
 }

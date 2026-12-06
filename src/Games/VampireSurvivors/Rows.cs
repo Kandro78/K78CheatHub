@@ -262,19 +262,8 @@ namespace TrainerModule
             return list.FirstOrDefault(e => key(e) == wanted) ?? throw new InvalidOperationException("the list changed, pick the entry again");
         }
 
-        static T Pick<T>(IList<T> list, string key)
-        {
-            if (!int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i) || i < 0 || i >= list.Count)
-                throw new InvalidOperationException("the list changed, pick the entry again");
-            return list[i];
-        }
-
-        static int Verb(double v, int count)
-        {
-            int i = (int)v;
-            if (i < 0 || i >= count) throw new ArgumentException("unknown button");
-            return i;
-        }
+        static T Pick<T>(IList<T> list, string key) => ModuleCommon.Pick(list, key);
+        static int Verb(double v, int count) => ModuleCommon.Verb(v, count);
 
         static string Arg(string args) =>
             (args ?? "").Split(';').Select(p => p.Split('=')).Where(p => p.Length == 2 && p[0].Trim() == "v").Select(p => p[1].Trim()).FirstOrDefault()
@@ -293,25 +282,5 @@ namespace TrainerModule
         // As the mod's Menu.TryParseWhole: "250,000" and "250.000" are thousands separators
         static long Gold(string args) =>
             long.TryParse(Arg(args).Replace(",", "").Replace(".", ""), NumberStyles.None, CultureInfo.InvariantCulture, out long n) ? n : throw new FormatException("not a whole number");
-    }
-
-    internal sealed class Row : ICheat, IListSource
-    {
-        public CheatInfo Info { get; }
-        public Func<double, string, string, string> Run;
-        public Action Stop;
-        public Func<double?> ReadValue;
-        public Func<string, string[]> Source;
-
-        public Row(Kind kind, string id, string name, string group, string tip)
-        {
-            Info = new CheatInfo { Id = id, Kind = kind, Name = name, Group = group, Tip = tip };
-        }
-
-        public void Patch(Harmony h) { } // the mod's patches are applied once, by Entry.ApplyPatches
-        public string Apply(double value, string args, string key = null) => Run?.Invoke(value, args, key);
-        public void Off() => Stop?.Invoke();
-        public double? Read() => ReadValue?.Invoke();
-        public string[] Entries(string parentKey) => Source?.Invoke(parentKey) ?? new string[0];
     }
 }

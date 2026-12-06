@@ -206,20 +206,7 @@ namespace
 
     void Must(bool ok) { if (!ok) throw se::InputError("the game refused the command"); }
 
-    std::map<std::string, std::string> Fields(const std::string& args)
-    {
-        std::map<std::string, std::string> f;
-        size_t p = 0;
-        while (p <= args.size())
-        {
-            size_t e = args.find(';', p);
-            if (e == std::string::npos) e = args.size();
-            auto part = args.substr(p, e - p);
-            if (auto eq = part.find('='); eq != std::string::npos) f[part.substr(0, eq)] = part.substr(eq + 1);
-            p = e + 1;
-        }
-        return f;
-    }
+    using se::Fields;
 
     std::wstring Wide(const std::string& s) { return std::wstring(s.begin(), s.end()); }
 
@@ -870,8 +857,7 @@ namespace
             return e;
         };
         skills.act = [learn](double verb, const std::string&, const std::string& key) {
-            size_t i = (size_t)atoi(key.c_str());
-            if (key.empty() || i >= std::size(SKILLS)) throw se::InputError("pick a skill first");
+            size_t i = se::Index(key, std::size(SKILLS), "pick a skill first");
             if (verb == 1)
             {
                 Params p = Fn("AbilitySystemComponent", "RemoveActiveGameplayEffectBySourceEffect");
@@ -881,13 +867,13 @@ namespace
                 return std::string("Removed: ") + SKILLS[i].label;
             }
             if (!learn(SKILLS[i].cls)) throw se::InputError(std::string("the game did not teach ") + SKILLS[i].label);
-            g_freeLearned.insert(i);
+            FreeLearned().insert(i);
             return std::string("Learned: ") + SKILLS[i].label;
         };
         add(skills);
         add(Button("g1r.allskills", "Learn all skills", "Skills", "Learn", "Every skill of the list, for free.", [learned, learn] {
             int n = 0;
-            for (size_t i = 0; i < std::size(SKILLS); i++) if (!learned(SKILLS[i].cls) && learn(SKILLS[i].cls)) { n++; g_freeLearned.insert(i); }
+            for (size_t i = 0; i < std::size(SKILLS); i++) if (!learned(SKILLS[i].cls) && learn(SKILLS[i].cls)) { n++; FreeLearned().insert(i); }
             return "Learned " + std::to_string(n) + " skills";
         }));
         auto trainLp = std::make_shared<double>(-1);
@@ -906,8 +892,7 @@ namespace
             return e;
         };
         guild.act = [](double, const std::string&, const std::string& key) {
-            size_t i = (size_t)atoi(key.c_str());
-            if (key.empty() || i >= std::size(GUILDS)) throw se::InputError("pick a faction first");
+            size_t i = se::Index(key, std::size(GUILDS), "pick a faction first");
             Params p = Fn("GothicCharacterState", "SetTrueGuild");
             p.at<UObject*>(0) = Class(GUILDS[i].cls);
             p.call(HeroState());
@@ -1029,8 +1014,7 @@ namespace
             return e;
         };
         places.act = [](double, const std::string&, const std::string& key) {
-            size_t i = (size_t)atoi(key.c_str());
-            if (key.empty() || i >= std::size(PLACES)) throw se::InputError("pick a place first");
+            size_t i = se::Index(key, std::size(PLACES), "pick a place first");
             const Place& p = PLACES[i];
             // 100 above the standing point, as the Cheat Menu lifts the hero, so he does not land in the ground
             Must(Command("TeleportToLocationCommand", { std::to_wstring(p.x), std::to_wstring(p.y), std::to_wstring(p.z + 100) }));
@@ -1201,15 +1185,16 @@ extern "C" __declspec(dllexport) int __cdecl trainer_start(const char* pipeName)
 {
     static bool hooked = false; // once hooked the ProcessEvent bytes differ: a second start goes straight to se::Start ("already running")
     if (hooked) return se::Start(pipeName, G1RMake, ResolveFrame, REFUSE);
+    std::wstring ver = se::ExeVersion();
+    if (!se::VersionAllowed(ver, REFUSE)) { se::Log("refused: exe version " + (ver.empty() ? std::string("(none)") : se::Narrow(ver)) + " is not supported"); return 2; }
+    if (auto m = se::BlockedModuleLoaded(se::LoadedModules(), REFUSE)) { se::Log("refused: " + se::Narrow(*m) + " is loaded"); return 2; }
     std::string why = Identity(Base());
     if (!why.empty()) { se::Log("refused: " + why); return 2; }
     if (!(g_gameThread = WindowThread())) { se::Log("refused: the game's window is not up yet"); return 2; }
-    int r = se::Start(pipeName, G1RMake, ResolveFrame, REFUSE);
-    if (r != 0) return r;
     if (!se::Detour(Base() + PROCESS_EVENT.rva, (void*)&ProcessEventDetour, (void**)&g_processEvent)) return 2;
     hooked = true;
     se::Log("ProcessEvent detour on, game thread " + std::to_string(g_gameThread));
-    return 0;
+    return se::Start(pipeName, G1RMake, ResolveFrame, REFUSE);
 }
 #endif
 

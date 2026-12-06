@@ -13,13 +13,14 @@ namespace Trainer.Core
         // unchanged since the newest backup (its manifest.txt matches).
         public static string? Run(GameEntry g, string backupsRoot, int keep = 10, DateTime? since = null)
         {
-            if (!g.SaveDirs.Any(Directory.Exists)) return null;
+            var dirs = g.SaveDirs.Where(Directory.Exists).ToArray();
+            if (dirs.Length == 0) return null;
             var gameRoot = Path.Combine(backupsRoot, g.Name);
             if (since is DateTime start && Directory.Exists(gameRoot)
                 && Directory.GetDirectories(gameRoot).Any(d => Directory.GetCreationTime(d) >= start)) return null;
             // Nothing changed since the newest backup (same files, sizes and write times): copying again would only
             // push an older, different backup out of the kept ones (and KCD2 copies ~1 GB each time).
-            var manifest = Manifest(g);
+            var manifest = Manifest(dirs, null);
             var newest = Directory.Exists(gameRoot)
                 ? Directory.GetDirectories(gameRoot).OrderByDescending(d => Directory.GetCreationTimeUtc(d)).ThenByDescending(d => d, StringComparer.Ordinal).FirstOrDefault() : null;
             var newestManifest = newest == null ? null : Path.Combine(newest, ManifestFile);
@@ -30,17 +31,24 @@ namespace Trainer.Core
             Directory.CreateDirectory(target);
 
             var skipped = new List<string>();
+            var skippedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                foreach (var dir in g.SaveDirs.Where(Directory.Exists))
+                foreach (var dir in dirs)
                 {
+                    if (!Directory.Exists(dir)) continue;
                     // Steam cloud folders of different accounts are all called "remote".
                     var name = new DirectoryInfo(dir).Name;
                     var to = Path.Combine(target, name);
                     for (int n = 2; Directory.Exists(to); n++) to = Path.Combine(target, name + "_" + n);
-                    CopyDir(dir, to, skipped);
+                    CopyDir(dir, to, skipped, skippedPaths);
                 }
-                if (skipped.Count > 0) File.WriteAllLines(Path.Combine(target, "skipped.txt"), skipped);
+                if (skipped.Count > 0)
+                {
+                    File.WriteAllLines(Path.Combine(target, "skipped.txt"), skipped);
+                    // Exclude skipped files so a later run backs them up once unlocked.
+                    manifest = Manifest(dirs, skippedPaths);
+                }
                 File.WriteAllText(Path.Combine(target, ManifestFile), manifest);
             }
             catch
@@ -57,33 +65,50 @@ namespace Trainer.Core
         const string ManifestFile = "manifest.txt";
 
         // One line per save file: source folder index, relative path, size, last write time (UTC ticks).
-        static string Manifest(GameEntry g)
+        static string Manifest(string[] dirs, HashSet<string>? exclude)
         {
             var sb = new System.Text.StringBuilder();
-            int i = 0;
-            foreach (var dir in g.SaveDirs.Where(Directory.Exists))
+            for (int i = 0; i < dirs.Length; i++)
             {
-                foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                var dir = dirs[i];
+                string[] files;
+                try { files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+                foreach (var f in files.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                 {
-                    var fi = new FileInfo(f);
-                    sb.Append(i).Append('|').Append(f.Substring(dir.Length)).Append('|').Append(fi.Length).Append('|').Append(fi.LastWriteTimeUtc.Ticks).Append('\n');
+                    if (exclude != null && exclude.Contains(f)) continue;
+                    try
+                    {
+                        var fi = new FileInfo(f);
+                        sb.Append(i).Append('|').Append(f.Substring(dir.Length)).Append('|').Append(fi.Length).Append('|').Append(fi.LastWriteTimeUtc.Ticks).Append('\n');
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // a temp save vanished mid-scan
                 }
-                i++;
             }
             return sb.ToString();
         }
 
         // A file the game holds open (or one the user can't read) is skipped, not fatal: one locked file must not block
         // the connect. Skipped files are listed in skipped.txt in the backup folder.
-        static void CopyDir(string from, string to, List<string> skipped)
+        static void CopyDir(string from, string to, List<string> skipped, HashSet<string> skippedPaths)
         {
             Directory.CreateDirectory(to);
-            foreach (var f in Directory.GetFiles(from))
+            string[] files;
+            try { files = Directory.GetFiles(from); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            foreach (var f in files)
             {
                 try { File.Copy(f, Path.Combine(to, Path.GetFileName(f))); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { skipped.Add(f + "  (" + e.Message.Trim() + ")"); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    skipped.Add(f + "  (" + e.Message.Trim() + ")");
+                    skippedPaths.Add(f);
+                }
             }
-            foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)), skipped);
+            string[] sub;
+            try { sub = Directory.GetDirectories(from); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            foreach (var d in sub) CopyDir(d, Path.Combine(to, Path.GetFileName(d)), skipped, skippedPaths);
         }
     }
 }

@@ -18,27 +18,8 @@ namespace TrainerModule
         static Host? host;
         static PipeServer? pipe;
 
-        public static int Start(string pipeName)
-        {
-            try
-            {
-                return ModuleStart.Run(() =>
-                {
-                    var harmony = new Harmony("trainerapp.gk2");
-                    try { return Build(harmony, pipeName); }
-                    catch
-                    {
-                        harmony.UnpatchAll(harmony.Id); // a later retry starts clean instead of patching twice
-                        throw;
-                    }
-                });
-            }
-            catch (Exception e)
-            {
-                Log("start failed: " + e);
-                return 2;
-            }
-        }
+        public static int Start(string pipeName) =>
+            ModuleCommon.Start("trainerapp.gk2", pipeName, Build);
 
         static Host Build(Harmony harmony, string pipeName)
         {
@@ -97,7 +78,7 @@ namespace TrainerModule
             r.Info.Verbs = Amounts.Select(n => "Give " + n).ToArray();
             r.Info.Tip = "Puts the item in your inventory; what does not fit drops at your feet.";
             var items = new Dictionary<string, Cheats.ItemEntry>();
-            r.Source = () =>
+            r.Source = _ =>
             {
                 items.Clear();
                 foreach (var e in Cheats.Items)
@@ -121,19 +102,8 @@ namespace TrainerModule
             catch (Exception e) { LogOnce("version not read: " + e.Message); return "?"; }
         }
 
-        static readonly HashSet<string> logged = new HashSet<string>();
-        public static void LogOnce(string line) { lock (logged) if (!logged.Add(line)) return; Log(line); }
-
-        // Next to the module in the app's folder, never in the game folder.
-        public static void Log(string line)
-        {
-            try
-            {
-                var dir = Path.GetDirectoryName(typeof(Entry).Assembly.Location)!;
-                File.AppendAllText(Path.Combine(dir, "module.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line + Environment.NewLine);
-            }
-            catch (IOException) { }
-        }
+        public static void LogOnce(string line) => ModuleCommon.LogOnce(line);
+        public static void Log(string line) => ModuleCommon.Log(line);
     }
 
     class GK2GameState : IGameState

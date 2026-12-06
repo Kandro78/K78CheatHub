@@ -9,7 +9,7 @@ namespace TrainerApp;
 // save slots: it rewrites Kandro78-G1RCheatMenu-AppIn.sav with a numbered command, the mod runs it on its own menu pages
 // and answers in -AppOut.sav (both UCMBridgeSlot: one TArray<FString> Lines). Rows are the menu's own entries, read at
 // the start: small pages give one row per entry, long pages one list row. This class stands in for an in-game module.
-public sealed class G1RSlotSession : IDisposable
+public sealed class G1RSlotSession : PolledSession
 {
     public const string InName = "Kandro78-G1RCheatMenu-AppIn.sav", OutName = "Kandro78-G1RCheatMenu-AppOut.sav";
     public const string NoBridge = "The G1R Cheat Menu didn't answer. It needs version 2.8.0 or newer, enabled in the game's Mods menu, and a loaded save.";
@@ -25,29 +25,17 @@ public sealed class G1RSlotSession : IDisposable
         return File.Exists(ini) && File.ReadLines(ini).Any(l => l.Trim().Equals("Kandro78-G1RCheatMenu=1", StringComparison.OrdinalIgnoreCase));
     }
 
-    public event Action<Message>? Received;
-    public event Action? Disconnected;
-
-    readonly string dir;
-    readonly int answerMs;
-    readonly object gate = new();
     readonly byte[] header;
-    Task tail = Task.CompletedTask;
     List<string> first = new(); // the catalog read while connecting
-    long seq = DateTime.UtcNow.Ticks / 10_000; // never repeats a number an earlier run left in the slot
-    bool closed; // Dispose ran
-    bool lost; // a command got no answer: later ones are dropped, but Dispose still switches off and removes the slots
-    // Toggles the app switched on, switched off again when it leaves.
     readonly HashSet<string> switchedOn = new();
-    readonly Dictionary<string, CheatInfo> rows = new();
 
-    G1RSlotSession(string dir, byte[] header, int answerMs) { this.dir = dir; this.header = header; this.answerMs = answerMs; }
+    G1RSlotSession(string dir, byte[] header, int answerMs, int pid) : base(dir, answerMs, pid) => this.header = header;
 
     // Waits until the mod answers with a loaded save (it looks for the slot every 2 s while idle).
-    public static async Task<G1RSlotSession> ConnectAsync(string? dir = null, int waitMs = 120000, int answerMs = 5000)
+    public static async Task<G1RSlotSession> ConnectAsync(string? dir = null, int waitMs = 120000, int answerMs = 5000, int pid = 0)
     {
         dir ??= DefaultDir;
-        var s = new G1RSlotSession(dir, Header(dir), answerMs);
+        var s = new G1RSlotSession(dir, Header(dir), answerMs, pid);
         var until = DateTime.UtcNow.AddMilliseconds(waitMs);
         while (true)
         {
@@ -62,13 +50,7 @@ public sealed class G1RSlotSession : IDisposable
         }
     }
 
-    public void Start()
-    {
-        var cheats = Rows(first);
-        foreach (var c in cheats) rows[c.Id] = c;
-        Received?.Invoke(new Message { Type = "hello", Game = "Gothic 1 Remake", Version = "Cheat Menu bridge", Cheats = cheats });
-        Received?.Invoke(new Message { Type = "paused", Text = "Running" });
-    }
+    public void Start() => StartSession("Gothic 1 Remake", Rows(first));
 
     // P lines name pages, E lines are entries: E path index kind id label value.
     internal static CheatInfo[] Rows(IEnumerable<string> data)
@@ -107,58 +89,41 @@ public sealed class G1RSlotSession : IDisposable
         return result.ToArray();
     }
 
-    // "4.2.1" -> "4", "4.2", "4.2.1"
     static IEnumerable<string> Prefixes(string path)
     {
         var parts = path.Split('.');
         for (int i = 1; i <= parts.Length; i++) yield return string.Join(".", parts.Take(i));
     }
 
-    // The bridge sends a toggle's state as 1 or 0, not the menu's translated ON/OFF.
     static bool IsOn(string value) => value == "1";
 
-    public void Send(Message m)
+    protected override void Handle(Message m)
     {
-        lock (gate) tail = tail.ContinueWith(_ => Handle(m), TaskScheduler.Default);
-    }
-
-    void Handle(Message m)
-    {
-        try
+        var id = m.CheatId ?? "";
+        var p = id.Split('|');
+        switch (m.Type)
         {
-            lock (gate)
-            {
-                if (closed || lost) return;
-                var id = m.CheatId ?? "";
-                var p = id.Split('|');
-                switch (m.Type)
-                {
-                    case "set" when p.Length == 4:
-                        Run($"set {p[1]} {p[2]} {p[3]} {(m.Value != 0 ? 1 : 0)}", id, p[1]);
-                        if (m.Value != 0) switchedOn.Add(id); else switchedOn.Remove(id);
-                        break;
-                    case "action" when p.Length == 4:
-                        int dir = rows.TryGetValue(id, out var c) && c.Verbs != null ? (m.Value == 0 ? -1 : 1) : 0;
-                        Run($"run {p[1]} {p[2]} {p[3]} {dir}", id, p[1]);
-                        break;
-                    case "action" when p.Length == 3 && p[1] == "list":
-                        var k = (m.Key ?? "").Split('|');
-                        if (k.Length != 2) throw new ArgumentException("pick an entry first");
-                        Run($"run {p[2]} {k[0]} {k[1]} {(int)m.Value switch { 1 => -1, 2 => 1, _ => 0 }}", id, p[2]);
-                        SendList(id, p[2]);
-                        break;
-                    case "list" when p.Length == 3 && p[1] == "list":
-                        SendList(id, p[2]);
-                        break;
-                    default: throw new ArgumentException("unknown cheat");
-                }
-            }
+            case "set" when p.Length == 4:
+                Run($"set {p[1]} {p[2]} {p[3]} {(m.Value != 0 ? 1 : 0)}", id, p[1]);
+                if (m.Value != 0) switchedOn.Add(id); else switchedOn.Remove(id);
+                break;
+            case "action" when p.Length == 4:
+                int dir = rows.TryGetValue(id, out var c) && c.Verbs != null ? (m.Value == 0 ? -1 : 1) : 0;
+                Run($"run {p[1]} {p[2]} {p[3]} {dir}", id, p[1]);
+                break;
+            case "action" when p.Length == 3 && p[1] == "list":
+                var k = (m.Key ?? "").Split('|');
+                if (k.Length != 2) throw new ArgumentException("pick an entry first");
+                Run($"run {p[2]} {k[0]} {k[1]} {(int)m.Value switch { 1 => -1, 2 => 1, _ => 0 }}", id, p[2]);
+                SendList(id, p[2]);
+                break;
+            case "list" when p.Length == 3 && p[1] == "list":
+                SendList(id, p[2]);
+                break;
+            default: throw new ArgumentException("unknown cheat");
         }
-        catch (ArgumentException e) { Reply(new Message { Type = "error", CheatId = m.CheatId, Text = e.Message }); }
-        catch (IOException) { Lost(); }
     }
 
-    // Runs one command; the answer's first line is the menu's own status text, then the page's entries.
     void Run(string command, string id, string path)
     {
         var (status, data) = Ask(command);
@@ -190,8 +155,7 @@ public sealed class G1RSlotSession : IDisposable
         Reply(new Message { Type = "list", CheatId = id, Items = items });
     }
 
-    // Leaving: switch off what the app switched on, then remove both slots so the mod goes back to idling.
-    public void Dispose()
+    public override void Dispose()
     {
         lock (gate)
         {
@@ -201,42 +165,23 @@ public sealed class G1RSlotSession : IDisposable
                 var p = id.Split('|');
                 try { if (Ask($"set {p[1]} {p[2]} {p[3]} 0", 2000).status == "") break; } catch (IOException) { break; }
             }
-            closed = true;
-            foreach (var n in new[] { InName, OutName })
-                try { File.Delete(Path.Combine(dir, n)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            FinishDispose(InName, OutName);
         }
     }
-
-    void Lost()
-    {
-        lock (gate) { if (closed || lost) return; lost = true; }
-        Disconnected?.Invoke();
-    }
-
-    void Reply(Message m) => Received?.Invoke(m);
 
     // ---- the slots ----
 
-    // Writes the command, then reads AppOut until it carries the same number. A timeout means the game is gone or its
-    // timers are paused (loading screen, the "press a key" screen after a load).
     (string status, List<string> data) Ask(string command, int ms = 0)
     {
         var n = (++seq).ToString(CultureInfo.InvariantCulture);
-        // In place, one write: a sandboxed test runner only reaches the real file by overwriting, and the mod
-        // reads a half-written file as no slot and tries again.
-        var slot = Slot(header, new[] { n, command });
-        for (int tries = 1; ; tries++) // the mod may be reading it right now (sharing violation)
-        {
-            try { File.WriteAllBytes(Path.Combine(dir, InName), slot); break; }
-            catch (IOException) when (tries < 10) { Thread.Sleep(50); }
-        }
+        WriteSlot(InName, Slot(header, new[] { n, command }));
         var until = DateTime.UtcNow.AddMilliseconds(ms > 0 ? ms : answerMs);
         while (DateTime.UtcNow < until)
         {
             Thread.Sleep(100);
             List<string>? lines;
             try { lines = Read(File.ReadAllBytes(Path.Combine(dir, OutName))); }
-            catch (IOException) { continue; } // missing or being written
+            catch (IOException) { continue; }
             if (lines is { Count: >= 2 } && lines[0] == n) return (lines[1], lines.Skip(2).ToList());
         }
         if (ms > 0) return ("", new());
@@ -279,7 +224,6 @@ public sealed class G1RSlotSession : IDisposable
         return ms.ToArray();
     }
 
-    // UE FString: ASCII as a positive length with the 0, anything else UTF-16 with a negative length.
     static void Str(BinaryWriter w, string s)
     {
         if (s.All(ch => ch < 128))
@@ -296,7 +240,6 @@ public sealed class G1RSlotSession : IDisposable
         }
     }
 
-    // The Lines array of a UCMBridgeSlot; null when the file doesn't parse (half written, another class).
     internal static List<string>? Read(byte[] b)
     {
         int i = IndexOf(b, Encoding.ASCII.GetBytes("StrProperty\0"), 0);

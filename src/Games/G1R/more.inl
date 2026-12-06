@@ -342,11 +342,17 @@
 
     // The marker teleport, each frame: the hero hangs high above the marker without gravity until the ground below has
     // loaded, then stands on it; after 20 s without ground he goes back to where he was.
+    void CancelGround()
+    {
+        if (g_ground.on && InGame() && Hero() == g_ground.hero) Gravity(g_ground.hero) = g_ground.gravity;
+        g_ground.on = false;
+    }
+
     void GroundTick(const std::string& state)
     {
         static DWORD last;
         if (!g_ground.on || !Every(last, 250)) return;
-        if (state != "Running" || Hero() != g_ground.hero) { g_ground.on = false; return; }
+        if (state != "Running" || Hero() != g_ground.hero) { CancelGround(); return; }
         UObject* hero = g_ground.hero;
         Vec now = Location(hero);
         bool there = fabs(now.x - g_ground.at.x) < 3000 && fabs(now.y - g_ground.at.y) < 3000;
@@ -426,10 +432,16 @@
 
     void WriteSpots(const std::vector<Spot>& v)
     {
+        std::wstring dst = SpotFile(), tmp = dst + L".tmp";
         FILE* f = nullptr;
-        if (_wfopen_s(&f, SpotFile().c_str(), L"wb") != 0 || !f) throw std::runtime_error("could not write G1R.positions.txt");
+        if (_wfopen_s(&f, tmp.c_str(), L"wb") != 0 || !f) throw std::runtime_error("could not write G1R.positions.txt");
         for (auto& s : v) fprintf(f, "%.0f %.0f %.0f\t%s\n", s.x, s.y, s.z, s.name.c_str());
-        fclose(f);
+        bool ok = fflush(f) == 0;
+        if (fclose(f) != 0 || !ok || !MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING))
+        {
+            DeleteFileW(tmp.c_str());
+            throw std::runtime_error("could not write G1R.positions.txt");
+        }
     }
 
     std::string SpotLabel(const Spot& s)
@@ -458,7 +470,15 @@
         return true;
     }
 
-    std::set<size_t> g_freeLearned; // skills the hub taught for free: a reset gives no learning points back for them
+    // Skills the hub taught for free in the current hero's loaded save: a reset gives no learning points back for them.
+    std::set<size_t>& FreeLearned()
+    {
+        static UObject* hero = nullptr;
+        static std::set<size_t> set;
+        UObject* now = InGame() ? Hero() : nullptr;
+        if (now != hero) { hero = now; set.clear(); }
+        return set;
+    }
 
     void RestRows(std::vector<se::Row>& rows)
     {
@@ -474,8 +494,7 @@
             return e;
         };
         kinds.act = [](double, const std::string&, const std::string& key) {
-            size_t i = (size_t)atoi(key.c_str());
-            if (key.empty() || key == "q" || i >= std::size(ITEM_KINDS)) throw se::InputError("pick a kind first (Quick picks has no Give all)");
+            size_t i = se::Index(key, std::size(ITEM_KINDS), "pick a kind first (Quick picks has no Give all)");
             const ItemKind& k = ITEM_KINDS[i];
             // no "all" for quest items: some start or skip story steps when they turn up
             if (!k.all) throw se::InputError(std::string(k.title) + ": give these one at a time");
@@ -499,8 +518,9 @@
                 for (auto& q : QUICK_ITEMS) e.push_back({ std::string(q.code) + " " + std::to_string(q.count), q.label });
                 return e;
             }
-            size_t i = (size_t)atoi(kind.c_str());
-            if (kind.empty() || i >= std::size(ITEM_KINDS)) return e;
+            char* end = nullptr;
+            unsigned long long i = kind.empty() ? 0 : strtoull(kind.c_str(), &end, 10);
+            if (kind.empty() || *end || i >= std::size(ITEM_KINDS)) return e;
             for (auto& code : Words(ITEM_KINDS[i].codes))
             {
                 std::string label = ItemLabel(code);
@@ -528,7 +548,7 @@
                 return p.at<bool>(0x18);
             };
             auto paid = [](size_t i) {
-                if (g_freeLearned.count(i)) return 0.0;
+                if (FreeLearned().count(i)) return 0.0;
                 return (double)*(float*)((BYTE*)Cdo(Class(SKILLS[i].cls)) + PropOffset(Class("GameplayEffect_SkillGeneric"), "m_SPCost"));
             };
             const size_t n = std::size(SKILLS);
@@ -551,7 +571,7 @@
                 for (size_t j = 0; j < i; j++)
                     if (*SKILL_CHAINS[i] && strcmp(SKILL_CHAINS[j], SKILL_CHAINS[i]) == 0 && !held[j]) refund += paid(j);
             }
-            g_freeLearned.clear();
+            FreeLearned().clear();
             if (refund > 0) SetAttr("AttributeSet_LevelProgression", "SkillPoints", BaseAttr("AttributeSet_LevelProgression", "SkillPoints") + refund);
             return "Removed " + std::to_string(removed) + " skills, " + std::to_string((int)refund) + " learning points back";
         }));
@@ -724,6 +744,7 @@
             ToMarker(x, y);
             return std::string("Teleporting to the marker");
         };
+        markers.off = CancelGround;
         add(markers);
 
         se::Row save;
@@ -752,8 +773,7 @@
         };
         saved.act = [](double verb, const std::string&, const std::string& key) {
             auto v = Spots();
-            size_t i = (size_t)atoi(key.c_str());
-            if (key.empty() || i >= v.size()) throw se::InputError("pick a saved position first");
+            size_t i = se::Index(key, v.size(), "pick a saved position first");
             std::string label = SpotLabel(v[i]);
             if (verb == 1) { v.erase(v.begin() + (ptrdiff_t)i); WriteSpots(v); return "Deleted: " + label; }
             TeleportHero({ v[i].x, v[i].y, v[i].z });

@@ -176,6 +176,7 @@ namespace
     constexpr int GOODS[]{ 8, 40, 200 };   // whole piles (8 each); the mod's stepper goes 1..200
     constexpr int UNITS[]{ 1, 10, 50 };    // the mod's settler/soldier stepper 1..50
     constexpr int MANA[]{ 100, 500, 1000 }; // the mod's mana stepper 10..1000
+    template <size_t N> int PickVerb(const int (&a)[N], int verb) { return a[verb >= 0 && (size_t)verb < N ? verb : 0]; }
 
     bool s_oreTried; // Show ore places its signs once per switch-on (a scan costs many Lua calls)
 
@@ -187,14 +188,14 @@ namespace
         r.tab = L(tx::sTabGoods);
         r.List("goods", L(tx::sGood), "Drops the good in piles of 8." + target, { "Drop 8", "Drop 40", "Drop 200" },
             [] { return Entries(kGoods, _countof(kGoods)); },
-            [](int verb, const std::string& key) { g_good = Index(key, _countof(kGoods)); g_goodTotal = GOODS[verb]; return Do(DropGoods); });
+            [](int verb, const std::string& key) { g_good = Index(key, _countof(kGoods)); g_goodTotal = PickVerb(GOODS, verb); return Do(DropGoods); });
         r.Toggle("pickSpot", L(tx::sPickSpot), "While on, right-clicking the map sets the target for spawns, drops and spells instead of giving a move order.",
             [] { g_pickOn = true; }, [] { g_pickOn = false; });
 
         r.tab = L(tx::sTabSettlers);
         r.List("settlers", L(tx::sSettler), "Spawns settlers for you." + target, { "Spawn 1", "Spawn 10", "Spawn 50" },
             [] { return Entries(kSettlers, _countof(kSettlers)); },
-            [](int verb, const std::string& key) { const Named& s = kSettlers[Index(key, _countof(kSettlers))]; int n = UNITS[verb];
+            [](int verb, const std::string& key) { const Named& s = kSettlers[Index(key, _countof(kSettlers))]; int n = PickVerb(UNITS, verb);
                 return Do([&] { SpawnSettlers(s.id, Name(s), n); }); });
         r.Toggle("noStrike", L(tx::sNoStrike), "No carrier goes on strike and strikers go back to work (a byte-checked patch of the game's strike routine)."
             " Permanent: the strikers sent back to work stay at work in a save.",
@@ -216,7 +217,7 @@ namespace
                     if (TribeHas(kWarriors[i], g_tribe)) out.push_back({ std::to_string(i), U8(Name(kWarriors[i])) });
                 return out;
             },
-            [](int verb, const std::string& key) { const Warrior* w = &kWarriors[Index(key, _countof(kWarriors))]; int n = UNITS[verb];
+            [](int verb, const std::string& key) { const Warrior* w = &kWarriors[Index(key, _countof(kWarriors))]; int n = PickVerb(UNITS, verb);
                 return Do([&] { SpawnWarriors(w, n); }); });
         r.List("vehicles", L(tx::sVehicle), "Spawns a vehicle for you." + target, { L(tx::sSpawn) },
             [] { return Entries(kVehicles, _countof(kVehicles)); },
@@ -232,7 +233,7 @@ namespace
 
         r.tab = L(tx::sTabMagic);
         r.Action("mana", L(tx::sMana), "Adds mana for your priests.", { "+100", "+500", "+1000" }, [](int verb) {
-            g_mana = MANA[verb];
+            g_mana = PickVerb(MANA, verb);
             return Do([] { if (s4->MagicIncreaseMana(g_mana, 0)) Status(L"+%d %s", g_mana, T(tx::sMana)); else Status(T(tx::sManaFailed)); });
         });
         r.List("spells", L(tx::sSpell), "Casts one of your tribe's spells for free." + target, { L(tx::sCast) },

@@ -351,4 +351,42 @@ public class HostTests
         Assert.Equal("b", feats.LastKey);
         Assert.Equal(321, sent.Last(m => m.Type == "state").Cheats!.Single(c => c.Id == "max-life").Value);
     }
+
+    [Fact]
+    public void Hotkey_SharedByTwoCheats_TogglesBoth()
+    {
+        var god2 = new FakeCheat("god2", CheatKind.Toggle);
+        var h = NewHost(god2);
+        h.Enqueue(new Message { Type = "hotkeys", Hotkeys = new Dictionary<string, string> { ["god"] = "F1", ["god2"] = "F1" } });
+        h.Tick();
+        game.Down.Add("F1");
+        h.Tick();
+        Assert.Equal(1, h.Table.Get("god").Value);
+        Assert.Equal(1, h.Table.Get("god2").Value);
+    }
+
+    [Fact]
+    public void Toggle_ActiveAcrossMenuTransition_NotWipedByZeroEngineRead()
+    {
+        god.Current = 0; // engine state resets during loading screen before apply runs
+        var h = NewHost();
+        h.Enqueue(Set("god", 1));
+        h.Tick();
+        Assert.Equal(1, h.Table.Get("god").Value);
+        game.GameMenu = true;
+        h.Tick();
+        game.GameMenu = false;
+        h.Tick();
+        Assert.Equal(1, h.Table.Get("god").Value);
+        Assert.Equal(2, god.Applied.Count);
+    }
+
+    [Fact]
+    public void SpotList_TabAndNewlineInName_RoundTrips()
+    {
+        var s = new SpotList();
+        s.Save(42, "Boss\tArena\nOne", 12.5f, 34.5f);
+        var back = SpotList.Parse(s.Format());
+        Assert.Equal((12.5f, 34.5f), back.Find(42, "Boss Arena One"));
+    }
 }

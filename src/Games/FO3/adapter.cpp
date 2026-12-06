@@ -16,7 +16,8 @@
 namespace
 {
 #define SE_ROW_PREFIX "fo3."
-#include "../Fallout/rows.h" // Sync, Rows, ApplyCarry, CarryTweak, Hex, HexOf, FormOf, ModuleDir, Narrow (shared with FNV)
+#define SE_GET_BASE_AV "player.GetBaseAV %s"
+#include "../Fallout/rows.h"
 
     // ---- state ----
     // The mod's own two checks, both used in the game by its menu: a loaded save (the player has a cell) and no Start menu
@@ -52,26 +53,6 @@ namespace
 #endif
             { "track", {}, [](const std::string& state) { g_wasLive = state == "Running"; } },
         };
-    }
-
-    std::string BaseAV(const char* av) { return Num(Eval("player.GetBaseAV %s", av)); }
-
-    // the mod's AVRow change: base value in steps, skills measured without the S.P.E.C.I.A.L. bonus
-    std::string StepAV(const char* av, const std::string& name, int dir, int step, int lo, int hi)
-    {
-        int v = int(Eval("player.GetBaseAV %s", av));
-        int target = (std::max)(lo, (std::min)(hi, v + dir * step));
-        Run("player.SetAV %s 0", av);
-        int bonus = int(Eval("player.GetBaseAV %s", av));
-        Run("player.SetAV %s %d", av, (std::max)(0, target - bonus));
-        return name + ": " + BaseAV(av);
-    }
-
-    std::vector<se::Entry> AVEntries(const char* const* avs, const UInt32* ids, int n)
-    {
-        std::vector<se::Entry> out;
-        for (int i = 0; i < n; ++i) out.push_back({ avs[i], AVName(avs[i], ids[i]) + "  " + BaseAV(avs[i]) });
-        return out;
     }
 
     std::string AVVerb(const char* const* avs, const UInt32* ids, int n, int verb, const std::string& key, int step, int lo, int hi, const char* none)
@@ -112,12 +93,6 @@ namespace
         return Game::Name(form) + T(": done");
     }
 
-    const char* TypeName(UInt8 type)
-    {
-        for (const auto& t : ITEM_TYPES) if (t.type == type) return t.name;
-        return "";
-    }
-
     // the mod's AddItemRows over every item type
     std::vector<se::Entry> ItemEntries()
     {
@@ -133,13 +108,6 @@ namespace
         items.erase(std::unique(items.begin(), items.end()), items.end()); // a note can be in both lists
         std::vector<se::Entry> out;
         for (auto& [name, form] : items) out.push_back({ HexOf(form->refID), name + "  (" + T(TypeName(form->typeID)) + ")" });
-        return out;
-    }
-
-    std::vector<se::Entry> MarkerEntries()
-    {
-        std::vector<se::Entry> out;
-        for (const Marker& m : MapMarkers()) out.push_back({ HexOf(m.ref), m.name + "  (" + m.world + ")" });
         return out;
     }
 

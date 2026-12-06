@@ -58,8 +58,9 @@ namespace se
         std::map<std::string, size_t> byId;
         std::set<std::string> pending; // number rows set since their last run
         std::set<std::string> applied; // toggles that have run since their last off
-        std::set<std::string> held;    // hotkeys down on the last tick
+        std::set<std::string> held;    // hotkeys down on the last tick (by cheat id)
         std::map<std::string, std::string> hotkeys;
+        bool connected = false;
         bool hasLast = false;
         std::string lastState;
 
@@ -146,7 +147,7 @@ namespace se
         {
             for (auto& e : list)
             {
-                if (e.broken || !e.row.read) continue;
+                if (e.broken || !e.row.read || (e.row.kind == Toggle && e.value != 0)) continue;
                 std::optional<double> v;
                 std::string err;
                 if (Call([&] { v = e.row.read(); }, err) != Ok) Break(e, err);
@@ -199,14 +200,13 @@ namespace se
                 std::vector<std::string> items;
                 if (game.items && Call([&] { items = game.items(); }, err) == Ok) hello.strs("Items", items);
                 Send(hello.done());
+                connected = true;
                 hasLast = false; // resend the paused state to the new client
             }
             else if (t == "disconnected")
             {
-                for (auto& e : list) if (e.row.kind == Toggle) e.value = 0;
-                SwitchOffApplied();
-                pending.clear();
-                for (auto& e : list) if (e.row.kind == Number) Off(e); // continuous numbers back to normal
+                connected = false;
+                SwitchAllOff();
             }
             else if (t == "hotkeys")
             {
@@ -246,8 +246,8 @@ namespace se
         {
             for (auto& [id, name] : hotkeys)
             {
-                if (!KeyDown(name.c_str())) { held.erase(name); continue; }
-                if (!held.insert(name).second) continue;
+                if (!KeyDown(name.c_str())) { held.erase(id); continue; }
+                if (!held.insert(id).second) continue;
                 Item* e = Find(id);
                 if (!e) continue; // a hotkey for a cheat this game doesn't have is ignored
                 if (e->row.kind == Toggle) Set(id, e->value == 0 ? 1 : 0);
@@ -256,6 +256,19 @@ namespace se
         }
 
     public:
+        bool IsConnected() const { return connected; }
+        void SwitchAllOff()
+        {
+            for (auto& e : list) if (e.row.kind == Toggle) e.value = 0;
+            SwitchOffApplied();
+            pending.clear();
+            for (auto& e : list) if (e.row.kind != Toggle) { if (e.row.def) e.value = *e.row.def; Off(e); }
+            if (connected) SendState();
+        }
+        void RefreshIfRunning()
+        {
+            if (connected && lastState == "Running") ReportGameValues();
+        }
         explicit Host(Game g) : game(std::move(g))
         {
             for (auto& r : game.rows)
@@ -331,6 +344,30 @@ namespace se
     static std::unique_ptr<Host> g_host;
     static bool g_makeFailed;
     static std::string g_makeError; // told to the app on each connect, as the Lua host's "Not started" (else: Connected, no rows)
+
+    bool Connected() { return g_host && g_host->IsConnected(); }
+    void SwitchAllOff() { if (g_host) g_host->SwitchAllOff(); }
+    void RefreshValues() { if (g_host) g_host->RefreshIfRunning(); }
+
+    std::string ModuleDir()
+    {
+        HMODULE self = nullptr;
+        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)&ModuleDir, &self);
+        char path[MAX_PATH];
+        GetModuleFileNameA(self, path, MAX_PATH);
+        std::string p(path);
+        return p.substr(0, p.find_last_of("\\/") + 1);
+    }
+
+    std::wstring ModuleDirW()
+    {
+        HMODULE self = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&ModuleDirW, &self);
+        wchar_t path[MAX_PATH];
+        GetModuleFileNameW(self, path, MAX_PATH);
+        std::wstring p(path);
+        return p.substr(0, p.find_last_of(L"\\/") + 1);
+    }
 
     // One frame on the frame thread: the game is made on the first one, then queued pipe lines, then the tick.
     void ServeFrame(Game (*make)())

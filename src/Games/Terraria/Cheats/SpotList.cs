@@ -10,14 +10,18 @@ namespace TrainerModule
     {
         readonly List<(int world, string name, float x, float y)> spots = new List<(int, string, float, float)>();
 
+        static string Clean(string name) => name.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
+
         public void Save(int world, string name, float x, float y)
         {
+            name = Clean(name);
             spots.RemoveAll(s => s.world == world && string.Equals(s.name, name, StringComparison.OrdinalIgnoreCase));
             spots.Add((world, name, x, y));
         }
 
         public (float x, float y)? Find(int world, string name)
         {
+            name = Clean(name);
             foreach (var s in spots)
                 if (s.world == world && string.Equals(s.name, name, StringComparison.OrdinalIgnoreCase)) return (s.x, s.y);
             return null;

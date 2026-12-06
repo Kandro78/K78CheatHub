@@ -297,6 +297,7 @@ public partial class MainWindow : Window
             conn = c;
             connectedPid = pid;
             SetStatus(L.F("Connected (pid {0}).", pid), "Good");
+            c.Start();
             _ = ReportBackup(c);
             if (c.Closed) Disconnect(); // closed before conn was set, so its Disconnected was ignored
         }
@@ -425,10 +426,10 @@ public partial class MainWindow : Window
                 SetStatus(L.F("Connected (pid {0}).", connectedPid) + " " + m.Text switch
                 {
                     "Running" => L.T("Cheats active."),
-                    "TitleScreen" => L.T("Paused: load a save."),
+                    "TitleScreen" or "Main menu or loading" or "No game loaded" or "Loading" or "Starting" => L.T("Paused: load a save."),
                     "Multiplayer" => L.T("Paused: multiplayer, cheats are off."),
                     _ => m.Text,
-                }, m.Text is "TitleScreen" or "Multiplayer" ? "Wait" : "Good");
+                }, m.Text == "Running" ? "Good" : "Wait");
                 if (m.Text == "Running") RequestLists();
                 break;
             case "error":
@@ -542,7 +543,7 @@ public partial class MainWindow : Window
             section.Children.Add(MagicCard.Wrap(rowsPanel, ((SolidColorBrush)FindResource("Accent")).Color,
                 (Brush)FindResource("Card"), (Brush)FindResource("CardLine")));
             CheatPanel.Children.Add(section);
-            GroupNav.Items.Add(NavItem(L.C(group.Key), section));
+            GroupNav.Items.Add(NavItem(group.Key, L.C(group.Key), section));
         }
         Update(cheats);
         ToolBar.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -651,17 +652,17 @@ public partial class MainWindow : Window
     static string Tracked(string s) => string.Join("\u200A", s.ToUpperInvariant().ToCharArray());
 
     // Sidebar entry: group name and how many of its cheats are on (hidden at 0).
-    ListBoxItem NavItem(string group, FrameworkElement section)
+    ListBoxItem NavItem(string key, string label, FrameworkElement section)
     {
         var count = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Badge"),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var badge = new Border { Background = (Brush)FindResource("Selected"), CornerRadius = new CornerRadius(9), MinWidth = 18, Height = 18, Padding = new Thickness(5, 0, 5, 0), Child = count };
         badge.SetBinding(VisibilityProperty, new System.Windows.Data.Binding("Text") { Source = count, Converter = new HideWhenZero() });
-        badges[group] = count;
+        badges[key] = count;
         var dock = new DockPanel();
         DockPanel.SetDock(badge, Dock.Right);
         dock.Children.Add(badge);
-        dock.Children.Add(new TextBlock { Text = group, VerticalAlignment = VerticalAlignment.Center });
+        dock.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
         return new ListBoxItem { Content = dock, Tag = section };
     }
 
@@ -881,7 +882,8 @@ public partial class MainWindow : Window
         if (c.Kind == CheatKind.Toggle || c.Kind == CheatKind.Action)
         {
             var hk = new TextBox { Style = (Style)FindResource("KeyBox"), Width = 52, HorizontalAlignment = HorizontalAlignment.Center, Text = Gs.Hotkeys.TryGetValue(c.Id, out var k) ? k : "", ToolTip = HotkeyHelp };
-            hk.LostFocus += (_, _) => SetHotkey(c.Id, hk.Text.Trim());
+            hk.LostKeyboardFocus += (_, _) => SetHotkey(c.Id, hk.Text.Trim());
+            hk.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { SetHotkey(c.Id, hk.Text.Trim()); e.Handled = true; } };
             Place(grid, hk, 2);
         }
         // Wide controls (lists, info lines, several buttons) go on a second line under the name, outside the shared
@@ -1004,8 +1006,8 @@ public partial class MainWindow : Window
                 r.Root.Tag = c.Value != 0 ? "on" : null;
             }
             if (r.Number != null && !r.Number.IsKeyboardFocusWithin) r.Number.Text = Fmt(c.Value);
-            if (r.Pick != null && c.Options != null)
-                r.Pick.SelectedIndex = Array.FindIndex(c.Options, o => NumberOption(o) == c.Value);
+            if (r.Pick != null && (c.Options ?? infos[c.Id].Options) is { } opts)
+                r.Pick.SelectedIndex = Array.FindIndex(opts, o => NumberOption(o) == c.Value);
             // The reason sits in the row: WPF shows no tooltip on a disabled control.
             r.Body.IsEnabled = !c.Broken;
             r.Body.Opacity = c.Broken ? 0.45 : 1;
@@ -1073,6 +1075,8 @@ public partial class MainWindow : Window
 
     void SetHotkey(string id, string key)
     {
+        var old = Gs.Hotkeys.TryGetValue(id, out var cur) ? cur : "";
+        if (old == key) return;
         if (key.Length == 0) Gs.Hotkeys.Remove(id); else Gs.Hotkeys[id] = key;
         Save();
         conn?.Send(new Message { Type = "hotkeys", Hotkeys = new Dictionary<string, string>(Gs.Hotkeys) });

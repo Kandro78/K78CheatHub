@@ -22,27 +22,8 @@ namespace TrainerModule
         static int menuFrames;
 #endif
 
-        public static int Start(string pipeName)
-        {
-            try
-            {
-                return ModuleStart.Run(() =>
-                {
-                    var harmony = new Harmony("trainerapp.underrail");
-                    try { return Build(harmony, pipeName); }
-                    catch
-                    {
-                        harmony.UnpatchAll(harmony.Id); // a later retry starts clean instead of patching twice
-                        throw;
-                    }
-                });
-            }
-            catch (Exception e)
-            {
-                Log("start failed: " + e);
-                return 2;
-            }
-        }
+        public static int Start(string pipeName) =>
+            ModuleCommon.Start("trainerapp.underrail", pipeName, Build);
 
         static Host Build(Harmony harmony, string pipeName)
         {
@@ -96,16 +77,7 @@ namespace TrainerModule
             catch (Exception e) { Log("tick: " + e); }
         }
 
-        // Next to the module in the app's folder, never in the game folder.
-        public static void Log(string line)
-        {
-            try
-            {
-                var dir = Path.GetDirectoryName(typeof(Entry).Assembly.Location)!;
-                File.AppendAllText(Path.Combine(dir, "module.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line + Environment.NewLine);
-            }
-            catch (IOException) { }
-        }
+        public static void Log(string line) => ModuleCommon.Log(line);
     }
 
     class UnderrailGameState : IGameState

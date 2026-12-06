@@ -1,7 +1,7 @@
 @echo off
 rem JavaBridge.dll, x64 only (Project Zomboid is x64).
 setlocal
-set CMAKE=D:\VS2022BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe
+call "%~dp0..\cmake-env.cmd"
 cd /d "%~dp0"
 "%CMAKE%" -S . -B build\x64 -G "Visual Studio 17 2022" -A x64 || exit /b 1
 "%CMAKE%" --build build\x64 --config Release || exit /b 1

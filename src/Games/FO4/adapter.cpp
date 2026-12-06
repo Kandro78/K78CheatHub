@@ -24,17 +24,8 @@ namespace
 {
     template <class T> T* At(uintptr_t rva) { return reinterpret_cast<T*>(RelocationManager::s_baseAddr + rva); }
 
-    std::string ModuleDir()
-    {
-        HMODULE self = nullptr;
-        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)&ModuleDir, &self);
-        char path[MAX_PATH];
-        GetModuleFileNameA(self, path, MAX_PATH);
-        std::string p(path);
-        return p.substr(0, p.find_last_of('\\') + 1);
-    }
-
-    std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); } // version digits only
+    using se::ModuleDir;
+    using se::Narrow;
 
     std::string Hex(UInt32 v) { char b[16]; sprintf_s(b, "%08X", v); return b; }
 
@@ -285,12 +276,12 @@ namespace
     TESObjectREFR* Target(bool npc)
     {
         TESObjectREFR* t = FindTarget();
-        if (!t) throw se::InputError(npc ? "Face a person first." : "Face a door, container or person first.");
+        if (!t || !t->baseForm) throw se::InputError(npc ? "Face a person first." : "Face a door, container or person first.");
         if (npc && t->baseForm->formType != kFormType_NPC_) throw se::InputError("Face a person first.");
         return t;
     }
 
-    std::string TargetName(TESObjectREFR* t) { const char* n = t->baseForm->GetFullName(); return n && *n ? n : Hex(t->formID); }
+    std::string TargetName(TESObjectREFR* t) { const char* n = t->baseForm ? Name(t->baseForm) : nullptr; return n && *n ? n : Hex(t->formID); }
 
     float Glob(UInt32 id)
     {

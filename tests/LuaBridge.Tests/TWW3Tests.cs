@@ -68,6 +68,10 @@ public class TWW3Tests
         c.Send("{\"Type\":\"set\",\"CheatId\":\"Toggles/Infinite gold\",\"Value\":1}");
         Assert.True(WaitUntil(() => run.Lines().Contains("treasury 100000")), "Infinite gold did not top up; bridge.log: " + run.BridgeLog);
 
+        c.Send("{\"Type\":\"set\",\"CheatId\":\"Toggles/One-turn construction\",\"Value\":1}");
+        Assert.True(WaitUntil(() => run.Lines().Contains("bundle wh2_dlc14_bundle_dust_cooldown_dummy")),
+            "Bundle key was not remapped to vanilla; stdout: " + string.Join(" | ", run.Lines().TakeLast(5)));
+
         c.Send("{\"Type\":\"action\",\"CheatId\":\"Character/Restore movement\",\"Value\":0}");
         Assert.Equal("Select a character on the campaign map first.", c.Read("error").GetProperty("Text").GetString());
 
@@ -121,5 +125,18 @@ public class TWW3Tests
             Assert.StartsWith("Not started: adapter: the Cheat Menu pack is on", c.Read("paused").GetProperty("Text").GetString());
         using var c2 = new Client(run);
         Assert.StartsWith("Not started: adapter: the Cheat Menu pack is on", c2.Read("paused").GetProperty("Text").GetString());
+    }
+
+    [LuaFact(Isaac51)]
+    public void Frontend_BattleSetupRowsWork()
+    {
+        using var run = StartTWW3("tww3_target_frontend.lua");
+        using var c = new Client(run);
+        var hello = c.Read("hello");
+        Assert.Equal("Running", c.Read("paused").GetProperty("Text").GetString());
+        Assert.Equal(5, hello.GetProperty("Cheats").GetArrayLength());
+        c.Send("{\"Type\":\"set\",\"CheatId\":\"Battle/God mode (your units)\",\"Value\":1}");
+        var state = c.Read("state", m => Cheat(m, "Battle/God mode (your units)").GetProperty("Value").GetDouble() == 1);
+        Assert.Equal(1, Cheat(state, "Battle/God mode (your units)").GetProperty("Value").GetDouble());
     }
 }

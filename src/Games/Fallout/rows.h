@@ -193,19 +193,36 @@ TESForm* FormOf(const std::string& key)
     return form;
 }
 
-std::string ModuleDir()
+const char* TypeName(UInt8 type)
 {
-    HMODULE self = nullptr;
-    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)&ModuleDir, &self);
-    char path[MAX_PATH] = {};
-    GetModuleFileNameA(self, path, MAX_PATH);
-    std::string dir = path;
-    return dir.substr(0, dir.find_last_of('\\') + 1);
+    for (const auto& t : ITEM_TYPES) if (t.type == type) return t.name;
+    return "";
 }
 
-std::string Narrow(const std::wstring& w)
+std::vector<se::Entry> MarkerEntries()
 {
-    std::string s;
-    for (wchar_t c : w) s += c < 128 ? static_cast<char>(c) : '?';
-    return s;
+    std::vector<se::Entry> out;
+    for (const Marker& m : MapMarkers()) out.push_back({ HexOf(m.ref), m.name + "  (" + m.world + ")" });
+    return out;
 }
+
+std::string StepAV(const char* av, const std::string& name, int dir, int step, int lo, int hi)
+{
+    int v = int(Eval(SE_GET_BASE_AV, av));
+    int target = (std::max)(lo, (std::min)(hi, v + dir * step));
+    Run("player.SetAV %s 0", av);
+    int bonus = int(Eval(SE_GET_BASE_AV, av));
+    Run("player.SetAV %s %d", av, (std::max)(0, target - bonus));
+    return name + ": " + Num(Eval(SE_GET_BASE_AV, av));
+}
+
+template <typename Id>
+std::vector<se::Entry> AVEntries(const char* const* avs, const Id* ids, int n)
+{
+    std::vector<se::Entry> out;
+    for (int i = 0; i < n; ++i) out.push_back({ avs[i], AVName(avs[i], ids[i]) + "  " + Num(Eval(SE_GET_BASE_AV, avs[i])) });
+    return out;
+}
+
+using se::ModuleDir;
+using se::Narrow;

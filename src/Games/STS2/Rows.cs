@@ -214,40 +214,7 @@ namespace TrainerModule
 
         // As the mod's picker: BBCode tags and line breaks out
         static string Clean(string text) => Tags.Replace(text, "").Replace("\n", " ").Trim();
-
-        static int Verb(double v, int count)
-        {
-            int i = (int)v;
-            if (i < 0 || i >= count) throw new ArgumentException("unknown button");
-            return i;
-        }
-
-        static T Pick<T>(List<T> list, string? key)
-        {
-            if (key == null) throw new ArgumentException("pick an entry first");
-            if (!int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i) || i < 0 || i >= list.Count)
-                throw new InvalidOperationException("the list changed, pick the entry again");
-            return list[i];
-        }
-    }
-
-    internal sealed class Row : ICheat, IListSource
-    {
-        public CheatInfo Info { get; }
-        public Func<double, string?, string?, string?>? Run;
-        public Action? Stop;
-        public Func<double?>? ReadValue;
-        public Func<string?, string[]>? Source;
-
-        public Row(Kind kind, string id, string name, string group, string tip)
-        {
-            Info = new CheatInfo { Id = id, Kind = kind, Name = name, Group = group, Tip = tip.EndsWith("_desc") ? null : tip };
-        }
-
-        public void Patch(Harmony h) { } // the mod's [HarmonyPatch] classes are patched once, class by class, in Entry.Build
-        public string? Apply(double value, string? args, string? key = null) => Run?.Invoke(value, args, key);
-        public void Off() => Stop?.Invoke();
-        public double? Read() => ReadValue?.Invoke();
-        public string[] Entries(string? parentKey) => Source?.Invoke(parentKey) ?? new string[0];
+        static int Verb(double v, int count) => ModuleCommon.Verb(v, count);
+        static T Pick<T>(List<T> list, string? key) => ModuleCommon.Pick(list, key);
     }
 }

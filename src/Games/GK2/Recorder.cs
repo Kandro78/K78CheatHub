@@ -70,9 +70,10 @@ namespace TrainerModule
             try
             {
                 var labels = new List<string> { value() };
-                for (; steps < 64; steps++)
+                while (steps < 64)
                 {
                     step(1);
+                    steps++;
                     string v = value();
                     if (v == labels[0]) return labels.Count > 1 ? labels : null;
                     labels.Add(v);
@@ -126,7 +127,7 @@ namespace TrainerModule
 
         static Row InfoRow(string name, Func<string> value) => new Row(Kind.Info, name)
         {
-            Source = () =>
+            Source = _ =>
             {
                 try
                 {
@@ -148,12 +149,7 @@ namespace TrainerModule
             Rows.Add(r);
         }
 
-        internal static int Verb(double v, int count)
-        {
-            int i = (int)v;
-            if (i < 0 || i >= count) throw new ArgumentException("unknown button");
-            return i;
-        }
+        internal static int Verb(double v, int count) => ModuleCommon.Verb(v, count);
 
         // Like the mod's menu, a failing button is reported and stays usable (the host would mark the row broken).
         // The mod's status text is the app's message; no text: "<row>: done".
@@ -172,23 +168,6 @@ namespace TrainerModule
         // TMP markup in the mod's texts: game font icons by name ("[wskull]"), other tags dropped.
         static readonly Regex Sprite = new Regex("<sprite name=\"?([^\">]+)\"?>"), Tag = new Regex("<[^>]+>");
         internal static string Clean(string s) => Tag.Replace(Sprite.Replace(s ?? "", "[$1]"), "").Trim();
-    }
-
-    internal class Row : ICheat, IListSource
-    {
-        public CheatInfo Info { get; }
-        public Func<double, string, string, string> Run;
-        public Action Stop;
-        public Func<double?> ReadValue;
-        public Func<string[]> Source;
-
-        public Row(Kind kind, string name) { Info = new CheatInfo { Kind = kind, Name = (name ?? "").Trim() }; }
-
-        public void Patch(Harmony h) { }
-        public string Apply(double value, string args, string key = null) => Run?.Invoke(value, args, key);
-        public void Off() => Stop?.Invoke();
-        public double? Read() => ReadValue?.Invoke();
-        public string[] Entries(string parentKey) => Source?.Invoke() ?? new string[0];
     }
 }
 

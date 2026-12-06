@@ -87,7 +87,9 @@ namespace
         GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
         before = same && CompareFileTime(&written, &created) < 0;
         if (same) return true;
-        bool ok = WriteFileAll(path, want);
+        std::wstring tmp = path + L".tmp";
+        bool ok = WriteFileAll(tmp, want) && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+        if (!ok) DeleteFileW(tmp.c_str());
         Log("%ls %s", path.substr(path.find_last_of(L'\\') + 1).c_str(), ok ? "written" : "NOT written");
         return ok;
     }
@@ -121,30 +123,9 @@ namespace
     }
 
     // ---- actions ----
-    std::string Trim(std::string s)
-    {
-        while (!s.empty() && isspace((unsigned char)s.front())) s.erase(s.begin());
-        while (!s.empty() && isspace((unsigned char)s.back())) s.pop_back();
-        return s;
-    }
-
-    // "key=value;key=value" from the app's input fields; the number under `key` in min..max
     long long Int(const std::string& args, const char* key, long long min, long long max)
     {
-        std::string want = std::string(key) + "=", s;
-        size_t p = 0;
-        while (p <= args.size())
-        {
-            size_t e = args.find(';', p);
-            if (e == std::string::npos) e = args.size();
-            if (args.compare(p, want.size(), want) == 0) s = Trim(args.substr(p + want.size(), e - p - want.size()));
-            p = e + 1;
-        }
-        char* end = nullptr;
-        long long v = s.empty() ? 0 : strtoll(s.c_str(), &end, 10);
-        if (s.empty() || *end || v < min || v > max)
-            throw se::InputError("enter a whole number from " + std::to_string(min) + " to " + std::to_string(max));
-        return v;
+        return se::Int(se::Fields(args), key, min, max);
     }
 
     se::Row Act(const char* id, const char* label, const char* tab, const char* hint, std::function<std::string(const std::string&)> fn, const char* desc = "")
@@ -227,8 +208,8 @@ namespace
             return out;
         };
         ap.act = [](double, const std::string&, const std::string& key) {
-            if (key.empty()) throw se::InputError("pick a companion");
-            Run("cm_cmd approval " + std::to_string(atoi(key.c_str())));
+            size_t idx = se::Index(key, 30000, "pick a companion");
+            Run("cm_cmd approval " + std::to_string(idx));
             return std::string("Done.");
         };
         rows.push_back(ap);
@@ -261,8 +242,7 @@ namespace
         };
         it.act = [](double verb, const std::string&, const std::string& key) {
             if (!itemsLive) throw se::InputError("The item list was just written: restart the game once, then items can be given.");
-            size_t row = key.empty() ? g_items.size() : strtoul(key.c_str(), nullptr, 10);
-            if (row >= g_items.size()) throw se::InputError("pick an item");
+            size_t row = se::Index(key, g_items.size(), "pick an item");
             int qty = verb >= 1 ? 10 : 1;
             for (auto& l : Run("cm_cmd item " + std::to_string(row) + " " + std::to_string(qty)))
                 if (l.rfind("added ", 0) == 0)
@@ -314,7 +294,9 @@ namespace
         ab.act = [](double verb, const std::string&, const std::string& key) {
             size_t bar = key.find('|');
             if (bar == std::string::npos) throw se::InputError("pick a party member, then a talent, spell or skill");
-            Run(std::string(verb >= 1 ? "cm_cmd unlearn " : "cm_cmd learn ") + key.substr(0, bar) + " " + key.substr(bar + 1));
+            size_t member = se::Index(key.substr(0, bar), 30000, "pick a party member, then a talent, spell or skill");
+            size_t ability = se::Index(key.substr(bar + 1), 1000000, "pick a party member, then a talent, spell or skill");
+            Run(std::string(verb >= 1 ? "cm_cmd unlearn " : "cm_cmd learn ") + std::to_string(member) + " " + std::to_string(ability));
             return std::string(verb >= 1 ? "Removed." : "Learned.");
         };
         rows.push_back(ab);
@@ -362,9 +344,11 @@ namespace
         return "";
     }
 
-    // IDirectInputDevice8::GetDeviceState (slot 9) of the system dinput8, shared by every device: read from a throwaway keyboard.
+    // Main-thread input/message pump (0x004147B0, runs even while unfocused); falls back to dinput8 GetDeviceState.
     void* ResolveFrame()
     {
+        static const unsigned char pump[16] = { 0x83, 0xec, 0x1c, 0x53, 0x56, 0x57, 0x8b, 0xf1, 0xe8, 0x73, 0xe4, 0xfe, 0xff, 0x8b, 0xc8, 0xe8 };
+        if (void* p = FindFn(0x004147b0, pump, "window pump")) { Log("frame: window pump"); return p; }
         wchar_t sys[MAX_PATH];
         GetSystemDirectoryW(sys, MAX_PATH);
         HMODULE di = LoadLibraryW((std::wstring(sys) + L"\\dinput8.dll").c_str());

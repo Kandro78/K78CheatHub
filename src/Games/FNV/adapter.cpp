@@ -35,7 +35,8 @@ namespace
     }
 
 #define SE_ROW_PREFIX "fnv."
-#include "../Fallout/rows.h" // Sync, Rows, ApplyCarry, CarryTweak, Hex, HexOf, FormOf, ModuleDir, Narrow (shared with FO3)
+#define SE_GET_BASE_AV "GetBaseAV %s"
+#include "../Fallout/rows.h"
 
     // ---- achievement guard ----
     std::string g_achievementWarning; // set when the console-use check could not be patched
@@ -75,24 +76,6 @@ namespace
         };
     }
 
-    // the mod's AVRow change: base value in steps, skills measured without the S.P.E.C.I.A.L. bonus
-    std::string StepAV(const char* av, const std::string& name, int dir, int step, int lo, int hi)
-    {
-        int v = int(Eval("GetBaseAV %s", av));
-        int target = (std::max)(lo, (std::min)(hi, v + dir * step));
-        Run("player.SetAV %s 0", av);
-        int bonus = int(Eval("GetBaseAV %s", av));
-        Run("player.SetAV %s %d", av, (std::max)(0, target - bonus));
-        return name + ": " + Num(Eval("GetBaseAV %s", av));
-    }
-
-    std::vector<se::Entry> AVEntries(const char* const* avs, const char* const* names, int n)
-    {
-        std::vector<se::Entry> out;
-        for (int i = 0; i < n; ++i) out.push_back({ avs[i], AVName(avs[i], names[i]) + "  " + Num(Eval("GetBaseAV %s", avs[i])) });
-        return out;
-    }
-
     // the mod's BuildPerkList filter and labels
     std::vector<BGSPerk*> PerkList(bool traits)
     {
@@ -124,12 +107,6 @@ namespace
         if (verb == 1 && rank <= 0) throw se::InputError(Game::Name(perk) + ": you don't have it");
         Run(verb == 0 ? "player.AddPerk %08X" : "player.RemovePerk %08X", perk->refID);
         return Game::Name(perk) + T(": done");
-    }
-
-    const char* TypeName(UInt8 type)
-    {
-        for (const auto& t : ITEM_TYPES) if (t.type == type) return t.name;
-        return "";
     }
 
     // the mod's AddItemRows over every item type
@@ -181,13 +158,6 @@ namespace
         default: set(0, 0); break;
         }
         return Game::Name(rep) + ": " + Rep(rep, 1) + " / " + Rep(rep, 0);
-    }
-
-    std::vector<se::Entry> MarkerEntries()
-    {
-        std::vector<se::Entry> out;
-        for (const Marker& m : MapMarkers()) out.push_back({ HexOf(m.ref), m.name + "  (" + m.world + ")" });
-        return out;
     }
 
     // the mod's BuildSpawn list: every named person and creature, once per name

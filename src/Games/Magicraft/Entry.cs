@@ -19,27 +19,8 @@ namespace TrainerModule
         static Host? host;
         static PipeServer? pipe;
 
-        public static int Start(string pipeName)
-        {
-            try
-            {
-                return ModuleStart.Run(() =>
-                {
-                    var harmony = new Harmony("trainerapp.magicraft");
-                    try { return Build(harmony, pipeName); }
-                    catch
-                    {
-                        harmony.UnpatchAll(harmony.Id); // a later retry starts clean instead of patching twice
-                        throw;
-                    }
-                });
-            }
-            catch (Exception e)
-            {
-                Log("start failed: " + e);
-                return 2;
-            }
-        }
+        public static int Start(string pipeName) =>
+            ModuleCommon.Start("trainerapp.magicraft", pipeName, Build);
 
         static Host Build(Harmony harmony, string pipeName)
         {
@@ -118,7 +99,7 @@ namespace TrainerModule
             var items = new Row(Kind.List, L.T("Items"));
             items.Info.Verbs = new[] { "Give" };
             items.Info.Tip = L.T("Click to drop it at your feet.") + " " + L.T("Click to add the curse.");
-            items.Source = () =>
+            items.Source = _ =>
             {
                 entries.Clear();
                 if (!ItemCatalog.Ready) return new string[0];
@@ -188,19 +169,8 @@ namespace TrainerModule
             catch (Exception e) { LogOnce("version not read: " + e.Message); return "?"; }
         }
 
-        static readonly HashSet<string> logged = new HashSet<string>();
-        public static void LogOnce(string line) { lock (logged) if (!logged.Add(line)) return; Log(line); }
-
-        // Next to the module in the app's folder, never in the game folder.
-        public static void Log(string line)
-        {
-            try
-            {
-                var dir = Path.GetDirectoryName(typeof(Entry).Assembly.Location)!;
-                File.AppendAllText(Path.Combine(dir, "module.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line + Environment.NewLine);
-            }
-            catch (IOException) { }
-        }
+        public static void LogOnce(string line) => ModuleCommon.LogOnce(line);
+        public static void Log(string line) => ModuleCommon.Log(line);
     }
 
     class MagicraftGameState : IGameState

@@ -220,7 +220,11 @@ namespace
             auto put = [&line](const std::string& what, const std::string& with) {
                 for (size_t at; (at = line.find(what)) != std::string::npos;) line.replace(at, what.size(), with);
             };
-            for (auto& fd : fields) put(std::string("{") + fd.key + "}", Value(f, fd));
+            for (auto& fd : fields)
+            {
+                std::string tok = std::string("{") + fd.key + "}";
+                if (line.find(tok) != std::string::npos) put(tok, Value(f, fd));
+            }
             put("{me}", MyTag());
             if (!lenient) return Run(line);
             auto a = Console(line);

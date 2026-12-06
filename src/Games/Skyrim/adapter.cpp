@@ -48,8 +48,7 @@ namespace
     // BGSSaveLoadManager::Save_Impl (AE id 35727, CommonLib's RELOCATION_ID(34818, 35727)): every save path found
     // calls it (the queued saves from the main loop body 36564 via 35772, and 22940, 35533; probe in the report).
     // The mod kept its bonuses in a co-save; without one, a save must not hold them or each load would stack another.
-    using SaveFn = bool (*)(void*, std::int32_t, std::uint32_t, const char*);
-    SaveFn g_saveOrig = nullptr;
+    Shims::SaveFn g_saveOrig = nullptr;
     DWORD g_mainTid = 0;
     bool g_saveHooked = false;
 
@@ -66,19 +65,10 @@ namespace
         return Bonus::WithoutBonuses(Cheats::Get(), ApplyBonuses, [&] { return g_saveOrig(mgr, device, stats, name); });
     }
 
-    // 1.7.104's first 16 bytes of each (as the Enderal module; checked against SkyrimSE.exe read as data, RVAs 0x6227F0, 0x658870)
-    constexpr unsigned char SAVE_IMPL_START[16]{ 0x44, 0x89, 0x44, 0x24, 0x18, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
-    constexpr unsigned char MAIN_LOOP_START[16]{ 0x48, 0x8B, 0xC4, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x81, 0xEC, 0x30 };
-
     void HookSaves()
     {
-        auto fn = reinterpret_cast<unsigned char*>(REL::ID(35727).address());
-        // 1.7.104's Save_Impl starts with mov [rsp+18h], r8d (probe)
-        if (std::memcmp(fn, SAVE_IMPL_START, sizeof SAVE_IMPL_START) != 0) throw std::runtime_error("id 35727 does not start like Save_Impl");
-        g_mainTid = GetCurrentThreadId();
-        if (!se::Detour(fn, reinterpret_cast<void*>(&SaveHook), reinterpret_cast<void**>(&g_saveOrig))) throw std::runtime_error("save hook failed");
+        Shims::HookSaveImpl(&SaveHook, g_saveOrig, g_mainTid, "id 35727 does not start like Save_Impl");
         g_saveHooked = true;
-        se::Log("save hook at Save_Impl");
     }
 
     // ---- per-frame steps (SeHost drops a failing one and breaks its rows; the others keep running) ----
@@ -552,12 +542,7 @@ namespace
         return rows;
     }
 
-    std::string Narrow(const std::wstring& w)
-    {
-        std::string s;
-        for (wchar_t c : w) s += c < 128 ? static_cast<char>(c) : '?';
-        return s;
-    }
+    using se::Narrow;
 
     // Runs on the bootstrap's thread after the version and module checks passed: the first REL/Address Library use.
     void* ResolveFrame()
@@ -566,12 +551,7 @@ namespace
         wchar_t exe[MAX_PATH];
         GetModuleFileNameW(nullptr, exe, MAX_PATH);
         if (SkyrimIsEnderalFolder(std::filesystem::path(exe).parent_path().c_str())) { se::Log("refused: this is Enderal (Data\\Enderal - Forgotten Stories.esm next to the exe); use the app's Enderal entry"); return nullptr; }
-        constexpr auto LIB = L"Data/SKSE/Plugins/versionlib-1-7-104-0.bin"; // where CommonLib's IDDatabase reads it (game folder)
-        if (!std::filesystem::exists(LIB)) { se::Log("refused: the Address Library (Data\\SKSE\\Plugins\\versionlib-1-7-104-0.bin) is not in the game folder"); return nullptr; }
-        auto fn = reinterpret_cast<const unsigned char*>(REL::ID(36564).address());
-        // 1.7.104's main-loop body (probe); anything else is another mod's hook or not the function the probe found
-        if (std::memcmp(fn, MAIN_LOOP_START, sizeof MAIN_LOOP_START) != 0) { se::Log(std::format("refused: id 36564 at {} does not start like the main-loop body (hooked by another mod or not 1.7.104's)", (const void*)fn)); return nullptr; }
-        return const_cast<unsigned char*>(fn);
+        return Shims::ResolveMainLoop();
     }
 }
 

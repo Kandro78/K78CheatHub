@@ -135,7 +135,7 @@ namespace UnderrailCheats
             var r = Add(new Row(CheatKind.List, label));
             r.Info.Verbs = verbs.Select(b => b.Key).ToArray();
             List<KeyValuePair<object, string>> shown = null;
-            r.Source = () =>
+            r.Source = _ =>
             {
                 shown = source() ?? new List<KeyValuePair<object, string>>();
                 return shown.Select((kv, i) => i + "\t" + (kv.Value ?? "")).ToArray();
@@ -165,12 +165,7 @@ namespace UnderrailCheats
         static string Slug(string s) => new string((s ?? "").ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
         static string Or(string a, string b) => string.IsNullOrWhiteSpace(a) ? b : a;
 
-        static int Verb(double v, int count)
-        {
-            int i = (int)v;
-            if (i < 0 || i >= count) throw new ArgumentException("unknown button");
-            return i;
-        }
+        static int Verb(double v, int count) => ModuleCommon.Verb(v, count);
 
         static string Eval(Func<string> f)
         {
@@ -199,29 +194,5 @@ namespace UnderrailCheats
     internal class ComboRow
     {
         public void b(object value) { }
-    }
-
-    internal class Row : ICheat, IListSource
-    {
-        public CheatInfo Info { get; }
-        public Func<double, string, string, string> Run;
-        public Action Stop;
-        public Func<double> ReadValue;
-        public Func<string[]> Source;
-        public readonly List<Func<string>> Lines = new List<Func<string>>();
-
-        public Row(CheatKind kind, string name) { Info = new CheatInfo { Kind = kind, Name = (name ?? "").Trim() }; }
-
-        public void Patch(Harmony h) { }
-        public string Apply(double value, string args, string key = null) => Run?.Invoke(value, args, key);
-        public void Off() => Stop?.Invoke();
-        public double? Read() => ReadValue == null ? (double?)null : ReadValue();
-
-        public string[] Entries(string parentKey)
-        {
-            if (Source != null) return Source();
-            return Lines.Select(l => { try { return l() ?? ""; } catch (Exception) { return ""; } })
-                .Where(s => s.Trim().Length > 0).ToArray();
-        }
     }
 }

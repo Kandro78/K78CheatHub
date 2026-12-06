@@ -27,8 +27,8 @@ copy /y build\cheats\Kenshi.Cheats.dll out\x64\ >nul || exit /b 1
 endlocal
 
 rem ---- Kenshi.Module.dll (VS 2022) ----
-set CMAKE=D:\VS2022BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe
-if not exist build\x64\KenshiModule.sln (
+call "%~dp0..\..\cmake-env.cmd"
+if not exist build\x64\CMakeCache.txt (
     "%CMAKE%" -S . -B build\x64 -G "Visual Studio 17 2022" -A x64 || exit /b 1
 )
 "%CMAKE%" --build build\x64 --config Release --target Kenshi.Module Kenshi.Module.Test || exit /b 1

@@ -19,12 +19,14 @@ namespace TrainerModule
         readonly Action<object> onMission;
         readonly Action<float> tick;
         readonly Func<object?> campaign;
+        readonly Func<object?>? mission;
         object? last;
+        object? lastMission;
 
-        // campaign: the running campaign once its models exist, else null.
-        public Lifecycle(Action onCampaign, Action<object> onMission, Action<float> tick, Func<object?> campaign)
+        // campaign: the running campaign once its models exist, else null; mission: the running mission if any.
+        public Lifecycle(Action onCampaign, Action<object> onMission, Action<float> tick, Func<object?> campaign, Func<object?>? mission = null)
         {
-            this.onCampaign = onCampaign; this.onMission = onMission; this.tick = tick; this.campaign = campaign;
+            this.onCampaign = onCampaign; this.onMission = onMission; this.tick = tick; this.campaign = campaign; this.mission = mission;
         }
 
         public void Attach(Harmony h)
@@ -45,8 +47,12 @@ namespace TrainerModule
                 postfix: postfix == null ? null : new HarmonyMethod(typeof(Lifecycle), postfix));
         }
 
-        // Also run every tick: catches a campaign loaded before the module started, or one the load hook missed.
-        public void OnConnect() => CampaignLoaded();
+        // Also run every tick: catches a campaign or battle loaded before the module started, or one the load hook missed.
+        public void OnConnect()
+        {
+            CampaignLoaded();
+            if (mission?.Invoke() is { } m) MissionLoaded(m);
+        }
 
         // At most once per campaign object; remembered before running, so a failure isn't retried every frame.
         internal void CampaignLoaded()
@@ -57,8 +63,15 @@ namespace TrainerModule
             onCampaign();
         }
 
+        internal void MissionLoaded(object m)
+        {
+            if (ReferenceEquals(m, lastMission)) return;
+            lastMission = m;
+            onMission(m);
+        }
+
         static void AfterCampaignInit() => Guard("campaign", () => active?.CampaignLoaded());
-        static void BeforeMissionStart(object __instance) => Guard("mission", () => active?.onMission(__instance));
+        static void BeforeMissionStart(object __instance) => Guard("mission", () => active?.MissionLoaded(__instance));
 
         static void AfterAppTick(float dt) => Guard("tick", () =>
         {

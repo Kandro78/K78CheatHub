@@ -16,21 +16,3 @@ namespace MagicraftCheatMenu
         internal static readonly TrainerModule.ConfigEntry<bool> PauseWhileOpen = new TrainerModule.ConfigEntry<bool>(true);
     }
 }
-
-namespace TrainerModule
-{
-    // The three BepInEx ManualLogSource calls the mod makes.
-    internal class ManualLogSource
-    {
-        public void LogInfo(object data) => Entry.Log("mod: " + data);
-        public void LogWarning(object data) => Entry.Log("mod warning: " + data);
-        public void LogError(object data) => Entry.Log("mod error: " + data);
-    }
-
-    // A BepInEx ConfigEntry's Value, kept in memory.
-    internal class ConfigEntry<T>
-    {
-        public T Value;
-        public ConfigEntry(T value) { Value = value; }
-    }
-}

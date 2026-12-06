@@ -107,6 +107,30 @@ public class BackupTests
         File.WriteAllText(Path.Combine(src, "x.plr"), "xy"); // played and saved before the next run
         Assert.NotNull(Backup.Run(Entry(src), root, since: DateTime.Now.AddSeconds(1))); // a later run
     }
+
+    [Fact]
+    public void Backup_DynamicSaveDirs_FindsLaterFolder_AndRetriesUnlockedFile()
+    {
+        var parent = Temp();
+        var sub = Path.Combine(parent, "Profile1");
+        var entry = new GameEntry("Terraria", "Terraria", 105600, "Terraria.Module.dll", "TrainerModule.Entry",
+            () => Directory.Exists(sub) ? new[] { sub } : Array.Empty<string>());
+        var root = Temp();
+        Assert.Null(Backup.Run(entry, root)); // folder does not exist yet at construction time
+
+        Directory.CreateDirectory(sub);
+        var locked = Path.Combine(sub, "locked.plr");
+        File.WriteAllText(locked, "secret");
+        File.WriteAllText(Path.Combine(sub, "open.plr"), "ok");
+
+        using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.NotNull(Backup.Run(entry, root));
+
+        // Next connect after the lock is released: locked.plr was excluded from manifest.txt, so a fresh backup copies it.
+        var second = Backup.Run(entry, root);
+        Assert.NotNull(second);
+        Assert.Equal("secret", File.ReadAllText(Path.Combine(second!, "Profile1", "locked.plr")));
+    }
 }
 
 public class SettingsTests

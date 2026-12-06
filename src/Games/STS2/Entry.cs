@@ -25,6 +25,8 @@ namespace TrainerModule
     public static class Entry
     {
         static Host? host;
+        static Harmony? activeHarmony;
+        static bool patched;
         static PipeServer? pipe;
 
         // Called by AlcStart through reflection, which catches what escapes.
@@ -62,7 +64,8 @@ namespace TrainerModule
         // Signals are connected on the main thread: the deferred call runs there at the end of the current frame.
         static void HookTick()
         {
-            var tree = (SceneTree)Engine.GetMainLoop();
+            if (Engine.GetMainLoop() is not SceneTree tree)
+                throw new InvalidOperationException("scene tree not ready");
             Callable.From(() => tree.ProcessFrame += Tick).CallDeferred();
         }
 
@@ -73,6 +76,8 @@ namespace TrainerModule
                 throw new InvalidOperationException("the STS2 Cheat Menu mod is loaded in this game; turn it off in the game's mod settings");
 
             var rows = Rows.All();
+            activeHarmony = harmony;
+            patched = false;
             pipe = new PipeServer(pipeName, m => host?.Enqueue(m));
             host = new Host(rows, new STS2GameState(), harmony, m => pipe.Send(m), "Slay the Spire 2", GameVersion)
             {
@@ -80,7 +85,14 @@ namespace TrainerModule
             };
             host.Init();
 
-            // As ModEntry.Initialize: class by class, so one failing patch only disables its cheat.
+            pipe.Start();
+            Log("started, pipe " + pipeName + ", " + rows.Count + " rows");
+            return host;
+        }
+
+        // Patched on the first main-thread frame so Harmony never rewrites game methods while the main thread runs them.
+        static void PatchGame(Harmony harmony)
+        {
             foreach (Type type in AccessTools.GetTypesFromAssembly(typeof(Cheats).Assembly))
             {
                 if (type.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0) continue;
@@ -88,16 +100,13 @@ namespace TrainerModule
                 catch (Exception e) { Log("patch " + type.Name + " failed: " + e); }
             }
             Log("patched: " + string.Join(", ", harmony.GetPatchedMethods().Select(m => m.DeclaringType?.Name + "." + m.Name)));
-
-            pipe.Start();
-            Log("started, pipe " + pipeName + ", " + rows.Count + " rows");
-            return host;
         }
 
         // Every frame on the main thread, as the mod's OnProcessFrame (its menu's Process has no counterpart).
         static void Tick()
         {
             if (host == null) return; // not started (yet), or the last Build failed
+            if (!patched && activeHarmony is { } h) { patched = true; PatchGame(h); }
             try { host?.Tick(); }
             catch (Exception e) { LogOnce("host tick failed: " + e.Message); }
             try { Cheats.Tick(); }
@@ -111,18 +120,7 @@ namespace TrainerModule
             catch (Exception e) { LogOnce("version not read: " + e.Message); return "?"; }
         }
 
-        static readonly HashSet<string> logged = new HashSet<string>();
-        static void LogOnce(string line) { lock (logged) if (!logged.Add(line)) return; Log(line); }
-
-        // Next to the module in the app's folder, never in the game folder.
-        internal static void Log(string line, string? dir = null)
-        {
-            try
-            {
-                dir ??= Path.GetDirectoryName(typeof(Entry).Assembly.Location)!;
-                File.AppendAllText(Path.Combine(dir, "module.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line + System.Environment.NewLine);
-            }
-            catch (Exception) { } // never throws: Log runs inside StartNative's catch, and nothing may escape [UnmanagedCallersOnly]
-        }
+        static void LogOnce(string line) => ModuleCommon.LogOnce(line);
+        internal static void Log(string line, string? dir = null) => ModuleCommon.Log(line, dir);
     }
 }

@@ -14,7 +14,7 @@ A trainer for Windows. Pick a game, press Play, and toggle cheats from the windo
 [center][size=5][color=#EF233C][b]Requirements[/b][/color][/size][/center]
 Windows 10 or 11, 64-bit, and the game. No .NET install needed.
 
-A few games need something extra (BepInEx 6 for Vampire Survivors and Vampire Crawlers, the Address Library for Skyrim and Enderal, my cheat menu mod for Oblivion Remastered). The README in the zip lists what each game needs before you connect.
+A few games need something extra (BepInEx 6 for Vampire Survivors and Vampire Crawlers, the Address Library for Skyrim and Enderal, S4ModApi for The Settlers 4). The README in the zip lists what each game needs before you connect.
 
 [center][size=5][color=#EF233C][b]Installation[/b][/color][/size][/center]
 [list=1]

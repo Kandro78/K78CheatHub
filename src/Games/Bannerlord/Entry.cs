@@ -27,27 +27,8 @@ namespace TrainerModule
         static float campaignTimer;
         static float? appliedFastForward; // as SubModule: only a change of the setting is written
 
-        public static int Start(string pipeName)
-        {
-            try
-            {
-                return ModuleStart.Run(() =>
-                {
-                    var harmony = new Harmony("trainerapp.bannerlord");
-                    try { return Build(harmony, pipeName); }
-                    catch
-                    {
-                        harmony.UnpatchAll(harmony.Id); // a later retry starts clean instead of patching twice
-                        throw;
-                    }
-                });
-            }
-            catch (Exception e)
-            {
-                Log("start failed: " + e);
-                return 2;
-            }
-        }
+        public static int Start(string pipeName) =>
+            ModuleCommon.Start("trainerapp.bannerlord", pipeName, Build);
 
         static Host Build(Harmony harmony, string pipeName)
         {
@@ -66,7 +47,8 @@ namespace TrainerModule
             host = new Host(rows, new BannerlordGameState(), harmony, m => pipe.Send(m), "Bannerlord", GameVersion());
             host.Init();
             new Lifecycle(OnCampaign, OnMission, Tick,
-                () => Campaign.Current?.Models != null ? Campaign.Current : null).Attach(harmony);
+                () => Campaign.Current?.Models != null ? Campaign.Current : null,
+                () => Mission.Current).Attach(harmony);
             pipe.Start();
             Log("started, pipe " + pipeName + ", " + rows.Count + " rows");
             return host;
@@ -82,16 +64,23 @@ namespace TrainerModule
             CheatMissionBehavior.ClearKeptGear();
             // Not saved with the campaign, so a save never depends on the trainer
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(ListenerOwner, CheatActions.GrowChildren);
+            CampaignEvents.DailyTickEvent.AddNonSerializedListener(ListenerOwner, CheatActions.TopUpTavernWanderers);
             CampaignEvents.HeroPrisonerReleased.AddNonSerializedListener(ListenerOwner, CheatActions.OnPrisonerReleased);
             CampaignEvents.CrimeRatingChanged.AddNonSerializedListener(ListenerOwner, CheatActions.OnCrimeRatingChanged);
             CampaignEvents.HeroRelationChanged.AddNonSerializedListener(ListenerOwner, CheatActions.OnHeroRelationChanged);
             CampaignEvents.ConversationEnded.AddNonSerializedListener(ListenerOwner, CheatActions.OnConversationEnded);
             CampaignEvents.OnCollectLootsItemsEvent.AddNonSerializedListener(ListenerOwner, CheatMissionBehavior.OnCollectLoot);
-            // Last, so a model that fails to swap can't keep the listeners above from being added
-            Log("campaign: " + ModelSwap.Apply(Campaign.Current.Models, CheatModels.Wrappers()) + " models swapped");
+            // Last, so a model that fails to wrap can't keep the listeners above from being added
+            int wrapped = ModelWrap.EnsureOnTop(Campaign.Current.Models, CheatModels.Wrappers());
+            if (MissionGameModels.Current != null) wrapped += ModelWrap.EnsureOnTop(MissionGameModels.Current, new GameModel[] { new CheatDamageModel() });
+            Log("campaign: " + wrapped + " models wrapped");
         }
 
-        static void OnMission(object mission) => ((Mission)mission).AddMissionBehavior(new CheatMissionBehavior());
+        static void OnMission(object mission)
+        {
+            if (MissionGameModels.Current != null) ModelWrap.EnsureOnTop(MissionGameModels.Current, new GameModel[] { new CheatDamageModel() });
+            ((Mission)mission).AddMissionBehavior(new CheatMissionBehavior());
+        }
 
         // The mod's OnApplicationTick minus the menu key, the map button and AchievementFix, then the host.
         static void Tick(float dt)
@@ -103,6 +92,7 @@ namespace TrainerModule
                 {
                     CheatActions.StartPendingTalk();
                     CheatActions.UnlockBarterOffer();
+                    CheatActions.SkipTimeTick();
                 }
                 campaignTimer += dt;
                 if (campaignTimer > 0.25f && CheatActions.InCampaign)
@@ -137,7 +127,7 @@ namespace TrainerModule
             r.Info.Verbs = new[] { "Give 1", "Give 10", "Give 100", "Give 1 Fine", "Give 1 Masterwork", "Give 1 Legendary" };
             r.Tip = r.Info.Tip = "Puts the item in your inventory, normal or in a better quality (weapons, armour and horses).";
             var items = new Dictionary<string, ItemObject>();
-            r.Source = () =>
+            r.Source = _ =>
             {
                 items.Clear();
                 if (!CheatActions.InCampaign) return new string[0];
@@ -167,31 +157,17 @@ namespace TrainerModule
             catch (IOException) { return "?"; }
         }
 
-        static readonly HashSet<string> logged = new HashSet<string>();
-        public static void LogOnce(string line) { lock (logged) if (!logged.Add(line)) return; Log(line); }
-
-        // Next to the module in the app's folder, never in the game folder or Documents.
-        public static void Log(string line)
-        {
-            try
-            {
-                var dir = Path.GetDirectoryName(typeof(Entry).Assembly.Location)!;
-                File.AppendAllText(Path.Combine(dir, "module.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line + Environment.NewLine);
-            }
-            catch (IOException) { }
-        }
+        public static void LogOnce(string line) => ModuleCommon.LogOnce(line);
+        public static void Log(string line) => ModuleCommon.Log(line);
     }
 
     class BannerlordGameState : IGameState
     {
         public int NetMode => GameNetwork.IsSessionActive ? 1 : 0;
         public bool GameMenu => Game.Current == null; // main menu; campaign-only rows check the campaign themselves
-        static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
-        public bool Foreground => GetWindowThreadProcessId(GetForegroundWindow(), out uint pid) != 0 && pid == Pid;
+        static readonly int Pid = Process.GetCurrentProcess().Id;
+        public bool Foreground => Win32Key.Foreground(Pid);
         public bool KeyDown(string key) => Enum.TryParse<InputKey>(key, true, out var k) && Input.IsKeyDown(k);
-
-        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     }
 }
 

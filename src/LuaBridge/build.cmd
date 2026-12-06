@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set CMAKE=D:\VS2022BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe
+call "%~dp0..\cmake-env.cmd"
 cd /d "%~dp0"
 call :build Win32 x86 || exit /b 1
 call :build x64 x64 || exit /b 1

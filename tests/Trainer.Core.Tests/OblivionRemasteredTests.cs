@@ -46,8 +46,35 @@ public class OblivionRemasteredTests
     {
         var g = Assert.Single(Games.All, e => e.ProcessName == "OblivionRemastered-Win64-Shipping");
         Assert.Equal("orfile", g.ModuleType);
+        Assert.Equal("OR.Module.dll", g.ModuleDll);
+        Assert.Equal("trainer_start", g.Method);
         Assert.Equal("steam://rungameid/2623190", g.LaunchUri);
         Assert.EndsWith(@"ue4ss\Mods\ORCheatMenu", ORFileSession.ModDir(@"C:\G\OblivionRemastered\Binaries\Win64"));
+    }
+
+    [Fact]
+    public void OR_ModEnabled_ChecksUe4ssAndEnabledMarker()
+    {
+        using var d = new Temp();
+        var modDir = ORFileSession.ModDir(d.Path);
+        Directory.CreateDirectory(Path.Combine(modDir, "Scripts"));
+        Assert.False(ORFileSession.ModEnabled(d.Path));
+
+        File.WriteAllText(Path.Combine(modDir, "Scripts", "main.lua"), "");
+        Assert.False(ORFileSession.ModEnabled(d.Path)); // no UE4SS proxy DLL
+
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(modDir)!, "mods.txt"), "ORCheatMenu : 1 ; enabled\n");
+        Assert.True(ORFileSession.ModEnabled(d.Path, ue4ssLoaded: true)); // custom UE4SS proxy DLL already loaded in process
+        Assert.False(ORFileSession.ModEnabled(d.Path));
+
+        File.WriteAllText(Path.Combine(d.Path, "dwmapi.dll"), "");
+        Assert.True(ORFileSession.ModEnabled(d.Path));
+
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(modDir)!, "mods.txt"), "ORCheatMenu : 0\n");
+        Assert.False(ORFileSession.ModEnabled(d.Path));
+
+        File.WriteAllText(Path.Combine(modDir, "enabled.txt"), "");
+        Assert.True(ORFileSession.ModEnabled(d.Path));
     }
 
     [Fact]
@@ -106,6 +133,85 @@ public class OblivionRemasteredTests
         using var game = new FakeBridge(d.Path) { Loaded = false };
         e = await Assert.ThrowsAsync<InvalidOperationException>(() => ORFileSession.ConnectAsync(d.Path, 0, 1500));
         Assert.Contains("Load a save", e.Message);
+    }
+
+    [Fact]
+    public void OR_ConnectorOnDispatcher_DeliversHelloAfterAssign_HandlesHotkeys_AndKeepsOptions()
+    {
+        Exception? err = null;
+        var t = new Thread(() =>
+        {
+            var disp = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            System.Windows.Threading.DispatcherSynchronizationContext.SetSynchronizationContext(
+                new System.Windows.Threading.DispatcherSynchronizationContext(disp));
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            _ = RunAsync(disp, frame);
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        Assert.True(t.Join(15000), "dispatcher test timed out");
+        if (err != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(err).Throw();
+
+        async Task RunAsync(System.Windows.Threading.Dispatcher disp, System.Windows.Threading.DispatcherFrame frame)
+        {
+            try
+            {
+                var dir = Scratch.Dir("or-conn-");
+                using var game = new FakeBridge(dir);
+                Connector? active = null;
+                var seen = new List<Message>();
+                var c = new Connector();
+                try
+                {
+                    c.Received += m => disp.BeginInvoke(() => { if (active == c) seen.Add(m); });
+                    await c.ConnectOrFileAsync(dir);
+                    active = c;
+                    c.Start();
+
+                    await WaitFor(() => seen.Any(m => m.Type == "hello") && seen.Any(m => m.Type == "paused"));
+                    c.Send(new Message { Type = "hotkeys", Hotkeys = new Dictionary<string, string> { ["Player/God mode"] = "F1" } });
+                    c.Send(new Message { Type = "set", CheatId = "Player/Jump height", Value = 3 });
+                    await WaitFor(() => seen.Any(m => m.Type == "state" && m.Cheats?.Any(x => x.Id == "Player/Jump height") == true));
+
+                    Assert.DoesNotContain(seen, m => m.Type == "error");
+                    var jumpState = seen
+                        .Where(m => m.Type == "state" && m.Cheats != null)
+                        .SelectMany(m => m.Cheats!)
+                        .First(x => x.Id == "Player/Jump height");
+                    Assert.NotNull(jumpState.Options);
+                    Assert.Contains("Normal=1", jumpState.Options!);
+                }
+                finally { await Task.Run(c.Dispose); }
+            }
+            catch (Exception ex) { err = ex; }
+            finally { frame.Continue = false; }
+        }
+
+        static async Task WaitFor(Func<bool> ok)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (!ok())
+            {
+                if (sw.ElapsedMilliseconds > 5000) throw new TimeoutException("expected message never arrived on Dispatcher");
+                await Task.Delay(20);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ConnectPipe_RefusalInLog_AbortsBeforeFullTimeout()
+    {
+        var dir = Scratch.Dir("pipe-refusal-");
+        var log = Path.Combine(dir, "module.log");
+        var start = DateTime.Now.AddSeconds(-5);
+        File.WriteAllText(log, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + "refused: exe version 9.9.9 is not supported\r\n");
+        using var c = new Connector();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            c.ConnectPipe(Games.All[0], 999999, log, start, "timed out"));
+        Assert.True(sw.ElapsedMilliseconds < 4000, $"took {sw.ElapsedMilliseconds} ms");
+        Assert.Contains("9.9.9", ex.Message);
     }
 
     // Against the running game: only when the mod's test runner sets OR_LIVE_DIR (selftest.ps1 -Only hubidle). Elsewhere it
