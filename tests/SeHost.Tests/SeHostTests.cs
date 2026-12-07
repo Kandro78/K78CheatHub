@@ -149,7 +149,8 @@ public class SeHostTests
         Assert.Equal("SeTarget", hello.Game);
         Assert.Equal("1.2.3.4", hello.Version);
         Assert.Equal(new[] { ("fake.toggle", CheatKind.Toggle), ("fake.number", CheatKind.Number), ("fake.action", CheatKind.Action),
-            ("fake.list", CheatKind.List), ("fake.info", CheatKind.Info), ("fake.crash", CheatKind.Action), ("fake.badlist", CheatKind.List) },
+            ("fake.list", CheatKind.List), ("fake.info", CheatKind.Info), ("fake.crash", CheatKind.Action), ("fake.badlist", CheatKind.List),
+            ("fake.savepos", CheatKind.Action), ("fake.saved", CheatKind.List) },
             hello.Cheats!.Select(x => (x.Id, x.Kind)));
         var number = hello.Cheats!.Single(x => x.Id == "fake.number");
         Assert.Equal((0.0, 10.0, (double?)1.0), (number.Min, number.Max, number.Default));
@@ -455,5 +456,29 @@ public class SeHostTests
         Assert.Equal("", Hit("SkyrimSE.exe,skse64_loader.exe", "skse64_*.dll"));
         Assert.Equal("", Hit("a.dll", ""));
         AssertRefused(new[] { "1.2.3.4", "nvse_*.dll,kernel*.dll" }, "kernel32.dll");
+    }
+
+    [Fact]
+    public void SeHost_SavedPositions_SaveOverwriteTravelDelete()
+    {
+        using var run = Start("x64");
+        using var c = new Client(run);
+        c.Paused("Running");
+        c.Send(Act("fake.savepos", 0, "name=Camp"));
+        Assert.Contains("Saved: Camp  (Outdoors, 10 20 30)", c.Wait(m => m.Type == "done" && m.CheatId == "fake.savepos").Text);
+        // Saving again with the same name in the same area updates in place instead of taking a second slot.
+        c.Send(Act("fake.savepos", 0, "name=Camp"));
+        Assert.Contains("Saved: Camp", c.Wait(m => m.Type == "done" && m.CheatId == "fake.savepos").Text);
+        c.Send(new Message { Type = "list", CheatId = "fake.saved" });
+        var items = c.Wait(m => m.Type == "list" && m.CheatId == "fake.saved").Items!;
+        Assert.Single(items);
+        Assert.Equal("0\tCamp  (Outdoors, 10 20 30)", items[0]);
+        c.Send(Act("fake.saved", 0, null, "0"));
+        Assert.Equal("went 10", c.Wait(m => m.Type == "done" && m.CheatId == "fake.saved").Text);
+        c.Send(Act("fake.saved", 1, null, "0"));
+        Assert.Contains("Deleted: Camp", c.Wait(m => m.Type == "done" && m.CheatId == "fake.saved").Text);
+        c.Send(new Message { Type = "list", CheatId = "fake.saved" });
+        Assert.Empty(c.Wait(m => m.Type == "list" && m.CheatId == "fake.saved").Items!);
+        run.AssertHealthy();
     }
 }

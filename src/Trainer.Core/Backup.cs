@@ -62,6 +62,21 @@ namespace Trainer.Core
             return target;
         }
 
+        // Newest backup folder for `g`, its local creation time, and how many locked files were listed in skipped.txt.
+        public static (string Path, DateTime Created, int Skipped)? Latest(GameEntry g, string backupsRoot)
+        {
+            var gameRoot = Path.Combine(backupsRoot, g.Name);
+            if (!Directory.Exists(gameRoot)) return null;
+            var newest = Directory.GetDirectories(gameRoot)
+                .OrderByDescending(d => Directory.GetCreationTimeUtc(d))
+                .ThenByDescending(d => d, StringComparer.Ordinal)
+                .FirstOrDefault();
+            if (newest == null) return null;
+            var skippedFile = Path.Combine(newest, "skipped.txt");
+            int skipped = File.Exists(skippedFile) ? File.ReadAllLines(skippedFile).Count(l => l.Trim().Length > 0) : 0;
+            return (newest, Directory.GetCreationTime(newest), skipped);
+        }
+
         const string ManifestFile = "manifest.txt";
 
         // One line per save file: source folder index, relative path, size, last write time (UTC ticks).

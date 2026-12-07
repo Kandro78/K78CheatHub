@@ -62,14 +62,25 @@ namespace Trainer.Core
             return @"Removed BepInEx\plugins\" + Folder + " from the game. BepInEx and your other mods stay; Connect puts the plugin back.";
         }
 
-        // The game's folder from Steam's library list and the app's manifest (installdir), or null when Steam doesn't list it.
-        public static string? SteamGameDir(string steamDir, int appId)
+        // Steam's steamapps folders from libraryfolders.vdf.
+        public static string[] SteamLibraries(string steamDir)
         {
             var libraries = Path.Combine(steamDir, "steamapps", "libraryfolders.vdf");
-            if (!File.Exists(libraries)) return null;
-            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(libraries), "\"path\"\\s+\"([^\"]+)\""))
+            if (!File.Exists(libraries)) return Array.Empty<string>();
+            return System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(libraries), "\"path\"\\s+\"([^\"]+)\"")
+                .Cast<System.Text.RegularExpressions.Match>()
+                .Select(m => Path.Combine(m.Groups[1].Value.Replace(@"\\", @"\"), "steamapps"))
+                .Where(Directory.Exists)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
+        // The game's folder from pre-parsed steamapps folders and the app's manifest (installdir), or null when not installed.
+        public static string? SteamGameDir(string[] steamAppsDirs, int appId)
+        {
+            if (appId <= 0) return null;
+            foreach (var apps in steamAppsDirs)
             {
-                var apps = Path.Combine(m.Groups[1].Value.Replace(@"\\", @"\"), "steamapps");
                 var manifest = Path.Combine(apps, "appmanifest_" + appId + ".acf");
                 if (!File.Exists(manifest)) continue;
                 var dir = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(manifest), "\"installdir\"\\s+\"([^\"]+)\"");
@@ -77,6 +88,9 @@ namespace Trainer.Core
             }
             return null;
         }
+
+        // The game's folder from Steam's library list and the app's manifest (installdir), or null when Steam doesn't list it.
+        public static string? SteamGameDir(string steamDir, int appId) => SteamGameDir(SteamLibraries(steamDir), appId);
 
         static bool Same(string a, string b) =>
             File.Exists(b) && new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).SequenceEqual(File.ReadAllBytes(b));

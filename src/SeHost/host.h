@@ -91,6 +91,21 @@ namespace se
     void SwitchAllOff();
     void RefreshValues();
 
+    struct Row;
+    struct Spot
+    {
+        std::string area;      // optional worldspace or cell key (empty when one world)
+        std::string areaLabel; // optional human area label shown in parentheses
+        double x = 0, y = 0, z = 0;
+        std::string name;
+    };
+
+    // Adds "Save current position" (Action, Name=name) and "Saved positions" (List: Travel, Delete), up to 50 entries
+    // kept in <ModuleDirW()>\<fileName>.
+    void AddSavedPositions(std::vector<Row>& rows, const std::string& saveId, const std::string& listId,
+        const std::string& tab, const std::wstring& fileName,
+        std::function<Spot()> readPos, std::function<std::string(const Spot&)> goPos);
+
     struct Row
     {
         std::string id, label, tab, desc; // desc: the tooltip

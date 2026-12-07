@@ -85,6 +85,7 @@
   "Cure",
   "Cure diseases",
   "Dawn",
+  "Delete",
   "Destruction",
   "Dusk",
   "Endurance",
@@ -143,6 +144,7 @@
   "Movement speed",
   "Multiplies weapon damage for everyone, enemies too. Use it with god mode.",
   "Mysticism",
+  "Name",
   "No clipping",
   "No damage, unlimited magicka, fatigue and carry weight.",
   "No fall damage",
@@ -175,7 +177,9 @@
   "Running quests, their stages, completing them.",
   "Sandbox",
   "Save",
+  "Save current position",
   "Save this spot",
+  "Saved positions",
   "Search every creature and person and place them next to you.",
   "Search every item in the game and add it.",
   "Security",
@@ -213,6 +217,7 @@
   "Unlimited arrows",
   "Unlimited carry weight",
   "Unlimited magicka",
+  "Up to 50 positions, kept beside this game's hub module.",
   "Walk and fly through walls and the ground.",
   "Weapon damage",
   "Weapons and armor keep their condition.",
@@ -223,5 +228,6 @@
   "Your character level. Type a value or use Left/Right.",
   "Your fame.",
   "Your infamy.",
-  "Your magicka refills all the time."
+  "Your magicka refills all the time.",
+  "Your saved positions for this game."
 ]

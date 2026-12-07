@@ -17,7 +17,7 @@ public class KcdTests
         ("cure", 2, "Player"), ("wash", 2, "Player"), ("reading", 0, "Player"), ("night", 0, "Player"), ("save", 2, "Player"),
         ("spot", 2, "Player"), ("forgive", 2, "Player"), ("reputation", 2, "Player"),
         ("looks", 2, "Character"), ("perks", 2, "Character"), ("packs", 2, "Items"), ("items", 3, "Items"),
-        ("freeze", 0, "World"), ("weather", 2, "World"), ("pos", 2, "World"), ("teleport", 2, "World"), ("town", 2, "World"),
+        ("freeze", 0, "World"), ("weather", 2, "World"), ("pos", 2, "World"), ("teleport", 2, "World"), ("savepos", 2, "World"), ("saved", 3, "World"), ("town", 2, "World"),
         ("marker", 2, "World"), ("unlock", 2, "World"), ("traders", 2, "World"),
         ("person", 2, "NPCs"), ("scare", 2, "NPCs"), ("animals", 2, "NPCs"), ("horse", 2, "Companions"), ("dog", 2, "Companions"),
         ("lua", 2, "Debug"),

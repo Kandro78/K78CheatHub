@@ -235,6 +235,7 @@ namespace
         add(Button("restoreAll", "RestoreAll", "$CM_RestoreAll", "$CM_InfoRestoreAll", player));
         add(Button("clearBounty", "ClearBounty", "$CM_ClearBounty", "$CM_InfoClearBounty", player,
             [] { return " (" + Commas(std::llround(Cheat::Get("Bounty"))) + ")"; }));
+        Shims::AddSavedPositions(rows, "enderal.", player, L"Enderal.positions.txt");
 
         // ---- Items (the mod's ItemsPage) ----
         const std::string items = Txt("$CM_I_TabItems");

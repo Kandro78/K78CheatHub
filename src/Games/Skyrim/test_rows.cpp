@@ -18,38 +18,55 @@ extern "C" __declspec(dllexport) int __cdecl se_test_rows(char* buf, int n)
 #include "bonus.h"
 namespace
 {
-    struct FakeState { bool unlimitedCarry = false, waterBreathing = false; std::int32_t speedPct = 100; float appliedCarry = 0, appliedSpeed = 0, appliedBreath = 0; };
-    struct Values { float carry = 300, speed = 100, breath = 0; };
+    struct FakeState
+    {
+        bool unlimitedCarry = false, waterBreathing = false;
+        std::int32_t speedPct = 100;
+        std::array<std::int32_t, 3> regenPct{ 100, 100, 100 };
+        std::int32_t unarmedBonus = 0;
+        float appliedCarry = 0, appliedSpeed = 0, appliedBreath = 0;
+        std::array<float, 3> appliedRegen{};
+        float appliedUnarmed = 0;
+    };
+    struct Values { float carry = 300, speed = 100, breath = 0; std::array<float, 3> regen{ 100, 100, 100 }; float unarmed = 4; };
     void Delta(float& av, float target, float& applied) { if (target != applied) { av += target - applied; applied = target; } } // Cheats.cpp ApplyDelta
     void Apply(FakeState& s, Values& v)
     {
         Delta(v.carry, s.unlimitedCarry ? 100000.0f : 0.0f, s.appliedCarry);
         Delta(v.speed, static_cast<float>(s.speedPct - 100), s.appliedSpeed);
         Delta(v.breath, s.waterBreathing ? 1.0f : 0.0f, s.appliedBreath);
+        for (std::size_t i = 0; i < 3; ++i) Delta(v.regen[i], static_cast<float>(s.regenPct[i] - 100), s.appliedRegen[i]);
+        Delta(v.unarmed, static_cast<float>(s.unarmedBonus), s.appliedUnarmed);
+    }
+    bool Eq(const Values& a, const Values& b)
+    {
+        return a.carry == b.carry && a.speed == b.speed && a.breath == b.breath && a.regen == b.regen && a.unarmed == b.unarmed;
     }
 }
 
 extern "C" __declspec(dllexport) int __cdecl se_test_bonus()
 {
     const Values base;
+    const Values boosted{ base.carry + 100000, 200, 1, { 500, 300, 200 }, base.unarmed + 50 };
     FakeState s; Values player;
-    s.unlimitedCarry = s.waterBreathing = true; s.speedPct = 200;
+    s.unlimitedCarry = s.waterBreathing = true; s.speedPct = 200; s.regenPct = { 500, 300, 200 }; s.unarmedBonus = 50;
     Apply(s, player);
     for (int i = 0; i < 3; i++)
     {
         Values file;
         bool ok = Bonus::WithoutBonuses(s, [&] { Apply(s, player); }, [&] { file = player; return true; });
         if (!ok) return 1;
-        if (file.carry != base.carry || file.speed != base.speed || file.breath != base.breath) return 2; // the save holds no bonus
-        if (player.carry != base.carry + 100000 || player.speed != 200 || player.breath != 1) return 3;    // back on after the save
-        player = file;                                                                                     // load that save
-        s.appliedCarry = s.appliedSpeed = s.appliedBreath = 0;                                             // ForgetApplied
+        if (!Eq(file, base)) return 2;       // the save holds no bonus
+        if (!Eq(player, boosted)) return 3;  // back on after the save
+        player = file;                       // load that save
+        s.appliedCarry = s.appliedSpeed = s.appliedBreath = s.appliedUnarmed = 0;
+        s.appliedRegen = {};                 // ForgetApplied
         Apply(s, player);
-        if (player.carry != base.carry + 100000 || player.speed != 200 || player.breath != 1) return 4;    // one stack, not i+2
+        if (!Eq(player, boosted)) return 4;  // one stack, not i+2
     }
-    s.unlimitedCarry = s.waterBreathing = false; s.speedPct = 100;
+    s.unlimitedCarry = s.waterBreathing = false; s.speedPct = 100; s.regenPct = { 100, 100, 100 }; s.unarmedBonus = 0;
     Apply(s, player);
-    if (player.carry != base.carry || player.speed != base.speed || player.breath != base.breath) return 5; // off: back to base
+    if (!Eq(player, base)) return 5; // off: back to base
     return 0;
 }
 

@@ -14,7 +14,7 @@ Oblivion Remastered now works without UE4SS or the Cheat Menu mod.
 - Fixed a connect race when a game closes mid-attach, atomic settings saves, and save-backup folder pruning
 
 SHA-256: 6edc6b5fa7c30997e6c3ca0dfb378ac4bac1bc65ca43a40bfee435698758f8fe
-VirusTotal: <link>
+VirusTotal: https://www.virustotal.com/gui/file/6edc6b5fa7c30997e6c3ca0dfb378ac4bac1bc65ca43a40bfee435698758f8fe (2/66, only Bkav Pro and DeepInstinct flag it)
 
 If you'd like to support my work: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
 

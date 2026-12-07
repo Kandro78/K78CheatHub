@@ -226,3 +226,32 @@ std::vector<se::Entry> AVEntries(const char* const* avs, const Id* ids, int n)
 
 using se::ModuleDir;
 using se::Narrow;
+
+inline std::pair<std::string, std::string> FalloutArea()
+{
+    auto* p = Game::Player();
+    TESObjectCELL* c = p ? p->parentCell : nullptr;
+    if (!c) throw se::InputError("load a save first");
+    if (c->worldSpace)
+        return { "ws:" + HexOf(c->worldSpace->refID), Game::Name((TESForm*)c->worldSpace) };
+    return { "cell:" + HexOf(c->refID), Game::Name((TESForm*)c) };
+}
+
+inline void AddFalloutSavedPositions(std::vector<se::Row>& all, const wchar_t* fileName, std::function<std::tuple<double, double, double>()> getPos)
+{
+    se::AddSavedPositions(all, std::string(SE_ROW_PREFIX) + "savepos", std::string(SE_ROW_PREFIX) + "saved", "World", fileName,
+        [getPos]() -> se::Spot {
+            auto [area, lbl] = FalloutArea();
+            auto [x, y, z] = getPos();
+            return { area, lbl, x, y, z, "" };
+        },
+        [](const se::Spot& s) -> std::string {
+            auto [area, _] = FalloutArea();
+            if (!s.area.empty() && area != s.area)
+                throw se::InputError("enter " + (s.areaLabel.empty() ? s.area : s.areaLabel) + " first");
+            Run("player.SetPos X %.0f", s.x);
+            Run("player.SetPos Y %.0f", s.y);
+            Run("player.SetPos Z %.0f", s.z);
+            return "";
+        });
+}

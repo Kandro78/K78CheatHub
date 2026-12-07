@@ -2,6 +2,9 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
+
+namespace se { struct Row; }
 
 namespace Shims
 {
@@ -16,4 +19,5 @@ namespace Shims
     std::string StateNow();
     void HookSaveImpl(SaveFn detour, SaveFn& orig, unsigned long& mainTid, const char* mismatch);
     void* ResolveMainLoop();
+    void AddSavedPositions(std::vector<se::Row>& rows, const std::string& prefix, const std::string& tab, const wchar_t* fileName);
 }

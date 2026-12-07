@@ -23,7 +23,7 @@ public class FO3Tests
         // Items: every item type as one list
         ("items", 3, "Items"),
         // World
-        ("teleport", 3, "World"), ("spawn", 3, "World"), ("removeSpawned", 2, "World"), ("showMapMarkers", 2, "World"),
+        ("teleport", 3, "World"), ("savepos", 2, "World"), ("saved", 3, "World"), ("spawn", 3, "World"), ("removeSpawned", 2, "World"), ("showMapMarkers", 2, "World"),
         ("timeOfDay", 1, "World"), ("timeScale", 1, "World"),
         ("unlockTarget", 2, "World"), ("killTarget", 2, "World"), ("resurrectTarget", 2, "World"),
         // Tweaks: the four game settings, their reset, movement speed

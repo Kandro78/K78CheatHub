@@ -6,11 +6,15 @@
 // Rows only change the mod's State (and ask for an apply); the apply runs the mod's own OnGameLoaded() on a frame in
 // the world, one frame after the world came back, so a door's loading screen switches nothing off and on in the game.
 #include "host.h"
+#include "json.h"
 #include "shims.h"
 #include "Cheats.h"
 #include "Lang.h"
 #include "bonus.h"
 #include "../SkseShared/keys.h"
+#ifdef HUB_PROBE
+#include "../Fallout/probe_load.h"
+#endif
 
 bool SkyrimIsEnderalFolder(const wchar_t* gameDir);
 
@@ -18,10 +22,12 @@ namespace
 {
     using Cheats::State;
 
-    bool g_dirty = false;    // State changed: apply it on the next frame in the world
-    bool g_wasLive = false;  // the previous frame was in the world
-    bool g_dataRead = false; // the mod's OnDataLoaded ran (first frame in a world)
-    bool g_wantGod = false;  // God Mode as the app wants it (the game's flag is not saved and resets on load)
+    bool g_dirty = false;       // State changed: apply it on the next frame in the world
+    bool g_wasLive = false;     // the previous frame was in the world
+    bool g_dataRead = false;    // the mod's OnDataLoaded ran (first frame in a world)
+    bool g_wantGod = false;     // God Mode as the app wants it (the game's flag is not saved and resets on load)
+    bool g_wantNoClip = false;  // No-Clip as the app wants it (resets on load and disconnect)
+    bool g_spawnAllies = false; // Spawn as Allies toggle for Spawn NPC
     bool g_weatherSet = false;
     std::uint64_t g_frames = 0;
 
@@ -40,8 +46,10 @@ namespace
     void ForgetApplied()
     {
         auto& s = Cheats::Get();
-        if (s.appliedCarry || s.appliedSpeed || s.appliedBreath) g_dirty = true;
-        s.appliedCarry = s.appliedSpeed = s.appliedBreath = 0.0f;
+        if (s.appliedCarry || s.appliedSpeed || s.appliedBreath || s.appliedUnarmed
+            || s.appliedRegen[0] || s.appliedRegen[1] || s.appliedRegen[2]) g_dirty = true;
+        s.appliedCarry = s.appliedSpeed = s.appliedBreath = s.appliedUnarmed = 0.0f;
+        s.appliedRegen = {};
     }
 
     // ---- saves without the permanent bonuses ----
@@ -54,7 +62,7 @@ namespace
 
     void ApplyBonuses()
     {
-        try { Cheats::ApplyCarry(); Cheats::ApplySpeed(); Cheats::ApplyBreath(); }
+        try { Cheats::ApplyCarry(); Cheats::ApplySpeed(); Cheats::ApplyBreath(); Cheats::ApplyRegen(); Cheats::ApplyUnarmed(); }
         catch (const std::exception& e) { se::Log(std::string("save: bonus apply failed: ") + e.what()); }
     }
 
@@ -74,9 +82,10 @@ namespace
     // ---- per-frame steps (SeHost drops a failing one and breaks its rows; the others keep running) ----
     std::vector<std::string> g_applyRows; // rows that only change State and wait for the apply
     const std::vector<std::string> TICK_ROWS{ "skyrim.unlimitedHealth", "skyrim.unlimitedMagicka", "skyrim.unlimitedStamina",
-        "skyrim.noShoutCooldown", "skyrim.unlimitedArrows" };
+        "skyrim.noShoutCooldown", "skyrim.unlimitedArrows", "skyrim.unlimitedCharge" };
     const std::vector<std::string> CROSSHAIR_ROWS{ "skyrim.autoUnlock", "skyrim.unlockKeyLocks", "skyrim.openClawDoors", "skyrim.unlockMessages" };
-    const std::vector<std::string> BONUS_ROWS{ "skyrim.unlimitedCarry", "skyrim.speed", "skyrim.waterBreathing" };
+    const std::vector<std::string> BONUS_ROWS{ "skyrim.unlimitedCarry", "skyrim.speed", "skyrim.waterBreathing",
+        "skyrim.healthRegen", "skyrim.magickaRegen", "skyrim.staminaRegen", "skyrim.unarmedDamage" };
 
     std::vector<se::Step> Steps()
     {
@@ -93,6 +102,7 @@ namespace
                 g_dirty = false;
                 Cheats::Get().godMode = g_wantGod;
                 Cheats::OnGameLoaded(); // the mod's own apply of every toggle and value in State
+                if (Cheats::NoClip() != g_wantNoClip) Cheats::SetNoClip(g_wantNoClip);
             } },
             { "tick", TICK_ROWS, [live](const std::string& state) { if (live(state)) Cheats::Tick(); } },
             { "crosshair", CROSSHAIR_ROWS, [live](const std::string& state) { if (live(state)) Shims::PollCrosshair(); } },
@@ -100,6 +110,9 @@ namespace
                 if (live(state) && Cheats::Get().noCrimes && ++g_frames % 15 == 0) Cheats::DropBountiesNow(); // the mod: 4 times a second
             } },
             { "track", {}, [live](const std::string& state) { g_wasLive = live(state); } },
+#ifdef HUB_PROBE
+            { "probe", {}, [](const std::string& state) { ProbeLoad(state, [](const char* cmd) { Cheats::RunConsole(cmd); return true; }); } },
+#endif
         };
     }
 
@@ -132,6 +145,19 @@ namespace
         r.run = [f](double v) { Cheats::Get().*f = static_cast<std::int32_t>(v); g_dirty = true; };
         r.off = [f, def] { if (Cheats::Get().*f != def) { Cheats::Get().*f = def; g_dirty = true; } };
         r.read = [f]() -> std::optional<double> { return Cheats::Get().*f; };
+        return r;
+    }
+
+    se::Row RegenPick(const std::string& id, std::string_view key, const std::string& tab, std::size_t idx)
+    {
+        std::vector<std::pair<std::string, int>> opts{ { "100%", 100 }, { "200%", 200 }, { "300%", 300 }, { "500%", 500 }, { "1000%", 1000 } };
+        auto r = Row(id, key, tab, se::Number);
+        g_applyRows.push_back(r.id);
+        for (auto& [label, v] : opts) r.options.push_back(label + "=" + std::to_string(v));
+        r.min = 100; r.max = 1000; r.def = 100;
+        r.run = [idx](double v) { Cheats::Get().regenPct[idx] = static_cast<std::int32_t>(v); g_dirty = true; };
+        r.off = [idx] { if (Cheats::Get().regenPct[idx] != 100) { Cheats::Get().regenPct[idx] = 100; g_dirty = true; } };
+        r.read = [idx]() -> std::optional<double> { return Cheats::Get().regenPct[idx]; };
         return r;
     }
 
@@ -173,6 +199,20 @@ namespace
     }
 
     constexpr std::array QTY{ 1, 5, 10, 50, 100 };  // the mod's Quantity steps (Menu.cpp)
+    constexpr std::array SPAWN_QTY{ 1, 3, 5, 10 };   // the mod's Spawn NPC steps (Menu.cpp)
+    struct TemperTier { const char* key; float health; const char* bonus; };
+    constexpr std::array<TemperTier, 9> TEMPER_TIERS{ {
+        { "$CM_TemperNone", 1.0f, "" },
+        { "$CM_TemperFine", 1.1f, "+10%" },
+        { "$CM_TemperSuperior", 1.2f, "+20%" },
+        { "$CM_TemperExquisite", 1.3f, "+30%" },
+        { "$CM_TemperFlawless", 1.4f, "+40%" },
+        { "$CM_TemperEpic", 1.5f, "+50%" },
+        { "$CM_TemperLegendary", 1.6f, "+60%" },
+        { "$CM_TemperLegendary2", 3.0f, "" },
+        { "$CM_TemperLegendary5", 6.0f, "" },
+    } };
+
     std::vector<std::string> GiveVerbs()
     {
         std::vector<std::string> v;
@@ -252,6 +292,138 @@ namespace
         return "Teleported.";
     }
 
+    std::string CollKindLabel(Cheats::CollectibleKind k)
+    {
+        switch (k) {
+        case Cheats::CollectibleKind::kBarenziah:     return Txt("$CM_CollBarenziah");
+        case Cheats::CollectibleKind::kNirnroot:      return Txt("$CM_CollNirnroot");
+        case Cheats::CollectibleKind::kJiubPage:      return Txt("$CM_CollJiub");
+        case Cheats::CollectibleKind::kPendant:       return Txt("$CM_CollPendant");
+        case Cheats::CollectibleKind::kBlackBook:     return Txt("$CM_CollBlackBook");
+        case Cheats::CollectibleKind::kStandingStone: return Txt("$CM_CollStones");
+        case Cheats::CollectibleKind::kWordWall:      return Txt("$CM_CollWordWalls");
+        default:                                      return Txt("$CM_CollTreasures");
+        }
+    }
+
+    std::vector<Cheats::SavedPosPin> ReadSavedPins()
+    {
+        std::vector<Cheats::SavedPosPin> out;
+        const std::wstring path = se::ModuleDirW() + L"Skyrim.positions.txt";
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return out;
+        char buf[512];
+        while (fgets(buf, sizeof buf, f))
+        {
+            std::string l = buf;
+            while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+            std::vector<std::string> parts;
+            for (std::size_t p = 0; p <= l.size();)
+            {
+                auto e = l.find('\t', p);
+                if (e == std::string::npos) { parts.push_back(l.substr(p)); break; }
+                parts.push_back(l.substr(p, e - p));
+                p = e + 1;
+            }
+            if (parts.empty()) continue;
+            auto s1 = parts[0].find(' ');
+            auto s2 = s1 == std::string::npos ? std::string::npos : parts[0].find(' ', s1 + 1);
+            if (s1 == std::string::npos || s2 == std::string::npos) continue;
+            float x = 0, y = 0, z = 0;
+            auto r1 = std::from_chars(parts[0].data(), parts[0].data() + s1, x);
+            auto r2 = std::from_chars(parts[0].data() + s1 + 1, parts[0].data() + s2, y);
+            auto r3 = std::from_chars(parts[0].data() + s2 + 1, parts[0].data() + parts[0].size(), z);
+            if (r1.ec != std::errc() || r2.ec != std::errc() || r3.ec != std::errc()) continue;
+            Cheats::SavedPosPin p;
+            p.x = x; p.y = y; p.z = z;
+            if (parts.size() > 1) p.name = parts[1];
+            if (parts.size() > 2) p.areaKey = parts[2];
+            if (parts.size() > 3) p.areaName = parts[3];
+            if (p.name.empty()) p.name = p.areaName.empty() ? "Saved Position" : p.areaName;
+            out.push_back(std::move(p));
+        }
+        fclose(f);
+        return out;
+    }
+
+    std::string HandleExtra(const std::string& line)
+    {
+        se::json::Value m;
+        if (!se::json::Parser::Parse(line, m) || m.type != se::json::Value::Obj) return "";
+        const std::string t = m.str("Type");
+        if (t == "map")
+        {
+            if (Shims::StateNow() != "Running")
+                return se::json::Object().str("Type", "map").str("Text", "{\"live\":false}").done();
+            if (!g_dataRead) { g_dataRead = true; Cheats::OnDataLoaded(); Shims::WatchLoads(); }
+            const auto worlds = Cheats::MapWorlds();
+            const auto ps = Cheats::PlayerMapPos();
+            const int req = static_cast<int>(std::llround(m.num("Value")));
+            const int w = (req >= 0 && req < static_cast<int>(worlds.size())) ? req : (ps.world >= 0 ? ps.world : 0);
+            const auto saved = ReadSavedPins();
+            std::array<int, 6> counts{};
+            const auto pins = Cheats::BuildMapPins(w, saved, &counts);
+
+            std::string pinsJson = "[";
+            for (std::size_t i = 0; i < pins.size(); ++i)
+            {
+                if (i) pinsJson += ',';
+                const auto& p = pins[i];
+                pinsJson += '[';
+                pinsJson += std::to_string(p.id) + ',' + std::to_string(static_cast<int>(p.layer)) + ','
+                    + std::to_string(p.color) + ',' + se::json::Number(p.u) + ',' + se::json::Number(p.v) + ',';
+                se::json::Quote(pinsJson, p.name);
+                pinsJson += ',';
+                se::json::Quote(pinsJson, p.sub);
+                pinsJson += ']';
+            }
+            pinsJson += ']';
+
+            std::string countsJson = "[";
+            for (std::size_t i = 0; i < counts.size(); ++i) { if (i) countsJson += ','; countsJson += std::to_string(counts[i]); }
+            countsJson += ']';
+
+            const std::string playerJson = se::json::Object()
+                .num("world", ps.world).num("u", ps.u).num("v", ps.v).num("yaw", ps.yaw).done();
+            const std::string inner = se::json::Object()
+                .boolean("live", true).num("world", w).raw("player", playerJson)
+                .raw("counts", countsJson).raw("pins", pinsJson).done();
+            return se::json::Object().str("Type", "map").str("Text", inner).done();
+        }
+        if (t == "map-tp")
+        {
+            if (Shims::StateNow() != "Running")
+                return se::json::Object().str("Type", "error").str("Text", "Load a save first.").done();
+            if (!g_dataRead) { g_dataRead = true; Cheats::OnDataLoaded(); Shims::WatchLoads(); }
+            const std::string key = m.str("Key");
+            bool ok = false;
+            if (key.starts_with("pin:"))
+            {
+                std::int64_t pinId = 0;
+                const char* b = key.data() + 4;
+                const char* e = key.data() + key.size();
+                if (std::from_chars(b, e, pinId).ec == std::errc())
+                    ok = Cheats::TeleportMapPin(pinId, ReadSavedPins());
+            }
+            else if (key.starts_with("uv:"))
+            {
+                const auto comma = key.find(',', 3);
+                if (comma != std::string::npos)
+                {
+                    float u = 0, v = 0;
+                    auto r1 = std::from_chars(key.data() + 3, key.data() + comma, u);
+                    auto r2 = std::from_chars(key.data() + comma + 1, key.data() + key.size(), v);
+                    if (r1.ec == std::errc() && r2.ec == std::errc())
+                        ok = Cheats::TeleportToMapCoords(static_cast<int>(std::llround(m.num("Value"))), u, v);
+                }
+            }
+            return ok
+                ? se::json::Object().str("Type", "done").str("Text", "Teleported.").done()
+                : se::json::Object().str("Type", "error").str("Text", "Could not teleport to that spot.").done();
+        }
+        return "";
+    }
+
     std::vector<se::Row> Rows()
     {
         std::vector<se::Row> rows;
@@ -272,6 +444,9 @@ namespace
         add(Flag("unlimitedHealth", "$CM_UnlimitedHealth", player, &State::unlimitedHealth));
         add(Flag("unlimitedMagicka", "$CM_UnlimitedMagicka", player, &State::unlimitedMagicka));
         add(Flag("unlimitedStamina", "$CM_UnlimitedStamina", player, &State::unlimitedStamina));
+        add(RegenPick("healthRegen", "$CM_HealthRegen", player, 0));
+        add(RegenPick("magickaRegen", "$CM_MagickaRegen", player, 1));
+        add(RegenPick("staminaRegen", "$CM_StaminaRegen", player, 2));
         add(Flag("unlimitedCarry", "$CM_UnlimitedCarry", player, &State::unlimitedCarry));
         add(Flag("waterBreathing", "$CM_WaterBreathing", player, &State::waterBreathing));
         add(Flag("noFallDamage", "$CM_NoFallDamage", player, &State::noFallDamage));
@@ -292,6 +467,54 @@ namespace
             return F("$CM_StatusSouls", { std::to_string(static_cast<int>(souls)) });
         }));
         add(Act("levelUp", "$CM_LevelUp", player, [] { Cheats::LevelUp(); return Txt("$CM_StatusLevelUp"); }));
+        add(List("perkSkill", Txt("$CM_Perks"), Info("$CM_Perks"), player, { Txt("$CM_UnlockAllPerks"), Txt("$CM_RefundPerks") },
+            [](const std::string&) {
+                Player();
+                std::vector<se::Entry> out;
+                for (auto av : Cheats::Skills())
+                {
+                    const auto tree = Cheats::SkillPerks(av);
+                    int owned = 0;
+                    for (auto& n : tree) if (n.owned) ++owned;
+                    out.push_back({ std::to_string(static_cast<int>(av)),
+                        Cheats::AVName(av) + "  (" + std::to_string(owned) + "/" + std::to_string(tree.size()) + ")" });
+                }
+                return out;
+            },
+            [](int verb, const std::string& key) {
+                const auto av = static_cast<AV>(Num(Need(key)));
+                if (std::ranges::find(Cheats::Skills(), av) == Cheats::Skills().end()) throw se::InputError("not a skill");
+                if (verb == 1)
+                {
+                    const auto refunded = Cheats::RefundSkillPerks(av);
+                    return F("$CM_StatusPerksRefunded", { std::to_string(refunded), std::to_string(Cheats::PerkPoints()) });
+                }
+                return F("$CM_StatusPerksUnlocked", { std::to_string(Cheats::UnlockSkillPerks(av)) });
+            }));
+        {
+            auto r = List("perks", Txt("$CM_Perks") + " (" + Txt("$CM_HdrSkills") + ")", "", player, { "Toggle" },
+                [](const std::string& skillKey) {
+                    std::vector<se::Entry> out;
+                    if (skillKey.empty()) return out;
+                    const auto av = static_cast<AV>(Num(skillKey));
+                    if (std::ranges::find(Cheats::Skills(), av) == Cheats::Skills().end()) return out;
+                    for (auto& n : Cheats::SkillPerks(av))
+                    {
+                        std::string lbl = n.name;
+                        if (n.maxRanks > 1) lbl += " (" + std::to_string(n.rank) + "/" + std::to_string(n.maxRanks) + ")";
+                        if (n.owned) lbl += "  (" + Txt("$CM_On") + ")";
+                        out.push_back({ Hex(n.perk->GetFormID()), std::move(lbl) });
+                    }
+                    return out;
+                },
+                [](int, const std::string& key) {
+                    auto perk = Form<RE::BGSPerk>(Need(key));
+                    const bool on = Cheats::TogglePerk(perk);
+                    return F(on ? "$CM_StatusOn" : "$CM_StatusOff", { perk->GetName() });
+                });
+            r.listParent = "skyrim.perkSkill";
+            add(r);
+        }
         add(Act("maxSkills", "$CM_MaxSkills", player, [] { Cheats::MaxAllSkills(); return Txt("$CM_StatusMaxSkills"); }));
         add(List("skills", Txt("$CM_HdrSkills"), "", player, { "-5", "+5" },
             [](const std::string&) {
@@ -323,15 +546,27 @@ namespace
                 avo->SetBaseActorValue(av, std::max(1.0f, avo->GetBaseActorValue(av) + (verb == 0 ? -10.0f : 10.0f)));
                 return Cheats::AVName(av) + ": " + std::to_string(static_cast<int>(avo->GetBaseActorValue(av)));
             }));
+        add(Act("raceMenu", "$CM_RaceMenu", player, [] { Cheats::OpenRaceMenu(); return F("$CM_StatusOn", { Txt("$CM_RaceMenu") }); }));
         add(Pick("speed", "$CM_Speed", player, &State::speedPct, { { "100%", 100 }, { "125%", 125 }, { "150%", 150 }, { "200%", 200 }, { "300%", 300 } }));
         add(Pick("jump", "$CM_Jump", player, &State::jumpPct, { { "100%", 100 }, { "150%", 150 }, { "200%", 200 }, { "300%", 300 }, { "500%", 500 } }));
+        {
+            auto r = Row("noClip", "$CM_NoClip", player, se::Toggle);
+            g_applyRows.push_back(r.id);
+            r.run = [](double) { if (!g_wantNoClip) { g_wantNoClip = true; g_dirty = true; } };
+            r.off = [] { if (g_wantNoClip) { g_wantNoClip = false; g_dirty = true; } };
+            r.read = []() -> std::optional<double> { return Cheats::NoClip() ? 1.0 : 0.0; };
+            add(r);
+        }
 
         // ---- Combat ----
         const std::string combat = Txt("$CM_TabCombat");
         add(Pick("damageDealt", "$CM_DamageDealt", combat, &State::damageDealt, { { "x1", 0 }, { "x2", 1 }, { "x5", 2 }, { "x10", 3 }, { Txt("$CM_OneHit"), 4 } }));
         add(Pick("damageTaken", "$CM_DamageTaken", combat, &State::damageTaken, { { "100%", 0 }, { "50%", 1 }, { "25%", 2 }, { "10%", 3 }, { "0%", 4 } }));
+        add(Pick("unarmedDamage", "$CM_UnarmedDamage", combat, &State::unarmedBonus,
+            { { Txt("$CM_Off"), 0 }, { "+10", 10 }, { "+25", 25 }, { "+50", 50 }, { "+100", 100 }, { "+250", 250 } }));
         add(Flag("noShoutCooldown", "$CM_NoShoutCooldown", combat, &State::noShoutCooldown));
         add(Flag("unlimitedArrows", "$CM_UnlimitedArrows", combat, &State::unlimitedArrows));
+        add(Flag("unlimitedCharge", "$CM_UnlimitedCharge", combat, &State::unlimitedCharge));
         add(Flag("enemiesIgnore", "$CM_EnemiesIgnore", combat, &State::enemiesIgnore));
         add(Pick("gameSpeed", "$CM_GameSpeed", combat, &State::gameSpeed, { { "100%", 0 }, { "75%", 1 }, { "50%", 2 }, { "25%", 3 } }));
         add(Act("stopCombat", "$CM_StopCombat", combat, [] { Cheats::StopCombat(); return Txt("$CM_StatusStopCombat"); }));
@@ -356,13 +591,30 @@ namespace
             return Txt("$CM_StatusSoulGems");
         }));
         add(Act("learnIngredients", "$CM_LearnIngredients", items, [] { return F("$CM_StatusIngredients", { std::to_string(Cheats::LearnAllIngredientEffects()) }); }));
-        add(List("enchantItem", Txt("$CM_EnchantItem"), Info("$CM_EnchantItem"), items, {},
+        add(Act("refillMerchants", "$CM_RefillMerchants", items, [] { return F("$CM_StatusMerchants", { std::to_string(Cheats::RefillMerchantGold(25000)) }); }));
+        add(Act("readSkillBooks", "$CM_ReadSkillBooks", items, [] { return F("$CM_StatusSkillBooks", { std::to_string(Cheats::ReadAllSkillBooks()) }); }));
+        add(Act("rechargeWeapons", "$CM_RechargeWeapons", items, [] {
+            const auto n = Cheats::RechargeWeapons();
+            return n > 0 ? F("$CM_StatusRecharged", { std::to_string(n) }) : Txt("$CM_StatusNoRecharge");
+        }));
+        add(List("enchantItem", Txt("$CM_EnchantItem"), Info("$CM_EnchantItem"), items, { Txt("$CM_ClearEnch") },
             [](const std::string&) {
                 std::vector<se::Entry> out;
                 for (auto& c : Cheats::EnchantableItems())
-                    out.push_back({ Hex(c.form->GetFormID()), c.name + (c.worn ? "  (" + Txt("$CM_Equipped") + ")" : "") });
+                {
+                    std::string lbl = c.name;
+                    if (auto* e = Cheats::CurrentEnchantment(c.form); e && e->GetName() && *e->GetName()) lbl += "  [" + std::string(e->GetName()) + "]";
+                    if (c.worn) lbl += "  (" + Txt("$CM_Equipped") + ")";
+                    out.push_back({ Hex(c.form->GetFormID()), std::move(lbl) });
+                }
                 return out;
-            }, nullptr));
+            },
+            [](int, const std::string& key) {
+                auto form = Form<RE::TESBoundObject>(Need(key));
+                const std::string name = form->GetName();
+                if (!Cheats::ClearEnchantment(form)) throw se::InputError(F("$CM_StatusCantEnchant", { name }));
+                return F("$CM_StatusEnchCleared", { name });
+            }));
         {
             // key "<item>|<enchantment index>|<tier>": every strength of every enchantment that fits the picked item
             auto r = List("enchantments", Txt("$CM_HdrWeaponEnch") + " / " + Txt("$CM_HdrApparelEnch"), "", items, { "Enchant" },
@@ -391,6 +643,67 @@ namespace
                     return F("$CM_StatusEnchanted", { name, all[i].name });
                 });
             r.listParent = "skyrim.enchantItem";
+            add(r);
+        }
+        add(List("disenchant", Txt("$CM_Disenchant"), Info("$CM_Disenchant"), items, { Txt("$CM_Disenchant") },
+            [](const std::string&) {
+                std::vector<se::Entry> out;
+                for (auto& c : Cheats::EnchantedItems())
+                {
+                    std::string lbl = c.name;
+                    auto* learn = Cheats::LearnableEnchantment(c.form);
+                    if (learn && learn->GetName() && *learn->GetName()) lbl += "  [" + std::string(learn->GetName()) + "]";
+                    else lbl += "  (" + Txt("$CM_Known") + ")";
+                    if (c.worn) lbl += "  (" + Txt("$CM_Equipped") + ")";
+                    out.push_back({ Hex(c.form->GetFormID()), std::move(lbl) });
+                }
+                return out;
+            },
+            [](int, const std::string& key) {
+                auto form = Form<RE::TESBoundObject>(Need(key));
+                auto* learn = Cheats::LearnableEnchantment(form);
+                const std::string eName = learn && learn->GetName() && *learn->GetName() ? learn->GetName() : form->GetName();
+                return F(Cheats::LearnEnchantment(form) ? "$CM_StatusLearned" : "$CM_StatusAlreadyKnown", { eName });
+            }));
+        add(List("temperItem", Txt("$CM_TemperItem"), Info("$CM_TemperItem"), items, {},
+            [](const std::string&) {
+                std::vector<se::Entry> out;
+                for (auto& c : Cheats::TemperableItems())
+                {
+                    const int stat = static_cast<int>(std::llround(Cheats::ItemStat(c.form)));
+                    std::string lbl = c.name + "  (" + std::to_string(stat) + ")";
+                    if (c.worn) lbl += "  (" + Txt("$CM_Equipped") + ")";
+                    out.push_back({ Hex(c.form->GetFormID()), std::move(lbl) });
+                }
+                return out;
+            }, nullptr));
+        {
+            auto r = List("temperTiers", Txt("$CM_HdrTemperTiers"), "", items, { "Temper" },
+                [](const std::string& item) {
+                    std::vector<se::Entry> out;
+                    if (item.empty()) return out;
+                    auto form = Form<RE::TESBoundObject>(item);
+                    const float cur = Cheats::TemperFactor(form);
+                    for (std::size_t i = 0; i < TEMPER_TIERS.size(); ++i)
+                    {
+                        std::string lbl = Txt(TEMPER_TIERS[i].key);
+                        if (*TEMPER_TIERS[i].bonus) lbl += " (" + std::string(TEMPER_TIERS[i].bonus) + ")";
+                        if (std::abs(cur - TEMPER_TIERS[i].health) < 0.03f) lbl += "  (" + Txt("$CM_On") + ")";
+                        out.push_back({ item + "|" + std::to_string(i), std::move(lbl) });
+                    }
+                    return out;
+                },
+                [](int, const std::string& key) {
+                    auto p = Split(Need(key));
+                    if (p.size() != 2) throw se::InputError("pick a quality tier first");
+                    auto form = Form<RE::TESBoundObject>(p[0]);
+                    const auto i = Num(p[1]);
+                    if (i >= TEMPER_TIERS.size()) throw se::InputError("unknown quality tier");
+                    const std::string name = form->GetName();
+                    if (!Cheats::Temper(form, TEMPER_TIERS[i].health)) throw se::InputError("could not temper " + name);
+                    return F("$CM_StatusTempered", { name, Txt(TEMPER_TIERS[i].key) });
+                });
+            r.listParent = "skyrim.temperItem";
             add(r);
         }
         add(Items("artifacts", "$CM_CatArtifacts", [] { return Cheats::Curated("artifacts"); }, false));
@@ -457,6 +770,71 @@ namespace
             [](int, const std::string& key) { return TeleportTo(Form<RE::TESObjectREFR>(Need(key)), "$CM_StatusNoTarget"); }));
         add(Act("tpMarker", "$CM_TpMarker", world, [] { return TeleportTo(Cheats::MapMarker(), "$CM_StatusNoMarker"); }));
         add(Act("tpQuest", "$CM_TpQuest", world, [] { return TeleportTo(Cheats::QuestTarget(nullptr), "$CM_StatusNoTarget"); }));
+        se::AddSavedPositions(rows, "skyrim.savepos", "skyrim.saved", world, L"Skyrim.positions.txt",
+            []() -> se::Spot {
+                std::string area, lbl;
+                float x = 0, y = 0, z = 0, yaw = 0;
+                if (!Cheats::CapturePlayerLocation(area, lbl, x, y, z, yaw)) throw se::InputError("load a save first");
+                return { area, lbl, x, y, z, "" };
+            },
+            [](const se::Spot& s) -> std::string {
+                if (!Cheats::TeleportToLocation(s.area, static_cast<float>(s.x), static_cast<float>(s.y), static_cast<float>(s.z)))
+                    throw se::InputError("could not teleport to saved position");
+                return "";
+            });
+        add(List("collectibles", Txt("$CM_Collectibles"), Info("$CM_Collectibles"), world, { "Teleport" },
+            [](const std::string&) {
+                Player();
+                std::vector<se::Entry> out;
+                for (auto& c : Cheats::Collectibles(-1))
+                {
+                    std::string lbl = "[" + CollKindLabel(c.kind) + "]  ";
+                    lbl += c.location.empty() || c.location == c.name ? c.name : (c.location + " - " + c.name);
+                    if (c.found) lbl += "  (" + Txt("$CM_Found") + ")";
+                    out.push_back({ std::to_string(c.index), std::move(lbl) });
+                }
+                return out;
+            },
+            [](int, const std::string& key) {
+                const auto idx = Num(Need(key));
+                if (!Cheats::TeleportToCollectible(idx)) throw se::InputError("could not teleport to collectible");
+                return "Teleported.";
+            }));
+        add(List("findNpc", Txt("$CM_FindNpc"), Info("$CM_FindNpc"), world,
+            { "Teleport", Txt("$CM_NpcMoveToMe"), Txt("$CM_NpcResurrect"), Txt("$CM_NpcOpenInv"), Txt("$CM_NpcMarriable") },
+            [](const std::string&) {
+                Player();
+                std::vector<se::Entry> out;
+                for (auto& u : Cheats::UniqueNpcs())
+                {
+                    std::string lbl = u.name;
+                    if (u.dead) lbl += "  [" + Txt("$CM_Dead") + "]";
+                    else if (!u.location.empty()) lbl += "  (" + u.location + ")";
+                    out.push_back({ Hex(u.actor->GetFormID()), std::move(lbl) });
+                }
+                return out;
+            },
+            [](int verb, const std::string& key) -> std::string {
+                auto actor = Form<RE::Actor>(Need(key));
+                const std::string name = actor->GetName() && *actor->GetName() ? actor->GetName() : "NPC";
+                switch (verb) {
+                case 0:
+                    if (!Cheats::TeleportToNpc(actor)) throw se::InputError("could not teleport to " + name);
+                    return "Teleported.";
+                case 1:
+                    if (!Cheats::MoveNpcToPlayer(actor)) throw se::InputError("could not move " + name);
+                    return F("$CM_StatusNpcMoved", { name });
+                case 2:
+                    if (!Cheats::ResurrectNpc(actor)) throw se::InputError("could not resurrect " + name);
+                    return F("$CM_StatusNpcResurrected", { name });
+                case 3:
+                    Cheats::OpenNpcInventory(actor);
+                    return name;
+                default:
+                    if (!Cheats::MakeMarriable(actor)) throw se::InputError("could not make " + name + " marriable");
+                    return F("$CM_StatusNpcMarriable", { name });
+                }
+            }));
         add(Act("followers", "$CM_Followers", world, [] { // mod 1.10.0
             const auto n = Cheats::SummonFollowers();
             return n > 0 ? F("$CM_StatusFollowers", { std::to_string(n) }) : Txt("$CM_StatusNoFollowers");
@@ -473,7 +851,32 @@ namespace
             default:                                      return Txt("$CM_StatusFollowFailed");
             }
         }));
+        {
+            auto r = Row("spawnAllies", "$CM_SpawnAllies", world, se::Toggle);
+            r.run = [](double) { g_spawnAllies = true; };
+            r.off = [] { g_spawnAllies = false; };
+            add(r);
+        }
+        {
+            std::vector<std::string> verbs;
+            for (int q : SPAWN_QTY) verbs.push_back("Spawn " + std::to_string(q));
+            add(List("spawnNpc", Txt("$CM_SpawnNpc"), Info("$CM_SpawnNpc"), world, std::move(verbs),
+                [](const std::string&) {
+                    Player();
+                    std::vector<se::Entry> out;
+                    for (auto& n : Cheats::Npcs()) out.push_back({ Hex(n.form->GetFormID()), n.name });
+                    return out;
+                },
+                [](int verb, const std::string& key) {
+                    if (verb < 0 || verb >= static_cast<int>(SPAWN_QTY.size())) throw se::InputError("unknown amount");
+                    auto npc = Form<RE::TESBoundObject>(Need(key));
+                    const auto n = Cheats::SpawnNpc(npc, SPAWN_QTY[static_cast<std::size_t>(verb)], g_spawnAllies);
+                    return F("$CM_StatusSpawned", { std::to_string(n), npc->GetName() });
+                }));
+        }
+        add(Act("removeSpawned", "$CM_RemoveSpawned", world, [] { return F("$CM_StatusDespawned", { std::to_string(Cheats::RemoveSpawned()) }); }));
         add(Act("revealMap", "$CM_RevealMap", world, [] { return F("$CM_StatusRevealed", { std::to_string(Cheats::RevealMap()) }); }));
+        add(Act("freeCamera", "$CM_FreeCamera", world, [] { Cheats::ToggleFreeCamera(true); return F("$CM_StatusOn", { Txt("$CM_FreeCamera") }); }));
         {
             auto r = Row("hour", "$CM_Hour", world, se::Number);
             r.min = 0; r.max = 23;
@@ -572,6 +975,7 @@ se::Game SkyrimMake()
     g.state = Shims::StateNow;
     g.rows = Rows(); // first: it lists the apply rows the steps name
     g.frame = Steps();
+    g.extra = HandleExtra;
     return g;
 }
 

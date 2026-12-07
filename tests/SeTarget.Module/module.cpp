@@ -67,6 +67,16 @@ static se::Game Make()
     badList.entries = [](const std::string&) -> std::vector<se::Entry> { *(volatile int*)nullptr = 1; return {}; };
 
     g.rows = { toggle, number, action, list, info, crash, badList };
+    static double sx = 10, sy = 20, sz = 30;
+    static std::string sArea = "ow";
+    se::AddSavedPositions(g.rows, "fake.savepos", "fake.saved", "Fake", L"SeTarget.positions.txt",
+        []() -> se::Spot { Rec(); return { sArea, "Outdoors", sx, sy, sz, "" }; },
+        [](const se::Spot& s) -> std::string {
+            Rec();
+            if (s.area != sArea) throw se::InputError("wrong area");
+            sx = s.x; sy = s.y; sz = s.z;
+            return "went " + se::NumStr(s.x);
+        });
     g.items = [] { return std::vector<std::string>{ "Sword", "Shield" }; };
     // "probe" answers with a done line, "probe-fail" throws, anything else gets no reply.
     g.extra = [](const std::string& line) -> std::string {

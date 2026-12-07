@@ -19,7 +19,7 @@ public class EnderalTests
         ("speed", 1, "Player"), ("jump", 1, "Player"), ("noArcaneFever", 0, "Player"), ("arcaneFever", 1, "Player"),
         ("noCooldowns", 0, "Player"), ("damageDealt", 1, "Player"), ("damageTaken", 1, "Player"), ("enemiesIgnore", 0, "Player"),
         ("gameSpeed", 1, "Player"), ("stopCombat", 2, "Player"), ("killEnemies", 2, "Player"),
-        ("restoreAll", 2, "Player"), ("clearBounty", 2, "Player"),
+        ("restoreAll", 2, "Player"), ("clearBounty", 2, "Player"), ("savepos", 2, "Player"), ("saved", 3, "Player"),
         // Items (Quick, then All items as one list)
         ("addGold", 2, "Items"), ("addLockpicks", 2, "Items"), ("smithingPack", 2, "Items"), ("soulGemPack", 2, "Items"),
         ("learnIngredients", 2, "Items"), ("items", 3, "Items"),

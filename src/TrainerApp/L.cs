@@ -48,6 +48,15 @@ static class L
     public static string C(string english) => cheats.TryGetValue(english, out var t) && t.Length > 0 ? t : english;
     public static string F(string english, params object?[] args) => string.Format(CultureInfo.InvariantCulture, T(english), args);
 
+    // Offline row table dumped by tests\CheatTexts.cs for idle preview, hotkey binding, and pinning before launching the game.
+    public static Trainer.Core.CheatInfo[] Preview(string game)
+    {
+        using var s = typeof(L).Assembly.GetManifestResourceStream("TrainerApp.Preview." + game + ".json");
+        if (s == null) return Array.Empty<Trainer.Core.CheatInfo>();
+        using var r = new StreamReader(s);
+        return Trainer.Core.Protocol.Decode(r.ReadToEnd()).Cheats ?? Array.Empty<Trainer.Core.CheatInfo>();
+    }
+
     // The texts written in the XAML: translated in place once, after InitializeComponent. Letter-spaced headings
     // (hair spaces between the letters) are looked up without the spaces and spaced again.
     public static void Apply(DependencyObject root)

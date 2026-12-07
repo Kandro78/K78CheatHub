@@ -1676,6 +1676,25 @@ namespace
             .desc = "Takes you to the target of your active quest.", .kind = se::Action, .act = moveToQuestTarget
         });
 
+        se::AddSavedPositions(r, "World/Save current position", "World/Saved positions", "World", L"OR.positions.txt",
+            []() -> se::Spot {
+                std::string lvl = CurrentLevelName();
+                if (lvl.empty()) throw se::InputError("load a save first");
+                auto x = ReadNumber("player.getpos x"), y = ReadNumber("player.getpos y"), z = ReadNumber("player.getpos z");
+                if (!x || !y || !z) throw se::InputError("can't read position");
+                return { lvl, lvl, *x, *y, *z, "" };
+            },
+            [](const se::Spot& s) -> std::string {
+                if (!s.area.empty() && CurrentLevelName() != s.area)
+                    throw se::InputError("enter " + s.area + " first");
+                RunMany({
+                    "player.setpos x " + std::to_string((int)std::lround(s.x)),
+                    "player.setpos y " + std::to_string((int)std::lround(s.y)),
+                    "player.setpos z " + std::to_string((int)std::lround(s.z))
+                });
+                return "";
+            });
+
         r.push_back(se::Row{
             .id = "World/Reveal all map markers", .label = "Reveal all map markers", .tab = "World",
             .desc = "Shows every place on the map. It can't be undone.", .kind = se::Action,

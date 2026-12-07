@@ -15,6 +15,8 @@ namespace Trainer.Core
         [DataMember] public Dictionary<string, string> Hotkeys = new Dictionary<string, string>();
         // Preset name -> the toggle ids it switches on (every other toggle goes off when it is applied).
         [DataMember] public Dictionary<string, List<string>> Presets = new Dictionary<string, List<string>>();
+        // Starred row ids shown in the Pinned card at the top of this game's cheat list.
+        [DataMember] public List<string> Pinned = new List<string>();
 
         // Remembered toggles to switch on again for a hello: only ids it lists and not broken. The others stay remembered
         // (a TWW3 battle hello lacks the campaign ids; sending them would toast "unknown or broken cheat").
@@ -32,6 +34,7 @@ namespace Trainer.Core
             ActiveToggles = new List<string>();
             Hotkeys = new Dictionary<string, string>();
             Presets = new Dictionary<string, List<string>>();
+            Pinned = new List<string>();
         }
     }
 
@@ -43,9 +46,15 @@ namespace Trainer.Core
         [DataMember] public double[]? Window;
         // The hub's language code (TrainerApp L.cs); null = the Windows display language.
         [DataMember] public string? Language;
+        // Short two-tone chime when a toggle turns on or off (clicks, hotkeys, phone remote).
+        [DataMember] public bool SoundCues = true;
 
         [OnDeserializing]
-        void Defaults(StreamingContext _) => Games = new Dictionary<string, GameSettings>();
+        void Defaults(StreamingContext _)
+        {
+            Games = new Dictionary<string, GameSettings>();
+            SoundCues = true;
+        }
 
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(Settings),
             new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });

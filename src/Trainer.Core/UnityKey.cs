@@ -38,6 +38,25 @@ namespace Trainer.Core
             }
         }
 
+        // Canonical app key name for a Win32 virtual-key code; null for keys the game modules do not poll.
+        public static string? FromVk(int vk)
+        {
+            if (vk >= 'A' && vk <= 'Z') return ((char)vk).ToString();
+            if (vk >= '0' && vk <= '9') return "D" + (char)vk;
+            if (vk >= 0x60 && vk <= 0x69) return "NumPad" + (vk - 0x60);
+            if (vk >= 0x70 && vk <= 0x87) return "F" + (vk - 0x70 + 1);
+            switch (vk)
+            {
+                case 0x2D: return "Insert";
+                case 0x24: return "Home";
+                case 0x23: return "End";
+                case 0x2E: return "Delete";
+                case 0x21: return "PageUp";
+                case 0x22: return "PageDown";
+                default: return null;
+            }
+        }
+
         public static bool Foreground(int pid) => pid > 0 && GetWindowThreadProcessId(GetForegroundWindow(), out uint fg) != 0 && fg == (uint)pid;
         public static bool KeyDown(string key) => Vk(key) is int vk && (GetAsyncKeyState(vk) & 0x8000) != 0;
 

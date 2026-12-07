@@ -25,7 +25,7 @@ public class CyberpunkTests
         ("onehit", 0, "Combat"), ("dmg5", 0, "Combat"), ("halfdmg", 0, "Combat"), ("ammo", 0, "Combat"), ("norecoil", 0, "Combat"), ("breach", 0, "Combat"), ("nocooldown", 0, "Combat"), ("charges", 0, "Combat"),
         ("noreload", 0, "Combat"), ("invisible", 0, "Combat"), ("freeze", 0, "Combat"), ("killtarget", 2, "Combat"), ("killhostile", 2, "Combat"),
         ("items", 3, "Items"),
-        ("clearwanted", 2, "World"), ("nopolice", 0, "World"), ("tpmarker", 2, "World"), ("hour", 2, "World"), ("morning", 2, "World"),
+        ("clearwanted", 2, "World"), ("nopolice", 0, "World"), ("tpmarker", 2, "World"), ("savepos", 2, "World"), ("saved", 3, "World"), ("hour", 2, "World"), ("morning", 2, "World"),
         ("night", 2, "World"), ("slowmo", 0, "World"),
         ("repairveh", 2, "Vehicles"), ("unlockveh", 2, "Vehicles"),
     };

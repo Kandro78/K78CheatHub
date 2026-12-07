@@ -349,6 +349,154 @@ namespace se
     void SwitchAllOff() { if (g_host) g_host->SwitchAllOff(); }
     void RefreshValues() { if (g_host) g_host->RefreshIfRunning(); }
 
+    namespace
+    {
+        std::string CleanSpotField(std::string s, size_t maxLen)
+        {
+            for (char& c : s) if (c == '\t' || c == '\r' || c == '\n') c = ' ';
+            s = Trim(std::move(s));
+            if (s.size() > maxLen) s.resize(maxLen);
+            return s;
+        }
+
+        bool ParseDouble(const std::string& s, double& out)
+        {
+            auto r = std::from_chars(s.data(), s.data() + s.size(), out);
+            return r.ec == std::errc() && r.ptr == s.data() + s.size() && std::isfinite(out);
+        }
+
+        bool ParseSpotLine(const std::string& line, Spot& s)
+        {
+            std::vector<std::string> parts;
+            size_t p = 0;
+            while (p <= line.size())
+            {
+                size_t e = line.find('\t', p);
+                if (e == std::string::npos) { parts.push_back(line.substr(p)); break; }
+                parts.push_back(line.substr(p, e - p));
+                p = e + 1;
+            }
+            if (parts.empty()) return false;
+            size_t s1 = parts[0].find(' ');
+            size_t s2 = s1 == std::string::npos ? std::string::npos : parts[0].find(' ', s1 + 1);
+            if (s1 == std::string::npos || s2 == std::string::npos) return false;
+            if (!ParseDouble(parts[0].substr(0, s1), s.x)
+                || !ParseDouble(parts[0].substr(s1 + 1, s2 - s1 - 1), s.y)
+                || !ParseDouble(parts[0].substr(s2 + 1), s.z)) return false;
+            s.name = parts.size() > 1 ? parts[1] : "";
+            s.area = parts.size() > 2 ? parts[2] : "";
+            s.areaLabel = parts.size() > 3 ? parts[3] : "";
+            return true;
+        }
+
+        std::vector<Spot> ReadSpots(const std::wstring& path)
+        {
+            std::vector<Spot> v;
+            FILE* f = nullptr;
+            if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return v;
+            char buf[512];
+            while (fgets(buf, sizeof buf, f))
+            {
+                std::string l = buf;
+                while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+                Spot s;
+                if (ParseSpotLine(l, s)) v.push_back(std::move(s));
+            }
+            fclose(f);
+            return v;
+        }
+
+        void WriteSpots(const std::wstring& dst, const std::vector<Spot>& v)
+        {
+            std::wstring tmp = dst + L".tmp";
+            FILE* f = nullptr;
+            if (_wfopen_s(&f, tmp.c_str(), L"wb") != 0 || !f) throw std::runtime_error("could not write saved positions file");
+            for (const auto& s : v)
+            {
+                std::string line = NumStr(s.x) + " " + NumStr(s.y) + " " + NumStr(s.z)
+                    + "\t" + s.name + "\t" + s.area + "\t" + s.areaLabel + "\n";
+                fwrite(line.data(), 1, line.size(), f);
+            }
+            bool ok = fflush(f) == 0;
+            if (fclose(f) != 0 || !ok || !MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING))
+            {
+                DeleteFileW(tmp.c_str());
+                throw std::runtime_error("could not write saved positions file");
+            }
+        }
+
+        std::string SpotLabel(const Spot& s)
+        {
+            char coords[96];
+            sprintf_s(coords, "%.0f %.0f %.0f", s.x, s.y, s.z);
+            std::string where = s.areaLabel.empty() ? std::string(coords) : (s.areaLabel + ", " + coords);
+            return s.name.empty() ? where : (s.name + "  (" + where + ")");
+        }
+    }
+
+    void AddSavedPositions(std::vector<Row>& rows, const std::string& saveId, const std::string& listId,
+        const std::string& tab, const std::wstring& fileName,
+        std::function<Spot()> readPos, std::function<std::string(const Spot&)> goPos)
+    {
+        Row save;
+        save.id = saveId;
+        save.label = "Save current position";
+        save.tab = tab;
+        save.kind = Action;
+        save.verbs = { "Save" };
+        save.argsHint = "Name=name";
+        save.desc = "Up to 50 positions, kept beside this game's hub module.";
+        save.act = [fileName, readPos](double, const std::string& args, const std::string&) {
+            std::wstring path = ModuleDirW() + fileName;
+            auto v = ReadSpots(path);
+            Spot cur = readPos();
+            cur.name = CleanSpotField(Fields(args)["name"], 40);
+            cur.area = CleanSpotField(cur.area, 80);
+            cur.areaLabel = CleanSpotField(cur.areaLabel, 60);
+            auto existing = !cur.name.empty()
+                ? std::find_if(v.begin(), v.end(), [&](const Spot& s) { return s.name == cur.name && s.area == cur.area; })
+                : v.end();
+            if (existing != v.end()) *existing = cur;
+            else
+            {
+                if (v.size() >= 50) throw InputError("all 50 slots are used: delete one first");
+                v.push_back(cur);
+            }
+            WriteSpots(path, v);
+            return "Saved: " + SpotLabel(cur);
+        };
+        rows.push_back(std::move(save));
+
+        Row saved;
+        saved.id = listId;
+        saved.label = "Saved positions";
+        saved.tab = tab;
+        saved.kind = List;
+        saved.verbs = { "Travel", "Delete" };
+        saved.desc = "Your saved positions for this game.";
+        saved.entries = [fileName](const std::string&) {
+            std::vector<Entry> out;
+            auto v = ReadSpots(ModuleDirW() + fileName);
+            for (size_t i = 0; i < v.size(); i++) out.push_back({ std::to_string(i), SpotLabel(v[i]) });
+            return out;
+        };
+        saved.act = [fileName, goPos](double verb, const std::string&, const std::string& key) {
+            std::wstring path = ModuleDirW() + fileName;
+            auto v = ReadSpots(path);
+            size_t i = Index(key, v.size(), "pick a saved position first");
+            std::string label = SpotLabel(v[i]);
+            if (verb == 1)
+            {
+                v.erase(v.begin() + (ptrdiff_t)i);
+                WriteSpots(path, v);
+                return "Deleted: " + label;
+            }
+            std::string msg = goPos(v[i]);
+            return msg.empty() ? ("Teleporting: " + label) : msg;
+        };
+        rows.push_back(std::move(saved));
+    }
+
     std::string ModuleDir()
     {
         HMODULE self = nullptr;

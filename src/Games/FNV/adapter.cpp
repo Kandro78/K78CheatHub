@@ -261,6 +261,7 @@ namespace
                     if (m.ref == Hex(key)) { Run("player.MoveTo %08X", m.ref); return T("Teleporting to ") + m.name; }
                 throw se::InputError("that map marker is gone");
             });
+        AddFalloutSavedPositions(r.all, L"FNV.positions.txt", [] { return std::make_tuple(Eval("GetPos X"), Eval("GetPos Y"), Eval("GetPos Z")); });
         r.List("spawn", "Spawn people and creatures", "Every named person and creature, including the DLC and other mods. Spawns next to you.", "World",
             { "Spawn 1", "Spawn 5", "Spawn 10", "Spawn 50" }, ActorEntries,
             [](int verb, const std::string& key) {

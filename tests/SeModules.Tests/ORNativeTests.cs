@@ -23,20 +23,23 @@ public class ORNativeTests
     {
         var rows = Rows(Out, "OR.Module.Test.dll");
         var cheats = Cheats("Oblivion Remastered", Out, "OR.Module.Test.dll");
-        Assert.Equal(90, rows.Count);
-        Assert.Equal(90, cheats.Length);
+        Assert.Equal(92, rows.Count);
+        Assert.Equal(92, cheats.Length);
         Assert.Equal(rows.Count, rows.Select(r => r.Id).Distinct().Count());
         Assert.Equal(new[] { "Player", "Combat", "Items", "Magic", "World", "Quests", "Sandbox", "Settings" }, rows.Select(r => r.Tab).Distinct());
         Assert.DoesNotContain(rows, r => r.Label == "");
+        Assert.Contains(cheats, c => c.Id == "World/Save current position" && c.Kind == CheatKind.Action);
+        Assert.Contains(cheats, c => c.Id == "World/Saved positions" && c.Kind == CheatKind.List);
 
         if (!File.Exists(Sample)) return;
+        var modParity = cheats.Where(c => c.Id != "World/Save current position" && c.Id != "World/Saved positions").ToArray();
         var sampleLines = File.ReadAllLines(Sample, Encoding.UTF8).Skip(3).Where(l => l.StartsWith("R\t")).ToArray();
-        Assert.Equal(sampleLines.Length, cheats.Length);
+        Assert.Equal(sampleLines.Length, modParity.Length);
 
         for (int i = 0; i < sampleLines.Length; i++)
         {
             var f = sampleLines[i].Split('\t');
-            var c = cheats[i];
+            var c = modParity[i];
             Assert.Equal(f[1], c.Id);
             Assert.Equal(f[2], c.Group);
             Assert.Equal(f[4], c.Name);

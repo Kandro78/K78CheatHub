@@ -623,6 +623,19 @@ namespace
         return "Teleported to your map marker";
     }
 
+    void TeleportPlayer(double x, double y, double z)
+    {
+        auto m = P();
+        RED4ext::Vector4 dest{ (float)x, (float)y, (float)z + 0.1f, 1.f };
+        Val q = Method(m.player, "GetWorldOrientation");
+        CBaseFunction* toEuler = nullptr;
+        for (auto s : Class("Quaternion")->staticFuncs)
+            if (s->shortName == CName("ToEulerAngles") && s->params.Size() == 1 && s->params[0]->type == q.type) toEuler = s;
+        if (!toEuler) throw std::runtime_error("game has no Quaternion.ToEulerAngles(Quaternion)");
+        Val euler = Call(nullptr, toEuler, { q.p });
+        Method(Sys("GetTeleportationFacility"), "Teleport", { (void*)&m.player, &dest, euler.p });
+    }
+
     int UnlockedVehicles()
     {
         auto vs = Sys("GetVehicleSystem");
@@ -948,6 +961,13 @@ namespace
         add(Toggle("nopolice", "No police", "World", "The police do not react to crimes while this is on. Turn it off before you stop using the hub: the game saves it.",
             [](bool on) { Police(!on); }));
         add(Action("tpmarker", "Teleport to map marker", "World", "Takes you to the custom marker you placed on the map.", TeleportToMarker));
+        se::AddSavedPositions(rows, "cp.savepos", "cp.saved", "World", L"Cyberpunk.positions.txt",
+            []() -> se::Spot {
+                auto m = P();
+                auto v = Get<RED4ext::Vector4>(Method(m.player, "GetWorldPosition"));
+                return { "", "", v.X, v.Y, v.Z, "" };
+            },
+            [](const se::Spot& s) -> std::string { TeleportPlayer(s.x, s.y, s.z); return ""; });
         add(Action("hour", "+1 hour", "World", "Moves the time of day forward by one hour.", [] { return AdvanceTime(3600); }));
         add(Action("morning", "Skip to morning (8:00)", "World", "Moves the time forward to the next 8:00.", [] { return AdvanceTime(SecondsUntil(8)); }));
         add(Action("night", "Skip to night (22:00)", "World", "Moves the time forward to the next 22:00.", [] { return AdvanceTime(SecondsUntil(22)); }));

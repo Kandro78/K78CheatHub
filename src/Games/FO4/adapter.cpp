@@ -465,6 +465,29 @@ namespace
             for (auto& [name, id] : ScannedMarkers()) out.push_back({ Hex(id), name });
             return out;
         };
+        auto fo4Area = []() -> std::pair<std::string, std::string> {
+            Actor* p = *g_player;
+            TESObjectCELL* c = p ? p->parentCell : nullptr;
+            if (!c) throw se::InputError("load a save first");
+            if (auto* ws = reinterpret_cast<TESForm*>(c->worldSpace))
+                return { "ws:" + Hex(ws->formID), ws->GetFullName() ? ws->GetFullName() : "" };
+            return { "cell:" + Hex(c->formID), c->GetFullName() ? c->GetFullName() : "" };
+        };
+        se::AddSavedPositions(r.all, "fo4.savepos", "fo4.saved", "World", L"FO4.positions.txt",
+            [fo4Area]() -> se::Spot {
+                auto [area, lbl] = fo4Area();
+                Actor* p = *g_player;
+                return { area, lbl, p->pos.x, p->pos.y, p->pos.z, "" };
+            },
+            [fo4Area](const se::Spot& s) -> std::string {
+                auto [area, _] = fo4Area();
+                if (!s.area.empty() && area != s.area)
+                    throw se::InputError("enter " + (s.areaLabel.empty() ? s.area : s.areaLabel) + " first");
+                Cmd("player.SetPos X %.0f", s.x);
+                Cmd("player.SetPos Y %.0f", s.y);
+                Cmd("player.SetPos Z %.0f", s.z);
+                return "";
+            });
 
         // Tweaks: game settings are not saved; off (disconnect) puts back the value the game had when first changed
         static const char* const TWEAK_IDS[] = { "baseCarryWeight", "jumpHeight", "fallHeight", "sprintApDrain" };

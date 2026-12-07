@@ -420,6 +420,31 @@ namespace
         rows.push_back(Act("kcd.teleport", "Teleport to position", "World", "X=x;Y=y", [](double, auto& f) {
             return RunK("K.tp(" + std::to_string(Int(f, "x", 0, 100000)) + ", " + std::to_string(Int(f, "y", 0, 100000)) + ") return 'Teleported.'"); },
             "Puts you on the ground at that world position. Where am I? shows yours."));
+        se::AddSavedPositions(rows, "kcd.savepos", "kcd.saved", "World", L"KCD.positions.txt",
+            []() -> se::Spot {
+                std::string ans = RunK(
+                    "local p = player:GetWorldPos() local ok, l = pcall(function() return CryAction.GetLevelName() end)\n"
+                    "l = (ok and type(l) == 'string') and l or '' return string.format('%.2f %.2f %.2f\\t%s', p.x, p.y, p.z, l)");
+#ifdef SE_TEST
+                return { "trosky", "trosky", 1000, 2000, 100, "" };
+#else
+                double x = 0, y = 0, z = 0;
+                int used = 0;
+                if (sscanf_s(ans.c_str(), "%lf %lf %lf%n", &x, &y, &z, &used) != 3) throw se::InputError("could not read position");
+                std::string lvl = (size_t)used < ans.size() && ans[used] == '\t' ? ans.substr((size_t)used + 1) : "";
+                return { lvl, lvl, x, y, z, "" };
+#endif
+            },
+            [](const se::Spot& s) -> std::string {
+                std::string safeArea;
+                for (char c : s.area) if (isalnum((unsigned char)c) || c == '_' || c == '-') safeArea += c;
+                std::string res = RunK(
+                    "local ok, l = pcall(function() return CryAction.GetLevelName() end) l = (ok and type(l) == 'string') and l or ''\n"
+                    "local want = '" + safeArea + "' if want ~= '' and l ~= '' and l ~= want then return 'MAP:' .. want end\n"
+                    "K.tp(" + se::NumStr(s.x) + ", " + se::NumStr(s.y) + ", " + se::NumStr(s.z) + ") return ''");
+                if (res.rfind("MAP:", 0) == 0) throw se::InputError("travel to " + res.substr(4) + " first");
+                return "";
+            });
         {
             Named towns;
             if (k2) for (auto& t : TOWNS_KCD2) towns.push_back({ t.name, std::string("return K.town('") + t.key + "')" });

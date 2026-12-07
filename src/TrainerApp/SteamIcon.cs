@@ -18,8 +18,14 @@ sealed class SteamIcon : IValueConverter
     // shortcut: Ubisoft launch ids by process name, as GameEntry has no Ubisoft id; move it there with a second Ubisoft game.
     static readonly Dictionary<string, int> Ubisoft = new() { ["S4_Main"] = 11785 };
 
+    public static HashSet<string> Installed = new(StringComparer.Ordinal);
+
     public object? Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
+        if (parameter as string == "Installed" && value is Trainer.Core.GameEntry gi)
+            return Installed.Contains(gi.Name) ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        if (parameter as string == "Opacity" && value is Trainer.Core.GameEntry go)
+            return Installed.Contains(go.Name) ? 1.0 : 0.62;
         if (value is string title) return title.Length > 0 ? title[..1] : "";
         if (value is not Trainer.Core.GameEntry game) return null;
         if (game.SteamAppId == 0)

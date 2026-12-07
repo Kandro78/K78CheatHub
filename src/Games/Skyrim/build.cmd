@@ -20,4 +20,9 @@ copy /y build\x64\Skyrim.Module.dll out\x64\ >nul || exit /b 1
 copy /y build\x64\Skyrim.Module.Test.dll out\x64\ >nul || exit /b 1
 copy /y "%TEXTS%" out\x64\ >nul || exit /b 1
 echo built out\x64\Skyrim.Module.dll
+if /i "%~1"=="probe" (
+    cmake --build build\x64 --target Skyrim.Module.Probe || exit /b 1
+    copy /y build\x64\Skyrim.Module.Probe.dll out\x64\ >nul || exit /b 1
+    echo built out\x64\Skyrim.Module.Probe.dll
+)
 exit /b 0

@@ -55,15 +55,21 @@ target_link_libraries(CommonLibSSE PUBLIC DirectXTK xbyak)
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../SeHost sehost)
 
 # The mod's cheat sources by path (Menu, Main, Risa, SelfTest and Screenshot stay out: they are the SKSE plugin and its UI).
-add_library(SkyrimCore OBJECT "${MOD}/src/Cheats.cpp" "${MOD}/src/Lang.cpp" adapter.cpp shims.cpp ../SkseShared/shims_common.cpp)
+add_library(SkyrimCore OBJECT "${MOD}/src/Cheats.cpp" "${MOD}/src/Lang.cpp" shims.cpp ../SkseShared/shims_common.cpp)
 target_compile_definitions(SkyrimCore PUBLIC TRAINER)
 target_include_directories(SkyrimCore PUBLIC "${MOD}/src" ${CMAKE_CURRENT_LIST_DIR})
 target_precompile_headers(SkyrimCore PRIVATE "${MOD}/src/PCH.h")
 target_link_libraries(SkyrimCore PUBLIC CommonLibSSE::CommonLibSSE spdlog xbyak SeHost Version.lib)
 
-add_library(Skyrim.Module SHARED)
+add_library(Skyrim.Module SHARED adapter.cpp)
+target_precompile_headers(Skyrim.Module REUSE_FROM SkyrimCore)
 target_link_libraries(Skyrim.Module PRIVATE SkyrimCore)
 
-add_library(Skyrim.Module.Test SHARED test_rows.cpp)
+add_library(Skyrim.Module.Test SHARED adapter.cpp test_rows.cpp)
 target_precompile_headers(Skyrim.Module.Test REUSE_FROM SkyrimCore)
 target_link_libraries(Skyrim.Module.Test PRIVATE SkyrimCore)
+
+add_library(Skyrim.Module.Probe SHARED EXCLUDE_FROM_ALL adapter.cpp)
+target_compile_definitions(Skyrim.Module.Probe PRIVATE HUB_PROBE)
+target_precompile_headers(Skyrim.Module.Probe REUSE_FROM SkyrimCore)
+target_link_libraries(Skyrim.Module.Probe PRIVATE SkyrimCore)

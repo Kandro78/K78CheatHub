@@ -24,18 +24,36 @@ public partial class MainWindow : Window
 
     GameEntry game = Games.All[0]; // the one picked in the list
     GameEntry connGame = Games.All[0]; // the one connected (or connecting): rows, hotkeys and remembered toggles belong to it
+    GameEntry shownGame = Games.All[0]; // whose rows are currently shown (connGame while connected, else game's offline preview)
+    Dictionary<string, string> installedDirs = new();
     Connector? conn;
+    RemoteServer? remote;
     string connVersion = ""; // the connected game's version from its hello
+    string statusTone = "Dim";
+    bool toastError;
     int connectedPid, attemptedPid;
-    bool connecting, updating;
+    bool connecting, updating, offlineView;
+    bool summoned;
+    IntPtr prevForeground;
+    StackPanel? pinnedRowsPanel;
+    FrameworkElement? pinnedSection;
+    ListBoxItem? pinnedNavItem;
+    MapPanel? mapPanel;
+    bool mapViewActive;
+    bool gameRunningLive;
     Task closing = Task.CompletedTask; // the last connection's switch-off (G1R asks the mod and waits)
     HashSet<string> wasRunning = new(); // listed games running at the last tick
 
     sealed class Row
     {
+        public int Order;
         public CheckBox? Toggle;
         public TextBox? Number;
         public ComboBox? Pick;
+        public Button? PinBtn;
+        public FrameworkElement? InputHost;
+        public StackPanel HomePanel = null!;
+        public FrameworkElement HomeSection = null!;
         public Border Root = null!;
         public FrameworkElement Section = null!; // the group's header and card; hidden when the search leaves it no row
         public Grid Body = null!; // the row's controls; disabled while the cheat is broken
@@ -50,8 +68,9 @@ public partial class MainWindow : Window
     }
 
     const int FilterFrom = 15; // lists longer than this get a filter box
+    const int SummonHotkeyId = 0x4B37;
 
-    GameSettings Gs => settings.For((conn != null || connecting ? connGame : game).Name);
+    GameSettings Gs => settings.For((conn != null || connecting ? connGame : shownGame).Name);
     GameSettings Picked => settings.For(game.Name);
 
     public MainWindow()
@@ -59,15 +78,28 @@ public partial class MainWindow : Window
         L.Use(settings.Language);
         InitializeComponent();
         L.Apply(this);
+        mapPanel = new MapPanel(
+            w => { if (conn != null && shownGame == connGame && gameRunningLive) conn.Send(new Message { Type = "map", Value = w }); },
+            (w, key) => { if (conn != null && shownGame == connGame && gameRunningLive) conn.Send(new Message { Type = "map-tp", Value = w, Key = key }); });
+        MapHost.Child = mapPanel;
+        StyleViewTabs();
+        installedDirs = GameReadiness.FindInstalled(Games.SteamPath, Games.All);
+        SteamIcon.Installed = installedDirs.Keys.ToHashSet(StringComparer.Ordinal);
+        SoundCheck.IsChecked = settings.SoundCues;
         LangList.ItemsSource = L.Languages.Select(l => l.Name).ToArray();
         LangList.SelectedIndex = Array.FindIndex(L.Languages, l => l.Code == L.Code);
         LangList.SelectionChanged += Lang_Changed;
         if (Games.All.Length <= 1) GameListPanel.Visibility = Visibility.Collapsed; // the title already names the game
         else { MinWidth += GameListPanel.Width; Width += GameListPanel.Width; }
         RestorePlacement();
-        GameList.ItemsSource = Games.All;
-        GameList.Items.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortTitle", System.ComponentModel.ListSortDirection.Ascending));
+        var ordered = Games.All
+            .OrderByDescending(g => installedDirs.ContainsKey(g.Name))
+            .ThenBy(g => g.SortTitle, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        game = shownGame = ordered[0];
+        GameList.ItemsSource = ordered;
         GameList.SelectedIndex = 0;
+        PreviewKeyDown += Window_PreviewKeyDown;
         watcher.Tick += (_, _) => Watch(tick: true);
         watcher.Start();
         Closing += (_, _) =>
@@ -75,8 +107,15 @@ public partial class MainWindow : Window
             var b = RestoreBounds;
             if (!b.IsEmpty) { settings.Window = new[] { b.Left, b.Top, b.Width, b.Height }; Save(); }
         };
-        Closed += (_, _) => { conn?.Dispose(); closing.Wait(TimeSpan.FromSeconds(10)); }; // let a running switch-off finish
-        SourceInitialized += (_, _) => DarkTitleBar();
+        Closed += (_, _) =>
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero) UnregisterHotKey(hwnd, SummonHotkeyId);
+            remote?.Dispose();
+            conn?.Dispose();
+            closing.Wait(TimeSpan.FromSeconds(10)); // let a running switch-off finish
+        };
+        SourceInitialized += (_, _) => InitNativeWindow();
         // The sidebar needs room; on narrow windows the list keeps the whole width.
         SizeChanged += (_, _) => GroupNav.Visibility = ActualWidth - (GameListPanel.Visibility == Visibility.Visible ? GameListPanel.Width : 0) < 700
             ? Visibility.Collapsed : Visibility.Visible;
@@ -109,12 +148,66 @@ public partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr hWnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool IsWindow(IntPtr hWnd);
 
-    // DWMWA_USE_IMMERSIVE_DARK_MODE (20, Windows 10 20H1 and later); older Windows ignores it.
-    void DarkTitleBar()
+    // DWMWA_USE_IMMERSIVE_DARK_MODE (20, Windows 10 20H1 and later) and global Alt+K summon hotkey.
+    void InitNativeWindow()
     {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         int on = 1;
-        DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(this).Handle, 20, ref on, sizeof(int));
+        DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));
+        System.Windows.Interop.HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
+        RegisterHotKey(hwnd, SummonHotkeyId, 0x4001 /* MOD_ALT | MOD_NOREPEAT */, 'K');
+    }
+
+    IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == 0x0312 && wParam.ToInt32() == SummonHotkeyId)
+        {
+            ToggleSummon(hwnd);
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    void ToggleSummon(IntPtr myHwnd)
+    {
+        var fg = GetForegroundWindow();
+        if (fg != myHwnd || WindowState == WindowState.Minimized)
+        {
+            prevForeground = fg;
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Topmost = true;
+            summoned = true;
+            Activate();
+            if (ToolBar.Visibility == Visibility.Visible) CheatSearch.Focus();
+        }
+        else DismissSummon();
+    }
+
+    void DismissSummon()
+    {
+        Topmost = false;
+        summoned = false;
+        if (prevForeground != IntPtr.Zero && IsWindow(prevForeground)) SetForegroundWindow(prevForeground);
+    }
+
+    void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape && summoned && CheatSearch.Text.Length == 0 && GameSearch.Text.Length == 0)
+        {
+            DismissSummon();
+            e.Handled = true;
+        }
     }
 
     // Last size and position, if it still lies on a screen (a monitor may be gone).
@@ -133,6 +226,7 @@ public partial class MainWindow : Window
     void Note(string text, bool error = true)
     {
         toastTimer.Stop();
+        toastError = error;
         MessageLine.Text = text;
         var tone = error ? "Bad" : "Good";
         Toast.Background = (Brush)FindResource(tone + "Bg");
@@ -142,6 +236,7 @@ public partial class MainWindow : Window
         MessageIcon.Visibility = error ? Visibility.Collapsed : Visibility.Visible;
         Toast.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (!error && text.Length > 0) toastTimer.Start();
+        PushRemoteSnapshot();
     }
 
     // Backups go to <repo>\backups when run from the source tree, else next to the exe.
@@ -156,7 +251,7 @@ public partial class MainWindow : Window
     void GameSearch_TextChanged(object sender, TextChangedEventArgs e)
     {
         var q = GameSearch.Text.Trim();
-        System.Windows.Data.CollectionViewSource.GetDefaultView(Games.All).Filter = q.Length == 0 ? null
+        System.Windows.Data.CollectionViewSource.GetDefaultView(GameList.ItemsSource).Filter = q.Length == 0 ? null
             : o => ((GameEntry)o).Title.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -176,6 +271,7 @@ public partial class MainWindow : Window
         RemoveButton.Visibility = g.ModuleType == "bepinex" ? Visibility.Visible : Visibility.Collapsed;
         AutoConnect.IsChecked = Picked.AutoConnect;
         if (conn != null && g != connGame) Note(L.F("Still connected to {0}; its cheats stay on until you disconnect or close it.", connGame.Title), error: false);
+        if (conn == null && !connecting) ShowOffline(g);
         Watch(tick: false);
     }
 
@@ -234,7 +330,16 @@ public partial class MainWindow : Window
     {
         if (conn != null)
         {
-            if (Alive(connectedPid)) { Fast(false); if (tick) RequestLists(info: true); return; }
+            if (Alive(connectedPid))
+            {
+                Fast(false);
+                if (tick)
+                {
+                    RequestLists(info: true);
+                    if (mapViewActive && gameRunningLive && shownGame == connGame && MapPanel.Supports(shownGame.Name)) RequestMap();
+                }
+                return;
+            }
             Disconnect(); // the connected game exited (G1R's slot route has no pipe to notice it)
         }
         if (connecting) { Fast(false); return; }
@@ -322,6 +427,8 @@ public partial class MainWindow : Window
         if (conn is { } c) closing = Task.Run(c.Dispose); // off the UI thread: G1R waits for the mod's answers
         conn = null;
         connectedPid = 0;
+        gameRunningLive = false;
+        mapPanel?.SetOffline();
         // the version came from that game's hello: it must not stay under another game's name (seen 2026-11-28)
         Title = "K78 Cheat Hub";
         VersionText.Text = connVersion = "";
@@ -330,6 +437,7 @@ public partial class MainWindow : Window
         rows.Clear();
         badges.Clear();
         ToolBar.Visibility = Visibility.Collapsed;
+        ShowOffline(game);
         using var p = Running();
         if (p == null) SetStatus(L.T("Not running."), idle: true); else SetStatus(L.T("Disconnected."));
     }
@@ -338,24 +446,38 @@ public partial class MainWindow : Window
     void SetStatus(string s, string tone = "Dim", bool idle = false)
     {
         Status.Text = s;
+        statusTone = tone;
         StatusDot.Fill = (Brush)FindResource(tone);
         ConnectButton.Content = L.T(conn == null ? "Connect" : "Disconnect");
         PlayButton.Style = (Style)FindResource(idle ? "Primary" : typeof(Button));
         ConnectButton.IsEnabled = !connecting;
+        PushRemoteSnapshot();
     }
 
-    void Play_Click(object sender, RoutedEventArgs e)
+    async void Play_Click(object sender, RoutedEventArgs e)
     {
         if (game.LaunchUri == null) { Note(game.LaunchNote!); return; }
-        // A running game holds the plugin's DLLs, so Connect can't update them: bring an installed plugin up to date
-        // while the game is closed. A removed plugin stays removed.
+        // A running game holds the plugin's DLLs and save files: back up saves and update any BepInEx plugin BEFORE launch.
         using var running = Running();
-        if (game.ModuleType == "bepinex" && running == null && SteamGameDir() is { } dir && Directory.Exists(BepInExPlugin.PluginDir(dir)))
+        if (running == null)
         {
-            string? todo;
-            try { todo = BepInExPlugin.Install(Path.Combine(Connector.AppDir, "games", game.Name), dir); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { todo = ex.Message; }
-            if (todo != null) { Note(L.T("The plugin wasn't updated, so the game wasn't started:") + " " + todo); return; }
+            if (game.ModuleType == "bepinex" && SteamGameDir() is { } dir && Directory.Exists(BepInExPlugin.PluginDir(dir)))
+            {
+                string? todo;
+                try { todo = BepInExPlugin.Install(Path.Combine(Connector.AppDir, "games", game.Name), dir); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { todo = ex.Message; }
+                if (todo != null) { Note(L.T("The plugin wasn't updated, so the game wasn't started:") + " " + todo); return; }
+            }
+            PlayButton.IsEnabled = false;
+            try
+            {
+                var root = BackupsRoot();
+                var target = game;
+                await Task.Run(() => Backup.Run(target, root));
+                if (conn == null && !connecting && game == target) ShowOffline(game);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note(L.T("Save backup failed:") + " " + ex.Message); }
+            finally { PlayButton.IsEnabled = true; }
         }
         Process.Start(new ProcessStartInfo(game.LaunchUri) { UseShellExecute = true });
     }
@@ -393,7 +515,14 @@ public partial class MainWindow : Window
         Note(done, error: false);
     }
 
-    string? SteamGameDir() => Games.SteamPath is { } steam ? BepInExPlugin.SteamGameDir(steam, game.SteamAppId) : null;
+    string? SteamGameDir() => installedDirs.TryGetValue(game.Name, out var d) ? d : (Games.SteamPath is { } steam ? BepInExPlugin.SteamGameDir(steam, game.SteamAppId) : null);
+
+    void Sound_Click(object sender, RoutedEventArgs e)
+    {
+        settings.SoundCues = SoundCheck.IsChecked == true;
+        Save();
+        if (settings.SoundCues) SoundCue.Play(on: true);
+    }
 
     void AutoConnect_Click(object sender, RoutedEventArgs e)
     {
@@ -412,17 +541,20 @@ public partial class MainWindow : Window
         switch (m.Type)
         {
             case "hello":
+                shownGame = connGame;
+                gameRunningLive = false;
                 L.UseGame(connGame.Name);
                 Title = $"K78 Cheat Hub - {m.Game} {m.Version}";
                 VersionText.Text = connVersion = m.Version ?? "";
                 itemNames = m.Items;
-                Build(m.Cheats ?? Array.Empty<CheatInfo>());
+                Build(m.Cheats ?? Array.Empty<CheatInfo>(), offline: false);
                 break;
             case "state":
                 Update(m.Cheats ?? Array.Empty<CheatInfo>());
                 RememberToggles(m.Cheats ?? Array.Empty<CheatInfo>());
                 break;
             case "paused":
+                gameRunningLive = m.Text == "Running";
                 SetStatus(L.F("Connected (pid {0}).", connectedPid) + " " + m.Text switch
                 {
                     "Running" => L.T("Cheats active."),
@@ -430,7 +562,12 @@ public partial class MainWindow : Window
                     "Multiplayer" => L.T("Paused: multiplayer, cheats are off."),
                     _ => m.Text,
                 }, m.Text == "Running" ? "Good" : "Wait");
-                if (m.Text == "Running") RequestLists();
+                if (gameRunningLive)
+                {
+                    RequestLists();
+                    if (mapViewActive && shownGame == connGame && MapPanel.Supports(shownGame.Name)) RequestMap();
+                }
+                else mapPanel?.SetOffline();
                 break;
             case "error":
                 Note((m.CheatId != null ? NameOf(m.CheatId) + ": " : "") + m.Text);
@@ -438,9 +575,13 @@ public partial class MainWindow : Window
             case "done":
                 Note(m.Text ?? "Done.", error: false);
                 RequestLists(); // an action can change any list (a learned feat, a moved item)
+                if (mapViewActive && gameRunningLive && shownGame == connGame && MapPanel.Supports(shownGame.Name)) RequestMap();
                 break;
             case "list":
                 if (m.CheatId != null && rows.TryGetValue(m.CheatId, out var r)) ShowList(m.CheatId, r, m.Items ?? Array.Empty<string>());
+                break;
+            case "map":
+                if (shownGame == connGame) mapPanel?.ApplyLiveMessage(m.Text);
                 break;
         }
     }
@@ -481,6 +622,7 @@ public partial class MainWindow : Window
         if (r.Filter != null) r.Filter.Visibility = r.Entries.Length > FilterFrom ? Visibility.Visible : Visibility.Collapsed;
         ShowEntries(r);
         LoadChildren(id);
+        PushRemoteSnapshot();
     }
 
     // Fills the combo with what the filter lets through, keeping the selected entry where it still exists.
@@ -504,51 +646,156 @@ public partial class MainWindow : Window
     // The row's name as shown: the label in the hub's language, without its note.
     static string Shown(CheatInfo c) => L.C(CheatText.Row(c).label);
 
-    static string HotkeyHelp => L.T("XNA key name, e.g. F1 or NumPad1. Works only while the game window is in front.");
+    static string HotkeyHelp => L.T("Click and press a key (Backspace clears, Esc cancels). Works while the game window is in front.");
 
-    void Build(CheatInfo[] cheats)
+    void ShowOffline(GameEntry g)
     {
+        shownGame = g;
+        L.UseGame(g.Name);
+        itemNames = null;
+        Build(L.Preview(g.Name), offline: true, readinessFor: g);
+    }
+
+    FrameworkElement BuildReadinessCard(GameEntry g)
+    {
+        var section = new StackPanel { Margin = new Thickness(0, 0, 0, 26) };
+        section.Children.Add(SectionHeader(L.T("Before you connect"), withHotkeyHead: false));
+        var linesPanel = new StackPanel { Margin = new Thickness(14, 10, 14, 10) };
+        foreach (var (tone, text) in GameReadiness.Inspect(g, installedDirs.GetValueOrDefault(g.Name), BackupsRoot()))
+        {
+            var dp = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            var dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = (Brush)FindResource(tone), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 10, 0) };
+            DockPanel.SetDock(dot, Dock.Left);
+            dp.Children.Add(dot);
+            dp.Children.Add(new TextBlock { Text = text, Foreground = (Brush)FindResource(tone == "Dim" ? "Soft" : "Fg"), TextWrapping = TextWrapping.Wrap });
+            linesPanel.Children.Add(dp);
+        }
+        section.Children.Add(MagicCard.Wrap(linesPanel, ((SolidColorBrush)FindResource("Accent")).Color,
+            (Brush)FindResource("Card"), (Brush)FindResource("CardLine")));
+        return section;
+    }
+
+    Grid SectionHeader(string label, bool withHotkeyHead)
+    {
+        var head = NewRowGrid(new Thickness(14, 0, 18, 10));
+        var title = new DockPanel();
+        var tick = new System.Windows.Shapes.Rectangle { Width = 3, Height = 12, RadiusX = 1.5, RadiusY = 1.5, Fill = (Brush)FindResource("Accent"), Margin = new Thickness(0, 0, 9, 0) };
+        DockPanel.SetDock(tick, Dock.Left);
+        var name = new TextBlock { Text = Tracked(label), Style = (Style)FindResource("GroupHead"), Foreground = (Brush)FindResource("Soft"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(name, Dock.Left);
+        title.Children.Add(tick);
+        title.Children.Add(name);
+        title.Children.Add(new System.Windows.Shapes.Rectangle { Height = 1, Fill = (Brush)FindResource("GlassLine"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 1, 0, 0) });
+        head.Children.Add(title);
+        if (withHotkeyHead)
+            Place(head, new TextBlock { Text = Tracked(L.T("Hotkey")), Style = (Style)FindResource("GroupHead"), FontWeight = FontWeights.Normal,
+                HorizontalAlignment = HorizontalAlignment.Center, ToolTip = HotkeyHelp }, 2);
+        return head;
+    }
+
+    void Build(CheatInfo[] cheats, bool offline = false, GameEntry? readinessFor = null)
+    {
+        offlineView = offline;
         CheatPanel.Children.Clear();
         GroupNav.Items.Clear();
         rows.Clear();
         infos.Clear();
         badges.Clear();
+        if (readinessFor != null) CheatPanel.Children.Add(BuildReadinessCard(readinessFor));
+
+        pinnedRowsPanel = new StackPanel();
+        pinnedSection = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
+        ((StackPanel)pinnedSection).Children.Add(SectionHeader(L.T("Pinned"), withHotkeyHead: true));
+        ((StackPanel)pinnedSection).Children.Add(MagicCard.Wrap(pinnedRowsPanel, ((SolidColorBrush)FindResource("Accent")).Color,
+            (Brush)FindResource("Card"), (Brush)FindResource("CardLine")));
+        CheatPanel.Children.Add(pinnedSection);
+        pinnedNavItem = NavItem("__pinned__", L.T("Pinned"), pinnedSection);
+        GroupNav.Items.Add(pinnedNavItem);
+
         foreach (var c in cheats) infos[c.Id] = c;
         var hotkeyHead = true;
+        int order = 0;
         foreach (var group in cheats.GroupBy(c => c.Group))
         {
             var section = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
-            var head = NewRowGrid(new Thickness(14, 0, 18, 10));
-            // Red tick, the name, then a hairline to the right edge: sets the group off from the card above.
-            var title = new DockPanel();
-            var tick = new System.Windows.Shapes.Rectangle { Width = 3, Height = 12, RadiusX = 1.5, RadiusY = 1.5, Fill = (Brush)FindResource("Accent"), Margin = new Thickness(0, 0, 9, 0) };
-            DockPanel.SetDock(tick, Dock.Left);
-            var name = new TextBlock { Text = Tracked(L.C(group.Key)), Style = (Style)FindResource("GroupHead"), Foreground = (Brush)FindResource("Soft"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(name, Dock.Left);
-            title.Children.Add(tick);
-            title.Children.Add(name);
-            title.Children.Add(new System.Windows.Shapes.Rectangle { Height = 1, Fill = (Brush)FindResource("GlassLine"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 1, 0, 0) });
-            head.Children.Add(title);
-            // The column heading once, over the first group with hotkeys; the column lines up below it.
-            if (hotkeyHead && group.Any(c => c.Kind == CheatKind.Toggle || c.Kind == CheatKind.Action))
-            {
-                hotkeyHead = false;
-                Place(head, new TextBlock { Text = Tracked(L.T("Hotkey")), Style = (Style)FindResource("GroupHead"), FontWeight = FontWeights.Normal,
-                    HorizontalAlignment = HorizontalAlignment.Center, ToolTip = HotkeyHelp }, 2);
-            }
-            section.Children.Add(head);
+            bool showHk = hotkeyHead && group.Any(c => c.Kind == CheatKind.Toggle || c.Kind == CheatKind.Action);
+            if (showHk) hotkeyHead = false;
+            section.Children.Add(SectionHeader(L.C(group.Key), showHk));
             // Each group is a glass card with a red light that follows the mouse (MagicCard).
             var rowsPanel = new StackPanel();
-            foreach (var c in group) { rowsPanel.Children.Add(BuildRow(c)); rows[c.Id].Section = section; }
+            foreach (var c in group)
+            {
+                var band = BuildRow(c, order++, offline);
+                var r = rows[c.Id];
+                r.HomePanel = rowsPanel;
+                r.HomeSection = section;
+                if (Gs.Pinned.Contains(c.Id))
+                {
+                    pinnedRowsPanel.Children.Add(band);
+                    r.Section = pinnedSection;
+                }
+                else
+                {
+                    rowsPanel.Children.Add(band);
+                    r.Section = section;
+                }
+            }
             section.Children.Add(MagicCard.Wrap(rowsPanel, ((SolidColorBrush)FindResource("Accent")).Color,
                 (Brush)FindResource("Card"), (Brush)FindResource("CardLine")));
             CheatPanel.Children.Add(section);
             GroupNav.Items.Add(NavItem(group.Key, L.C(group.Key), section));
         }
-        Update(cheats);
+        Update(cheats, playCue: false);
         ToolBar.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PresetList.IsEnabled = !offline;
         ShowPresets(null);
         ApplySearch();
+        RefreshMapSupport();
+        PushRemoteSnapshot();
+    }
+
+    void CheatsTab_Click(object sender, RoutedEventArgs e) => SetMapMode(false);
+    void MapTab_Click(object sender, RoutedEventArgs e) => SetMapMode(true);
+
+    void RequestMap()
+    {
+        if (mapPanel != null && conn != null && shownGame == connGame && gameRunningLive)
+            conn.Send(new Message { Type = "map", Value = mapPanel.RequestedWorld });
+    }
+
+    void StyleViewTabs()
+    {
+        CheatsTabBtn.Style = (Style)FindResource(mapViewActive ? typeof(Button) : "Action");
+        MapTabBtn.Style = (Style)FindResource(mapViewActive ? "Action" : typeof(Button));
+        CheatsView.Visibility = mapViewActive ? Visibility.Collapsed : Visibility.Visible;
+        MapHost.Visibility = mapViewActive ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void SetMapMode(bool map)
+    {
+        if (map && !MapPanel.Supports(shownGame.Name)) map = false;
+        mapViewActive = map;
+        StyleViewTabs();
+        if (map)
+        {
+            mapPanel?.LoadGame(shownGame.Name);
+            if (conn != null && shownGame == connGame && gameRunningLive) RequestMap();
+            else mapPanel?.SetOffline();
+        }
+    }
+
+    void RefreshMapSupport()
+    {
+        bool supported = MapPanel.Supports(shownGame.Name);
+        ViewBar.Visibility = supported ? Visibility.Visible : Visibility.Collapsed;
+        if (!supported)
+        {
+            if (mapViewActive) SetMapMode(false);
+            return;
+        }
+        mapPanel?.LoadGame(shownGame.Name);
+        if (conn == null || shownGame != connGame || !gameRunningLive) mapPanel?.SetOffline();
+        else if (mapViewActive) RequestMap();
     }
 
     // Shows only the rows whose name or group holds the search text; a group with no row left is hidden with its header.
@@ -559,7 +806,41 @@ public partial class MainWindow : Window
             r.Root.Visibility = q.Length == 0 || new[] { infos[id].Name, infos[id].Group, Shown(infos[id]), L.C(infos[id].Group) }
                 .Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)) ? Visibility.Visible : Visibility.Collapsed; // English names still match
         foreach (FrameworkElement section in CheatPanel.Children)
+        {
+            if (rows.Values.All(r => r.HomeSection != section && r != null && section != pinnedSection)) continue; // keep Readiness card visible
             section.Visibility = rows.Values.Any(r => r.Section == section && r.Root.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (pinnedNavItem != null && pinnedSection != null)
+            pinnedNavItem.Visibility = pinnedRowsPanel != null && pinnedRowsPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void TogglePin(string id)
+    {
+        if (!rows.TryGetValue(id, out var r) || pinnedRowsPanel == null || pinnedSection == null) return;
+        bool pin = !Gs.Pinned.Contains(id);
+        Gs.Pinned.Remove(id);
+        if (pin) Gs.Pinned.Add(id);
+        Save();
+        StylePinButton(r.PinBtn, pin);
+        if (r.Root.Parent is Panel oldParent) oldParent.Children.Remove(r.Root);
+        var targetPanel = pin ? pinnedRowsPanel : r.HomePanel;
+        int idx = 0;
+        while (idx < targetPanel.Children.Count
+               && rows.Values.FirstOrDefault(x => x.Root == targetPanel.Children[idx]) is { } other
+               && other.Order < r.Order) idx++;
+        targetPanel.Children.Insert(idx, r.Root);
+        r.Section = pin ? pinnedSection : r.HomeSection;
+        CountOn();
+        ApplySearch();
+        PushRemoteSnapshot();
+    }
+
+    void StylePinButton(Button? btn, bool pinned)
+    {
+        if (btn == null) return;
+        btn.Content = pinned ? "\u2605" : "\u2606";
+        btn.Foreground = (Brush)FindResource(pinned ? "Accent" : "Dim");
+        btn.Opacity = pinned ? 1.0 : 0.65;
     }
 
     void CheatSearch_TextChanged(object sender, TextChangedEventArgs e) { ApplySearch(); ListScroll.ScrollToVerticalOffset(0); }
@@ -629,6 +910,179 @@ public partial class MainWindow : Window
         ok.Click += (_, _) => w.DialogResult = true;
         w.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         return w.ShowDialog() == true ? box.Text : null;
+    }
+
+    void Backups_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var root = BackupsRoot();
+            var latest = Backup.Latest(game, root);
+            if (latest == null && Backup.Run(game, root) is { } created)
+            {
+                latest = Backup.Latest(game, root) ?? (created, DateTime.Now, 0);
+                if (conn == null && !connecting) ShowOffline(game);
+            }
+            if (latest is not { } b) { Note(L.T("No saves found for this game yet.")); return; }
+            Process.Start("explorer.exe", $"/select,\"{b.Path}\"");
+            var stamp = b.Created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            Note(b.Skipped > 0
+                ? L.F("Latest save backup: {0} ({1} open files skipped).", stamp, b.Skipped)
+                : L.F("Latest save backup: {0}.", stamp), error: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note(L.T("Save backup failed:") + " " + ex.Message); }
+    }
+
+    void Remote_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (remote == null)
+            {
+                remote = new RemoteServer(cmd => Dispatcher.BeginInvoke(() => OnRemoteCommand(cmd)));
+                RemoteButton.Content = L.T("Phone remote (on)");
+                PushRemoteSnapshot();
+            }
+        }
+        catch (Exception ex) { Note(L.T("Couldn't start phone remote:") + " " + ex.Message); return; }
+
+        var qrImg = RenderQrImage(QrCode.Encode(remote.Url));
+        var urlBox = new TextBox { Text = remote.Url, IsReadOnly = true, MinWidth = 300, Margin = new Thickness(0, 10, 0, 14), TextAlignment = TextAlignment.Center };
+        var copy = new Button { Content = L.T("Copy link"), Style = (Style)FindResource("Action") };
+        var stop = new Button { Content = L.T("Stop remote"), Margin = new Thickness(8, 0, 0, 0) };
+        var close = new Button { Content = L.T("Close"), IsDefault = true, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(copy);
+        buttons.Children.Add(stop);
+        buttons.Children.Add(close);
+        var panel = new StackPanel { Margin = new Thickness(22), MaxWidth = 360 };
+        panel.Children.Add(new TextBlock { Text = L.T("Scan this QR code with your phone or tablet on the same Wi-Fi:"), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new Border { Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(12), Margin = new Thickness(0, 14, 0, 4), HorizontalAlignment = HorizontalAlignment.Center, Child = qrImg });
+        panel.Children.Add(urlBox);
+        panel.Children.Add(buttons);
+        var w = new Window { Title = L.T("Phone remote"), Owner = this, Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = FontSize, ShowInTaskbar = false };
+        copy.Click += (_, _) => { Clipboard.SetText(remote!.Url); Note(L.T("Link copied."), error: false); };
+        stop.Click += (_, _) => { remote?.Dispose(); remote = null; RemoteButton.Content = L.T("Phone remote"); w.Close(); Note(L.T("Phone remote stopped."), error: false); };
+        close.Click += (_, _) => w.Close();
+        w.ShowDialog();
+    }
+
+    static Image RenderQrImage(bool[,] matrix)
+    {
+        int n = matrix.GetLength(0);
+        const int quiet = 4;
+        int total = n + quiet * 2;
+        var geom = new StreamGeometry();
+        using (var ctx = geom.Open())
+        {
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    if (!matrix[x, y]) continue;
+                    double px = x + quiet, py = y + quiet;
+                    ctx.BeginFigure(new Point(px, py), isFilled: true, isClosed: true);
+                    ctx.LineTo(new Point(px + 1, py), isStroked: false, isSmoothJoin: false);
+                    ctx.LineTo(new Point(px + 1, py + 1), isStroked: false, isSmoothJoin: false);
+                    ctx.LineTo(new Point(px, py + 1), isStroked: false, isSmoothJoin: false);
+                }
+        }
+        geom.Freeze();
+        var group = new DrawingGroup();
+        group.Children.Add(new GeometryDrawing(Brushes.White, null, new RectangleGeometry(new Rect(0, 0, total, total))));
+        group.Children.Add(new GeometryDrawing(Brushes.Black, null, geom));
+        group.Freeze();
+        var img = new Image { Source = new DrawingImage(group), Width = 210, Height = 210, Stretch = Stretch.Uniform };
+        RenderOptions.SetEdgeMode(img, EdgeMode.Aliased);
+        return img;
+    }
+
+    void OnRemoteCommand(RemoteServer.RemoteCommand cmd)
+    {
+        if (cmd.Op == "pin") { TogglePin(cmd.Id); return; }
+        if (conn == null || !rows.TryGetValue(cmd.Id, out var r) || !infos.TryGetValue(cmd.Id, out var c) || !r.Body.IsEnabled) return;
+        switch (cmd.Op)
+        {
+            case "toggle" when r.Toggle != null:
+                r.Toggle.IsChecked = cmd.Value != 0;
+                break;
+            case "number":
+                if (r.Pick != null && c.Options is { } opts)
+                {
+                    int idx = Array.FindIndex(opts, o => NumberOption(o) == cmd.Value);
+                    if (idx >= 0) r.Pick.SelectedIndex = idx;
+                }
+                else if (r.Number != null)
+                {
+                    r.Number.Text = Fmt(cmd.Value);
+                    SetNumber(c, r.Number);
+                }
+                break;
+            case "action":
+                conn.Send(new Message { Type = "action", CheatId = c.Id, Value = cmd.Value, Text = cmd.Text, Key = cmd.Key });
+                break;
+        }
+    }
+
+    void PushRemoteSnapshot()
+    {
+        if (remote == null) return;
+        using var ms = new MemoryStream();
+        using (var w = new System.Text.Json.Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            w.WriteString("game", shownGame.Title);
+            w.WriteString("status", Status.Text);
+            w.WriteString("tone", statusTone);
+            w.WriteBoolean("connected", conn != null && !offlineView);
+            w.WriteString("toast", Toast.Visibility == Visibility.Visible ? MessageLine.Text : "");
+            w.WriteBoolean("toastBad", toastError);
+            w.WriteString("setLabel", L.T("Set"));
+            w.WriteString("pinnedTitle", L.T("Pinned"));
+            w.WritePropertyName("rows");
+            w.WriteStartArray();
+            foreach (var c in infos.Values)
+            {
+                if (!rows.TryGetValue(c.Id, out var r) || c.Kind == CheatKind.Info) continue;
+                var (lbl, note, rowVerb) = CheatText.Row(c);
+                w.WriteStartObject();
+                w.WriteString("id", c.Id);
+                w.WriteString("en", c.Name);
+                w.WriteString("label", L.C(lbl));
+                if (note != null) w.WriteString("note", L.C(note));
+                w.WriteString("group", L.C(c.Group));
+                w.WriteNumber("kind", (int)c.Kind);
+                w.WriteNumber("val", r.Toggle != null ? (r.Toggle.IsChecked == true ? 1 : 0) : c.Value);
+                w.WriteBoolean("pinned", Gs.Pinned.Contains(c.Id));
+                w.WriteBoolean("broken", !r.Body.IsEnabled && !offlineView);
+                if (c.Kind == CheatKind.Number && c.Options is { Length: > 0 } nOpts)
+                {
+                    w.WritePropertyName("opts");
+                    w.WriteStartArray();
+                    foreach (var o in nOpts) { w.WriteStartObject(); w.WriteString("l", L.C(CheatText.OptionLabel(o))); w.WriteString("v", OptionValue(o)); w.WriteEndObject(); }
+                    w.WriteEndArray();
+                }
+                if (c.Kind is CheatKind.Action or CheatKind.List && c.ArgsHint == null)
+                {
+                    var verbs = c.Verbs?.Select(L.C).ToArray() ?? new[] { rowVerb != null ? L.C(rowVerb) : L.T("Toggle") };
+                    w.WritePropertyName("verbs");
+                    w.WriteStartArray();
+                    foreach (var v in verbs) w.WriteStringValue(v);
+                    w.WriteEndArray();
+                }
+                if (c.Kind == CheatKind.List && r.Entries.Length > 0)
+                {
+                    w.WritePropertyName("entries");
+                    w.WriteStartArray();
+                    foreach (var (ek, el) in r.Entries.Take(200)) { w.WriteStartObject(); w.WriteString("k", ek); w.WriteString("l", el); w.WriteEndObject(); }
+                    w.WriteEndArray();
+                }
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        remote.UpdateSnapshot(System.Text.Encoding.UTF8.GetString(ms.ToArray()));
     }
 
     // Bug reports: zips this game's logs and shows the file in Explorer.
@@ -719,13 +1173,31 @@ public partial class MainWindow : Window
         return grid;
     }
 
+    Button PinButton(string id)
+    {
+        var btn = new Button
+        {
+            Style = (Style)FindResource("Ghost"), Width = 24, Height = 24, FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = L.T("Pin or unpin this cheat at the top"),
+        };
+        StylePinButton(btn, Gs.Pinned.Contains(id));
+        btn.Click += (_, e) => { TogglePin(id); e.Handled = true; };
+        return btn;
+    }
+
     // "Max health (saved to character)" -> name "Max health", note "Saved to character".
-    FrameworkElement Label(string name, string? note, string? tip = null)
+    FrameworkElement Label(string name, string? note, string? tip = null, Button? pin = null)
     {
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = tip, Background = Brushes.Transparent };
         panel.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap });
         if (note != null) panel.Children.Add(new TextBlock { Text = note, FontSize = 11, Foreground = (Brush)FindResource("Dim"), Margin = new Thickness(0, 1, 0, 0) });
-        return panel;
+        if (pin == null) return panel;
+        var dock = new DockPanel();
+        DockPanel.SetDock(pin, Dock.Left);
+        dock.Children.Add(pin);
+        dock.Children.Add(panel);
+        return dock;
     }
 
     void Place(Grid grid, UIElement e, int column, int span = 1)
@@ -756,18 +1228,20 @@ public partial class MainWindow : Window
     static double NumberOption(string option) =>
         double.TryParse(OptionValue(option), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : double.NaN;
 
-    FrameworkElement BuildRow(CheatInfo c)
+    FrameworkElement BuildRow(CheatInfo c, int order, bool offline)
     {
-        var row = new Row();
+        var row = new Row { Order = order };
         var grid = NewRowGrid(new Thickness(0));
         var (name, note, rowVerb) = CheatText.Row(c);
         name = L.C(name);
         note = note == null ? null : L.C(note);
         var tip = c.Tip == null ? null : L.C(c.Tip);
+        var pin = PinButton(c.Id);
+        row.PinBtn = pin;
         switch (c.Kind)
         {
             case CheatKind.Toggle:
-                var cb = new CheckBox { Style = (Style)FindResource("RowSwitch"), Content = Label(name, note, tip), MinHeight = 32 };
+                var cb = new CheckBox { Style = (Style)FindResource("RowSwitch"), Content = Label(name, note, tip), MinHeight = 32, IsEnabled = !offline };
                 // Checked/Unchecked, not Click: UI Automation's Toggle changes IsChecked without a Click.
                 RoutedEventHandler changed = (_, _) =>
                 {
@@ -775,15 +1249,20 @@ public partial class MainWindow : Window
                     SetToggle(c.Id, cb.IsChecked == true);
                     row.Root.Tag = cb.IsChecked == true ? "on" : null;
                     CountOn();
+                    PushRemoteSnapshot();
                 };
                 cb.Checked += changed;
                 cb.Unchecked += changed;
                 row.Toggle = cb;
-                Place(grid, cb, 0, 2);
+                var toggleDock = new DockPanel();
+                DockPanel.SetDock(pin, Dock.Left);
+                toggleDock.Children.Add(pin);
+                toggleDock.Children.Add(cb);
+                Place(grid, toggleDock, 0, 2);
                 break;
 
             case CheatKind.Number:
-                Place(grid, Label(name, note, tip), 0);
+                Place(grid, Label(name, note, tip, pin), 0);
                 if (c.Options is { Length: > 0 } values)
                 {
                     var pick = Picker(values);
@@ -794,6 +1273,7 @@ public partial class MainWindow : Window
                         conn?.Send(new Message { Type = "set", CheatId = c.Id, Value = NumberOption(values[pick.SelectedIndex]) });
                     };
                     row.Pick = pick;
+                    row.InputHost = pick;
                     Place(grid, pick, 1);
                     break;
                 }
@@ -818,18 +1298,19 @@ public partial class MainWindow : Window
                     panel.Children.Add(reset);
                 }
                 row.Number = box;
+                row.InputHost = panel;
                 Place(grid, panel, 1);
                 break;
 
             case CheatKind.Info:
-                Place(grid, Label(name, note, tip), 0);
+                Place(grid, Label(name, note, tip, pin), 0);
                 row.Lines = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
                 Place(grid, row.Lines, 1, 2);
                 break;
 
             default:
                 var verb = c.Verbs != null || c.Kind == CheatKind.List ? "" : rowVerb != null ? L.C(rowVerb) : L.T("Toggle");
-                Place(grid, Label(name, note, tip), 0);
+                Place(grid, Label(name, note, tip, pin), 0);
                 var inputs = Controls();
                 Func<string?> args = () => null;
                 if (c.Kind == CheatKind.List)
@@ -875,15 +1356,51 @@ public partial class MainWindow : Window
                     btn.Click += (_, _) => RunAction(c, args, index, row);
                     inputs.Children.Add(btn);
                 }
+                row.InputHost = inputs;
                 Place(grid, inputs, 1);
                 break;
         }
+        if (offline && row.InputHost != null) { row.InputHost.IsEnabled = false; row.InputHost.Opacity = 0.45; }
 
         if (c.Kind == CheatKind.Toggle || c.Kind == CheatKind.Action)
         {
-            var hk = new TextBox { Style = (Style)FindResource("KeyBox"), Width = 52, HorizontalAlignment = HorizontalAlignment.Center, Text = Gs.Hotkeys.TryGetValue(c.Id, out var k) ? k : "", ToolTip = HotkeyHelp };
-            hk.LostKeyboardFocus += (_, _) => SetHotkey(c.Id, hk.Text.Trim());
-            hk.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { SetHotkey(c.Id, hk.Text.Trim()); e.Handled = true; } };
+            var hk = new TextBox
+            {
+                Style = (Style)FindResource("KeyBox"), Width = 66, IsReadOnly = true, IsReadOnlyCaretVisible = false,
+                Cursor = System.Windows.Input.Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Center,
+                Text = Gs.Hotkeys.TryGetValue(c.Id, out var k) ? k : "", ToolTip = HotkeyHelp,
+            };
+            hk.PreviewMouseLeftButtonDown += (_, e) => { if (!hk.IsKeyboardFocusWithin) { hk.Focus(); e.Handled = true; } };
+            hk.GotKeyboardFocus += (_, _) => hk.Tag = "...";
+            hk.LostKeyboardFocus += (_, _) => hk.Tag = "";
+            hk.PreviewKeyDown += (_, e) =>
+            {
+                var pressed = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+                if (pressed is System.Windows.Input.Key.Tab) return;
+                if (pressed is System.Windows.Input.Key.LeftShift or System.Windows.Input.Key.RightShift
+                    or System.Windows.Input.Key.LeftCtrl or System.Windows.Input.Key.RightCtrl
+                    or System.Windows.Input.Key.LeftAlt or System.Windows.Input.Key.RightAlt
+                    or System.Windows.Input.Key.LWin or System.Windows.Input.Key.RWin) { e.Handled = true; return; }
+                if (pressed == System.Windows.Input.Key.Escape) { System.Windows.Input.Keyboard.ClearFocus(); e.Handled = true; return; }
+                if (pressed == System.Windows.Input.Key.Back)
+                {
+                    hk.Text = "";
+                    SetHotkey(c.Id, "");
+                    System.Windows.Input.Keyboard.ClearFocus();
+                    Note(L.T("Hotkey cleared."), error: false);
+                    e.Handled = true;
+                    return;
+                }
+                int vk = System.Windows.Input.KeyInterop.VirtualKeyFromKey(pressed);
+                if (Win32Key.FromVk(vk) is { } keyName)
+                {
+                    hk.Text = keyName;
+                    SetHotkey(c.Id, keyName);
+                    System.Windows.Input.Keyboard.ClearFocus();
+                }
+                else Note(L.T("Use F1-F24, A-Z, 0-9, NumPad0-9, Insert, Delete, Home, End, PageUp or PageDown."));
+                e.Handled = true;
+            };
             Place(grid, hk, 2);
         }
         // Wide controls (lists, info lines, several buttons) go on a second line under the name, outside the shared
@@ -994,34 +1511,48 @@ public partial class MainWindow : Window
         return tb;
     }
 
-    void Update(CheatInfo[] cheats)
+    void Update(CheatInfo[] cheats, bool playCue = true)
     {
         updating = true;
+        bool? cue = null;
         foreach (var c in cheats)
         {
+            infos[c.Id] = c;
             if (!rows.TryGetValue(c.Id, out var r)) continue;
             if (r.Toggle != null)
             {
-                r.Toggle.IsChecked = c.Value != 0;
-                r.Root.Tag = c.Value != 0 ? "on" : null;
+                bool want = c.Value != 0;
+                if (playCue && conn != null && !offlineView && r.Toggle.IsChecked != want && !resent.Contains(c.Id))
+                    cue = want;
+                r.Toggle.IsChecked = want;
+                r.Root.Tag = want ? "on" : null;
             }
             if (r.Number != null && !r.Number.IsKeyboardFocusWithin) r.Number.Text = Fmt(c.Value);
             if (r.Pick != null && (c.Options ?? infos[c.Id].Options) is { } opts)
                 r.Pick.SelectedIndex = Array.FindIndex(opts, o => NumberOption(o) == c.Value);
-            // The reason sits in the row: WPF shows no tooltip on a disabled control.
-            r.Body.IsEnabled = !c.Broken;
-            r.Body.Opacity = c.Broken ? 0.45 : 1;
-            r.BrokenNote.Text = c.Broken ? L.T("Broken:") + " " + (c.Error ?? L.T("the game update changed this cheat's code")) : "";
-            r.BrokenNote.Visibility = c.Broken ? Visibility.Visible : Visibility.Collapsed;
+            if (!offlineView)
+            {
+                // The reason sits in the row: WPF shows no tooltip on a disabled control.
+                r.Body.IsEnabled = !c.Broken;
+                r.Body.Opacity = c.Broken ? 0.45 : 1;
+                r.BrokenNote.Text = c.Broken ? L.T("Broken:") + " " + (c.Error ?? L.T("the game update changed this cheat's code")) : "";
+                r.BrokenNote.Visibility = c.Broken ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
         CountOn();
         updating = false;
+        if (cue is bool b && settings.SoundCues) SoundCue.Play(b);
+        PushRemoteSnapshot();
     }
 
     void CountOn()
     {
         foreach (var (group, count) in badges)
-            count.Text = rows.Count(r => r.Value.Toggle?.IsChecked == true && infos[r.Key].Group == group).ToString(CultureInfo.InvariantCulture);
+        {
+            count.Text = (group == "__pinned__"
+                ? rows.Count(r => Gs.Pinned.Contains(r.Key) && r.Value.Toggle?.IsChecked == true)
+                : rows.Count(r => r.Value.Toggle?.IsChecked == true && infos[r.Key].Group == group)).ToString(CultureInfo.InvariantCulture);
+        }
     }
 
     // Sent on every hello, not once per connection: a Lua game can replace its state (Hades on every save load), and
@@ -1057,6 +1588,7 @@ public partial class MainWindow : Window
         Gs.ActiveToggles.Remove(id);
         if (on) Gs.ActiveToggles.Add(id);
         Save();
+        if (settings.SoundCues && conn != null) SoundCue.Play(on);
         conn?.Send(new Message { Type = "set", CheatId = id, Value = on ? 1 : 0 });
     }
 
@@ -1079,7 +1611,14 @@ public partial class MainWindow : Window
         if (old == key) return;
         if (key.Length == 0) Gs.Hotkeys.Remove(id); else Gs.Hotkeys[id] = key;
         Save();
-        conn?.Send(new Message { Type = "hotkeys", Hotkeys = new Dictionary<string, string>(Gs.Hotkeys) });
+        if (conn != null && connGame == shownGame)
+            conn.Send(new Message { Type = "hotkeys", Hotkeys = new Dictionary<string, string>(Gs.Hotkeys) });
+        if (key.Length > 0)
+        {
+            var dup = Gs.Hotkeys.FirstOrDefault(kv => kv.Key != id && string.Equals(kv.Value, key, StringComparison.OrdinalIgnoreCase));
+            if (dup.Key != null) Note(L.F("{0} is also bound to {1}.", key, NameOf(dup.Key)));
+            else Note(L.F("{0} bound to {1}.", key, NameOf(id)), error: false);
+        }
     }
 
     static string Fmt(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);

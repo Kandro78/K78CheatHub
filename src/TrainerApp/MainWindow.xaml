@@ -44,17 +44,23 @@
           <TextBox x:Name="GameSearch" DockPanel.Dock="Top" Tag="Search games" Margin="0,0,0,14"
                    TextChanged="GameSearch_TextChanged" PreviewKeyDown="GameSearch_PreviewKeyDown"/>
           <TextBlock DockPanel.Dock="Top" Text="G&#x200A;A&#x200A;M&#x200A;E&#x200A;S" Style="{StaticResource GroupHead}" Margin="12,0,0,8"/>
-          <Button DockPanel.Dock="Bottom" Content="Collect logs" Margin="0,10,0,0" Click="Logs_Click"
+          <Button x:Name="RemoteButton" DockPanel.Dock="Bottom" Content="Phone remote" Margin="0,8,0,0" Click="Remote_Click"
+                  ToolTip="Control cheats from a phone or tablet on your Wi-Fi (opens a QR code)."/>
+          <Button DockPanel.Dock="Bottom" Content="Collect logs" Margin="0,8,0,0" Click="Logs_Click"
                   ToolTip="For a bug report: zips this game's hub logs into the hub's logs folder and shows the file. The logs hold folder paths from this PC."/>
+          <Button DockPanel.Dock="Bottom" Content="Open backups" Margin="0,8,0,0" Click="Backups_Click"
+                  ToolTip="Open this game's save backups folder (or back up its saves now if none exist yet)."/>
           <!-- The hub's own texts (L.cs); the list is filled in the window's constructor. -->
           <ComboBox x:Name="LangList" DockPanel.Dock="Bottom" Margin="0,10,0,0"
                     ToolTip="Language of the hub's own texts. The cheat names come from each game's module. The translations are AI-written; corrections are welcome on GitHub."/>
           <ListBox x:Name="GameList" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    SelectionChanged="GameList_SelectionChanged">
             <ListBox.ItemTemplate>
-              <!-- The game's Steam icon (SteamIcon), or its first letter when it has none. -->
+              <!-- The game's Steam icon (SteamIcon), or its first letter when it has none; installed games sit at the top with a green dot. -->
               <DataTemplate>
-                <DockPanel Margin="0,6">
+                <DockPanel Margin="0,6" Opacity="{Binding Converter={StaticResource SteamIcon}, ConverterParameter=Opacity}">
+                  <Ellipse DockPanel.Dock="Right" Width="6" Height="6" Fill="{StaticResource Good}" VerticalAlignment="Center" Margin="6,0,2,0"
+                           Visibility="{Binding Converter={StaticResource SteamIcon}, ConverterParameter=Installed}"/>
                   <Grid DockPanel.Dock="Left" Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Center">
                     <Border CornerRadius="5" Background="{StaticResource Control}">
                       <TextBlock Text="{Binding SortTitle, Converter={StaticResource SteamIcon}}" FontSize="11" FontWeight="Bold"
@@ -93,6 +99,8 @@
                 </ControlTemplate>
               </Button.Template>
             </Button>
+            <CheckBox x:Name="SoundCheck" Content="Sound" Margin="0,0,14,0" Click="Sound_Click"
+                      ToolTip="Play a short tone when a cheat switch turns on or off."/>
             <CheckBox x:Name="AutoConnect" Content="Auto-connect" Margin="0,0,16,0" Click="AutoConnect_Click"/>
             <!-- BepInEx games only: deletes the hub's plugin folder from the game (the game must be closed). -->
             <Button x:Name="RemoveButton" Content="Remove plugin" Height="36" Margin="0,0,8,0" Visibility="Collapsed" Click="Remove_Click"
@@ -130,29 +138,39 @@
         </StackPanel>
       </Border>
 
-      <!-- Group sidebar (hidden on narrow windows) and the cheat list -->
+      <!-- View switcher (shown for games with an interactive map) -->
+      <StackPanel x:Name="ViewBar" DockPanel.Dock="Top" Orientation="Horizontal" Margin="18,8,16,0" Visibility="Collapsed">
+        <Button x:Name="CheatsTabBtn" Content="Cheats" Click="CheatsTab_Click"/>
+        <Button x:Name="MapTabBtn" Content="Interactive map" Margin="8,0,0,0" Click="MapTab_Click"/>
+      </StackPanel>
+
       <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
-        <ListBox x:Name="GroupNav" Width="156" Margin="16,18,0,0" Background="Transparent" BorderThickness="0"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="GroupNav_SelectionChanged"/>
-        <DockPanel Grid.Column="1">
-          <!-- Search over the connected game's cheats, and its presets; shown once a game has sent its rows -->
-          <DockPanel x:Name="ToolBar" DockPanel.Dock="Top" Margin="12,14,16,0" Visibility="Collapsed">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-              <ComboBox x:Name="PresetList" Width="150" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Your saved presets for this game"/>
-              <Button Content="Apply" Margin="8,0,0,0" Click="PresetApply_Click" ToolTip="Switch on the picked preset's cheats and every other switch off"/>
-              <Button Content="Save" Margin="8,0,0,0" Click="PresetSave_Click" ToolTip="Save the switches that are on now as a preset"/>
-              <Button Content="Delete" Margin="8,0,0,0" Click="PresetDelete_Click" ToolTip="Delete the picked preset"/>
-            </StackPanel>
-            <TextBox x:Name="CheatSearch" Tag="Search cheats" TextChanged="CheatSearch_TextChanged" PreviewKeyDown="CheatSearch_PreviewKeyDown"/>
+        <Border x:Name="MapHost" Visibility="Collapsed"/>
+
+        <!-- Group sidebar (hidden on narrow windows) and the cheat list -->
+        <Grid x:Name="CheatsView">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <ListBox x:Name="GroupNav" Width="156" Margin="16,18,0,0" Background="Transparent" BorderThickness="0"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="GroupNav_SelectionChanged"/>
+          <DockPanel Grid.Column="1">
+            <!-- Search over the connected game's cheats, and its presets; shown once a game has sent its rows -->
+            <DockPanel x:Name="ToolBar" DockPanel.Dock="Top" Margin="12,14,16,0" Visibility="Collapsed">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ComboBox x:Name="PresetList" Width="150" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Your saved presets for this game"/>
+                <Button Content="Apply" Margin="8,0,0,0" Click="PresetApply_Click" ToolTip="Switch on the picked preset's cheats and every other switch off"/>
+                <Button Content="Save" Margin="8,0,0,0" Click="PresetSave_Click" ToolTip="Save the switches that are on now as a preset"/>
+                <Button Content="Delete" Margin="8,0,0,0" Click="PresetDelete_Click" ToolTip="Delete the picked preset"/>
+              </StackPanel>
+              <TextBox x:Name="CheatSearch" Tag="Search cheats" TextChanged="CheatSearch_TextChanged" PreviewKeyDown="CheatSearch_PreviewKeyDown"/>
+            </DockPanel>
+            <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="ListScroll_PreviewMouseWheel">
+              <StackPanel x:Name="CheatPanel" Grid.IsSharedSizeScope="True" Margin="12,18,16,16"/>
+            </ScrollViewer>
           </DockPanel>
-          <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="ListScroll_PreviewMouseWheel">
-            <StackPanel x:Name="CheatPanel" Grid.IsSharedSizeScope="True" Margin="12,18,16,16"/>
-          </ScrollViewer>
-        </DockPanel>
+        </Grid>
       </Grid>
     </DockPanel>
   </Grid>

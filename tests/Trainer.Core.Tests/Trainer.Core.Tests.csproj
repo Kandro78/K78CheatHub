@@ -21,6 +21,11 @@
     <Compile Include="..\..\src\TrainerApp\PolledSession.cs" />
     <Compile Include="..\..\src\TrainerApp\Connector.cs" />
     <Compile Include="..\..\src\TrainerApp\UpdateCheck.cs" />
+    <Compile Include="..\..\src\TrainerApp\SoundCue.cs" />
+    <Compile Include="..\..\src\TrainerApp\QrCode.cs" />
+    <Compile Include="..\..\src\TrainerApp\GameReadiness.cs" />
+    <Compile Include="..\..\src\TrainerApp\RemoteServer.cs" />
+    <EmbeddedResource Include="..\..\src\TrainerApp\Lang\Preview\*.json" LogicalName="TrainerApp.Preview.%(Filename).json" />
     <!-- Built first, found on disk by the integration tests. -->
     <ProjectReference Include="..\..\src\Injector\Injector.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="..\..\src\Injector\Injector64.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />

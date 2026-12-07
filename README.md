@@ -21,12 +21,13 @@ Some antivirus programs flag `Injector.exe` / `Injector64.exe`. Those load the c
 
 ## Use
 
-1. Pick the game on the left and press **Play**, or start the game yourself.
+1. Pick a game on the left (installed games sit at the top with a green dot, and you can browse cheats, pin favorites, and set hotkeys before launching) and press **Play**, or start the game yourself.
 2. Once the game has loaded the hub connects by itself (or press **Connect**).
-3. Toggle cheats, type in values or pick from the lists. Hotkeys go in the box next to each cheat and only work while the game window is in front.
-4. **Disconnect** turns everything off. Next time you connect to that game, the cheats you had on come back on.
+3. Toggle cheats, type in values or pick from the lists. Click the hotkey box next to a cheat and press a key (`Backspace` clears, `Esc` cancels; hotkeys fire only while the game window is in front). Click the star on any row to pin it to the top. Games with an **Interactive map** tab (Skyrim Special Edition) let you browse relief maps and collectibles offline, and track your live position with one-click pin or right-click terrain teleport once connected.
+4. Playing on one monitor? Tick **Sound** for short audio cues on toggles and hotkeys, press **Alt+K** in borderless or windowed games to bring the hub over the game and send it back, or click **Phone remote** to scan a QR code and control cheats from a phone or tablet on the same Wi-Fi.
+5. **Disconnect** turns everything off. Next time you connect to that game, the cheats you had on come back on.
 
-The hub also backs up the game's save folder once per session, to `backups\<game>\<time>` next to the exe. It keeps the last 10. Some games have big save folders (Kingdom Come II), so keep an eye on the space. Files the game has open get skipped and listed in `skipped.txt`.
+The hub backs up the game's save folder to `backups\<game>\<time>` next to the exe when you press **Play** (before the game locks any files) or once on connect, keeping the last 10 (**Open backups** opens the folder). Some games have big save folders (Kingdom Come II), so keep an eye on the space. Files the game already has open get skipped and listed in `skipped.txt`.
 
 ## Games
 
@@ -44,7 +45,7 @@ The hub also backs up the game's save folder once per session, to `backups\<game
 | Slay the Spire 2 | No mods in the game's mods folder. |
 | Vampire Survivors, Vampire Crawlers | Needs BepInEx 6 (be.790), installed and started once. The hub copies its plugin into `BepInEx\plugins` (**Remove plugin** takes it out again). Restart the game after the first connect. |
 | Project Zomboid | Single player only. |
-| Skyrim Special Edition | Start through Steam, without SKSE (game version 1.7.104). Needs `Data\SKSE\Plugins\versionlib-1-7-104-0.bin` from the Address Library for SKSE Plugins mod; SKSE itself isn't needed. |
+| Skyrim Special Edition | Start through Steam, without SKSE (game version 1.7.104). Needs `Data\SKSE\Plugins\versionlib-1-7-104-0.bin` from the Address Library for SKSE Plugins mod; SKSE itself isn't needed. Includes an **Interactive map** tab (Skyrim, Solstheim, Blackreach, Soul Cairn) with collectible tracking and one-click teleport. |
 | Enderal Special Edition | Move `EnderalCheatMenu.dll` out of `Data\SKSE\Plugins`. Needs `versionlib-1-7-104-0.bin` (Address Library for SKSE Plugins) in the same folder. |
 | Fallout: New Vegas | xNVSE must not load (move `nvse_steam_loader.dll` out while you use the hub). |
 | Fallout 3 | Version 1.7.0.3, started without FOSE. |

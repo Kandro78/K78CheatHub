@@ -86,4 +86,37 @@ namespace Shims
         }
         return fn;
     }
+
+    namespace
+    {
+        std::pair<std::string, std::string> CurrentArea(RE::PlayerCharacter* p)
+        {
+            if (auto* ws = p->GetWorldspace())
+                return { std::format("ws:{:08X}", ws->GetFormID()), ws->GetName() ? ws->GetName() : "" };
+            if (auto* c = p->GetParentCell())
+                return { std::format("cell:{:08X}", c->GetFormID()), c->GetName() ? c->GetName() : "" };
+            throw se::InputError("load a save first");
+        }
+    }
+
+    void AddSavedPositions(std::vector<se::Row>& rows, const std::string& prefix, const std::string& tab, const wchar_t* fileName)
+    {
+        se::AddSavedPositions(rows, prefix + "savepos", prefix + "saved", tab, fileName,
+            []() -> se::Spot {
+                auto* p = RE::PlayerCharacter::GetSingleton();
+                if (!p || !p->GetParentCell()) throw se::InputError("load a save first");
+                auto [area, lbl] = CurrentArea(p);
+                auto pos = p->GetPosition();
+                return { area, lbl, pos.x, pos.y, pos.z, "" };
+            },
+            [](const se::Spot& s) -> std::string {
+                auto* p = RE::PlayerCharacter::GetSingleton();
+                if (!p || !p->GetParentCell()) throw se::InputError("load a save first");
+                auto [area, _] = CurrentArea(p);
+                if (!s.area.empty() && area != s.area)
+                    throw se::InputError("enter " + (s.areaLabel.empty() ? s.area : s.areaLabel) + " first");
+                p->SetPosition({ static_cast<float>(s.x), static_cast<float>(s.y), static_cast<float>(s.z) }, true);
+                return "";
+            });
+    }
 }

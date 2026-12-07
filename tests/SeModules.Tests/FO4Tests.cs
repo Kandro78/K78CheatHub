@@ -25,7 +25,7 @@ public class FO4Tests
         // World: target, map, time, weather, teleport
         ("unlockTarget", 2, "World"), ("killTarget", 2, "World"), ("resurrectTarget", 2, "World"), ("showMapMarkers", 2, "World"),
         ("timeScale", 1, "World"), ("hour", 1, "World"), ("day", 1, "World"), ("month", 1, "World"), ("year", 1, "World"),
-        ("weather", 2, "World"), ("teleport", 3, "World"),
+        ("weather", 2, "World"), ("teleport", 3, "World"), ("savepos", 2, "World"), ("saved", 3, "World"),
         // Tweaks: the four game settings, no travel time, their reset, movement speed
         ("baseCarryWeight", 1, "Tweaks"), ("jumpHeight", 1, "Tweaks"), ("fallHeight", 1, "Tweaks"), ("sprintApDrain", 1, "Tweaks"),
         ("noTravelTime", 0, "Tweaks"), ("resetSettings", 2, "Tweaks"), ("speed", 1, "Tweaks"),
