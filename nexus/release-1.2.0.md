@@ -13,6 +13,7 @@ New game: Tainted Grail: The Fall of Avalon. Spawn creature and Add item in The 
 - Terraria: Go to spot lists the spots saved for the current world
 
 SHA-256: 02ac6911f187dc0065620c3c2f2eb625623b655875ce1d86a354dd5e10fa06f6
+VirusTotal: https://www.virustotal.com/gui/file/02ac6911f187dc0065620c3c2f2eb625623b655875ce1d86a354dd5e10fa06f6 (2/67, only Bkav Pro and DeepInstinct flag it)
 
 If you'd like to support my work: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
 
