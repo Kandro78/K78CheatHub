@@ -303,8 +303,12 @@ namespace
 
         r.List("items", "Spawn items (selected)", "Spawn items", { "Give 1", "Give 10" },
             "Permanent: the items stay in the save. Level 1-99 for armour, limbs and crossbows (empty: Prototype, level 5).", "Level (1-99)=level");
+        r.List("weaponMaker", "Weapon manufacturer", "Spawn items", { "Select" },
+            "The manufacturer Spawn weapons uses; marked (in use). Until you pick one: the first in the list.");
+        r.List("weaponModel", "Weapon model", "Spawn items", { "Select" },
+            "The model Spawn weapons uses; marked (in use). Until you pick one: the first in the list.");
         r.List("weapons", "Spawn weapons (selected)", "Spawn items", { "Give 1", "Give 10" },
-            "Permanent: the items stay in the save. Manufacturer and model by name (empty: the first).", "Manufacturer=maker;Model=model");
+            "Permanent: the items stay in the save. Uses the manufacturer and model picked above.");
         r.List("squads", "Spawn squad at camera", "Spawn squad", { "Spawn" }, "Permanent: the spawned squad stays in the save.");
         return r.all;
     }

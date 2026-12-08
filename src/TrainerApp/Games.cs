@@ -55,6 +55,8 @@ static class Games
             () => SteamCloud(1794680).ToArray(), injectAfterSeconds: 10),
         new("Vampire Crawlers", "Vampire Crawlers", 3265700, "VampireCrawlers.Module.dll", "bepinex",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Nosebleed Interactive", "Vampire Crawlers", "Save") }, injectAfterSeconds: 10),
+        new("Tainted Grail", "Fall of Avalon", 1466060, "TaintedGrail.Module.dll", "bepinex",
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Questline", "Fall of Avalon") }, injectAfterSeconds: 10, title: "Tainted Grail: The Fall of Avalon"),
         // x64 Java game: the bootstrap's jni route attaches to the JVM the game already runs (JNI Invocation API), loads
         // TrainerPZ.jar and calls trainer.pz.Module.start(String); the module runs the PZ Cheat Menu's Lua in the game's
         // Kahlua state. Single player only (rows refuse on a multiplayer client).

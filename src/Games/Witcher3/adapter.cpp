@@ -11,6 +11,7 @@
 #include "host.h"
 #include <windows.h>
 #include <cstdint>
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -162,16 +163,6 @@ namespace
     using se::Int;
     using se::Trim;
 
-    // item names go inside quotes: refuse anything that could end the string or chain a second call
-    std::string ItemName(const std::map<std::string, std::string>& f)
-    {
-        auto it = f.find("name");
-        std::string s = it == f.end() ? "" : Trim(it->second);
-        bool ok = !s.empty();
-        for (unsigned char c : s) ok = ok && (isalnum(c) || c == ' ' || c == '_' || c == '-' || c == '.');
-        if (!ok) throw se::InputError("enter an item name (letters, digits, spaces, _ - .)");
-        return s;
-    }
 
     std::vector<std::string> Lines(const std::string& text)
     {
@@ -285,11 +276,65 @@ namespace
             Run("xy(" + std::to_string(Int(f, "x", -100000, 100000)) + ", " + std::to_string(Int(f, "y", -100000, 100000)) + ")");
             return std::string("Done."); }, "Vanilla xy: puts you on the ground at that world position. Where am I? shows yours."));
         rows.push_back(Buttons("w3.pos", "Where am I?", "World", { { "Show", "pos()" } }, "Vanilla pos: shows your position as a message in the game."));
-        rows.push_back(Act("w3.spawn", "Spawn creature", "World", "Creature name=name;Count=n", [](double, auto& f) {
-            long long n = f.count("n") && !Trim(f.at("n")).empty() ? Int(f, "n", 1, 20) : 1;
-            Run("spawn('" + ItemName(f) + "', " + std::to_string(n) + ")");
-            return std::string("Sent. The game doesn't confirm creature names."); },
-            "Vanilla spawn, e.g. Nekker, Drowner, Wolf: appears in front of you."));
+        {
+            // Vanilla spawn only knows the aliases in gameplay\globals\resources\gameplay.xml (xml.bundle, read 2026-12-08;
+            // its fallback path lacks a backslash, so any other name spawns nothing and logs nothing). One alias per
+            // template, creatures, human test enemies and animals; effects and quest-only entities left out.
+            static const std::vector<se::Entry> creatures = {
+                { "alghoul", "Alghoul" }, { "alghoul_lvl2", "Alghoul (variant 2)" }, { "alghoul_lvl3", "Alghoul (variant 3)" }, { "alghoul_mh", "Alghoul (contract)" },
+                { "lessog_lvl2__ancient", "Ancient leshen" }, { "arachas", "Arachas" }, { "arachas_armored", "Arachas (armored)" },
+                { "arachas_poison", "Arachas (venomous)" }, { "arachas_mh__poison", "Arachas (venomous, contract)" }, { "basilisk", "Basilisk" },
+                { "bear", "Bear (berserker)" }, { "bear_black", "Bear (black)" }, { "bear_grizzly", "Bear (grizzly)" }, { "bear_white", "Bear (white)" },
+                { "botchling", "Botchling" }, { "cat", "Cat" }, { "chicken", "Chicken" }, { "czart", "Chort" }, { "czart_mh", "Chort (contract)" },
+                { "cockatrice", "Cockatrice" }, { "cockatrice_mh", "Cockatrice (contract)" }, { "cow", "Cow" }, { "cyclops", "Cyclops" },
+                { "deer", "Deer" }, { "dog", "Dog" }, { "drowned_dead", "Drowned dead" }, { "drowner", "Drowner" }, { "drowner_lvl2", "Drowner (variant 2)" },
+                { "drowner_lvl3", "Drowner (variant 3)" }, { "dwarf_fists", "Dwarf brawler" }, { "dwarf_sword1h", "Dwarf swordsman" },
+                { "dao", "Earth elemental" }, { "elemental_dao_lvl1", "Earth elemental (variant 1)" }, { "elemental_dao_mh", "Earth elemental (contract)" },
+                { "ekimma", "Ekimmara" }, { "vampire_ekima_mh", "Ekimmara (contract)" }, { "endriaga_spikey", "Endrega (spiked)" },
+                { "endriaga", "Endrega (tailed)" }, { "endriaga_worker", "Endrega worker" }, { "axe1h", "Enemy axeman" }, { "axe1h_hard", "Enemy axeman (hard)" },
+                { "bow", "Enemy archer" }, { "bow_hard", "Enemy archer (hard)" }, { "fists", "Enemy brawler" }, { "fists_medium", "Enemy brawler (medium)" },
+                { "fists_hard", "Enemy brawler (hard)" }, { "club1h", "Enemy clubman" }, { "club1h_hard", "Enemy clubman (hard)" }, { "xbow", "Enemy crossbowman" },
+                { "halberd2h", "Enemy halberdier" }, { "hammer2h", "Enemy hammerman" }, { "hammer2h_hard", "Enemy hammerman (hard)" }, { "rider", "Enemy rider" },
+                { "shield", "Enemy shield bearer" }, { "shield_axe", "Enemy shield bearer (axe)" }, { "shield_mace", "Enemy shield bearer (mace)" },
+                { "shield_hard", "Enemy shield bearer (hard)" }, { "sorceress", "Enemy sorceress" }, { "spear2h", "Enemy spearman" },
+                { "sword1h", "Enemy swordsman" }, { "sword1h_easy", "Enemy swordsman (easy)" }, { "sword1h_hard", "Enemy swordsman (hard)" },
+                { "sword1h_super_hard", "Enemy swordsman (very hard)" }, { "axe2h", "Enemy two-handed axeman" }, { "sword2h", "Enemy two-handed swordsman" },
+                { "witcher", "Enemy witcher" }, { "erynia", "Erynia" }, { "bies", "Fiend" }, { "bies_lvl1", "Fiend (variant 1)" }, { "bies_mh", "Fiend (contract)" },
+                { "ifrit", "Fire elemental" }, { "fogling", "Foglet" }, { "fogling_lvl2", "Foglet (variant 2)" }, { "fogling_mh", "Foglet (contract)" },
+                { "forktail_lvl1", "Forktail" }, { "forktail", "Forktail (variant 2)" }, { "forktail_mh", "Forktail (contract)" },
+                { "fugas_lvl1", "Fugas" }, { "fugas", "Fugas (variant 2)" }, { "gargoyle", "Gargoyle" }, { "ghoul_lesser", "Ghoul" }, { "ghoul", "Ghoul (variant 2)" },
+                { "ghoul_lvl3", "Ghoul (variant 3)" }, { "goat", "Goat" }, { "golem_lvl1", "Golem" }, { "golem", "Golem (variant 2)" }, { "golem_lvl3", "Golem (variant 3)" },
+                { "goose", "Goose" }, { "gravehag", "Grave hag" }, { "hag_grave__mh", "Grave hag (contract)" }, { "gryphon", "Griffin" },
+                { "gryphon_lvl2", "Griffin (variant 2)" }, { "volcanic_gryphon", "Griffin (volcanic)" }, { "gryphon_mh__volcanic", "Griffin (volcanic, contract)" },
+                { "hare", "Hare" }, { "harpy", "Harpy" }, { "harpy_lvl2", "Harpy (variant 2)" }, { "horse", "Horse" }, { "wildhunt_minion_lvl1", "Hound of the Wild Hunt" },
+                { "wildhunt_minion", "Hound of the Wild Hunt (variant 2)" }, { "wildhunt_minion_mh", "Hound of the Wild Hunt (contract)" },
+                { "ice_golem", "Ice elemental" }, { "ice_giant", "Ice giant" }, { "troll_cave_lvl3__ice", "Ice troll" }, { "katakan", "Katakan" },
+                { "katakan_large", "Katakan (contract)" }, { "lamia", "Lamia" }, { "siren_mh__lamia", "Lamia (contract)" }, { "leshen", "Leshen" },
+                { "lessog_mh", "Leshen (contract)" }, { "nekker", "Nekker" }, { "nekker_lvl2", "Nekker (variant 2)" }, { "nekker_warrior", "Nekker warrior" },
+                { "nekker_mh__warrior", "Nekker warrior (contract)" }, { "nightwraith", "Nightwraith" }, { "nightwraith_mh", "Nightwraith (contract)" },
+                { "noonwraith", "Noonwraith" }, { "noonwraith_mh", "Noonwraith (contract)" }, { "pig", "Pig" }, { "ram", "Ram" }, { "rat", "Rat" },
+                { "troll_cave_lvl1", "Rock troll" }, { "troll", "Rock troll (variant 2)" }, { "black_troll", "Rock troll (black)" }, { "rooster", "Rooster" },
+                { "rotfiend", "Rotfiend" }, { "rotfiend_large", "Rotfiend (large)" }, { "sheep", "Sheep" }, { "siren", "Siren" }, { "succubus", "Succubus" },
+                { "waterhag", "Water hag" }, { "hag_water_lvl2", "Water hag (variant 2)" }, { "hag_water_mh", "Water hag (contract)" },
+                { "werewolf_lvl1", "Werewolf" }, { "werewolf", "Werewolf (variant 2)" }, { "lycan", "Werewolf (lycanthrope)" }, { "werewolf_lvl4__lycan", "Werewolf (lycanthrope 2)" },
+                { "wild_dog", "Wild dog" }, { "willowisp", "Will-o'-the-wisp" }, { "wolf", "Wolf" }, { "wolf_alpha", "Wolf (alpha)" }, { "wolf_white", "Wolf (white)" },
+                { "wolf_white_lvl3__alpha", "Wolf (white alpha)" }, { "wraith", "Wraith" }, { "wraith_mh", "Wraith (contract)" }, { "wyvern", "Wyvern" },
+                { "wyvern_lvl2", "Wyvern (variant 2)" }, { "wyvern_mh", "Wyvern (contract)" },
+            };
+            static const int counts[] = { 1, 3, 5, 10 };
+            se::Row r;
+            r.id = "w3.spawn"; r.label = "Spawn creature"; r.tab = "World"; r.kind = se::List;
+            r.desc = "Vanilla spawn: appears in front of you. Base game creatures only; the game's own list has no Blood and Wine or Hearts of Stone monsters.";
+            for (int c : counts) r.verbs.push_back("Spawn " + std::to_string(c));
+            r.entries = [](const std::string&) { return creatures; };
+            r.act = [](double verb, const std::string&, const std::string& key) {
+                if (verb < 0 || verb >= 4) throw se::InputError("unknown amount");
+                if (std::none_of(creatures.begin(), creatures.end(), [&](const se::Entry& e) { return e.key == key; })) throw se::InputError("pick a creature");
+                Run("spawn('" + key + "', " + std::to_string(counts[(int)verb]) + ")");
+                return std::string("Done.");
+            };
+            rows.push_back(r);
+        }
         rows.push_back(Buttons("w3.gwent", "Win the Gwent match", "World", { { "Win", "winGwent(true)" } }, "Vanilla winGwent: ends the running Gwent match as won."));
         rows.push_back(Buttons("w3.glossary", "Unlock glossary", "Character", { { "Bestiary", "activateAllGlossaryBeastiary()" }, { "Characters", "activateAllGlossaryCharacters()" } }, "The game's own debug unlocks."));
     }
@@ -326,13 +371,26 @@ namespace
             return std::string("Done."); });
         money.verbs = { "Add", "Remove" };
         rows.push_back(money);
-        // key "name": the app gives that key a wide box
-        rows.push_back(Act("w3.additem", "Add item", "Inventory", "Item name=name;Amount=n", [](double, auto& f) {
-            long long n = f.count("n") && !Trim(f.at("n")).empty() ? Int(f, "n", 1, 10000) : 1;
-            Run("additem('" + ItemName(f) + "', " + std::to_string(n) + ")");
-            // an unknown name makes vanilla additem stop on an empty array before its own error line: nothing comes back
-            return std::string("Sent. The game doesn't confirm item names; check your inventory."); },
-            "The game's item name, e.g. Crowns or Viper School steel sword."));
+        {
+            // An unknown name makes vanilla additem stop on an empty array before its own error line, so the row only
+            // offers the names in the game's item definitions (tools\build-w3-items.py).
+            static const std::vector<se::Entry> items = {
+#include "items.inl"
+            };
+            static const int counts[] = { 1, 10, 100 };
+            se::Row r;
+            r.id = "w3.additem"; r.label = "Add item"; r.tab = "Inventory"; r.kind = se::List;
+            r.desc = "Every item in the game's own item lists, Hearts of Stone and Blood and Wine included. Type in the filter box to find one.";
+            for (int c : counts) r.verbs.push_back("Give " + std::to_string(c));
+            r.entries = [](const std::string&) { return items; };
+            r.act = [](double verb, const std::string&, const std::string& key) {
+                if (verb < 0 || verb >= 3) throw se::InputError("unknown amount");
+                if (std::none_of(items.begin(), items.end(), [&](const se::Entry& e) { return e.key == key; })) throw se::InputError("pick an item");
+                Run("additem('" + key + "', " + std::to_string(counts[(int)verb]) + ")");
+                return std::string("Done.");
+            };
+            rows.push_back(r);
+        }
         se::Row t;
         t.id = "w3.time"; t.label = "Game time"; t.tab = "World"; t.kind = se::Info;
         t.entries = [](const std::string&) { return std::vector<se::Entry>{ { "", "Game time: " + Trim(gameTime) } }; };
@@ -354,7 +412,7 @@ namespace
             std::string joined;
             for (auto& l : lines) joined += (joined.empty() ? "" : "  ") + l;
             return joined.empty() ? std::string("Done.") : joined; },
-            "Runs any exec function, e.g. spawn('Nekker', 3). The answer shows the lines it logged."));
+            "Runs any exec function, e.g. spawn('nekker', 3). The answer shows the lines it logged."));
         return rows;
     }
 

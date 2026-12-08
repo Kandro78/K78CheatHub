@@ -16,6 +16,7 @@ Interactive Map view for Skyrim Special Edition, Skyrim 1.20.0 feature parity, s
 - Pre-launch save backup on `Play` (before the game opens any files) and an `Open backups` button
 
 SHA-256: edcb9bb6a6a45de0e53e23fe789b1034034ef6ea1e976c6a227a83014139dd54
+VirusTotal: https://www.virustotal.com/gui/file/edcb9bb6a6a45de0e53e23fe789b1034034ef6ea1e976c6a227a83014139dd54 (2/67, only Bkav Pro and DeepInstinct flag it)
 
 If you'd like to support my work: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
 

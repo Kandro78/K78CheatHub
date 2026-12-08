@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>K78CheatHub</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <HadesModSrc>$(MSBuildThisFileDirectory)..\..\..\Hades CheatMenu\src\</HadesModSrc>
     <Hades2ModDir>$(MSBuildThisFileDirectory)..\..\..\Hades II CheatMenu\</Hades2ModDir>
     <TWW3ModDir>$(MSBuildThisFileDirectory)..\..\..\TWW3 CheatMenu\</TWW3ModDir>
@@ -65,10 +65,12 @@
     <!-- net6.0 IL2CPP modules (bepinex route); they compile against the snapshot in lib\il2cpp (machine state, tools\snapshot-il2cpp.ps1). -->
     <ProjectReference Include="..\Games\VampireSurvivors\VampireSurvivors.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Condition="'$(HasIl2Cpp)' == 'true'" />
     <ProjectReference Include="..\Games\VampireCrawlers\VampireCrawlers.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Condition="'$(HasIl2Cpp)' == 'true'" />
+    <ProjectReference Include="..\Games\TaintedGrail\TaintedGrail.Module.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Condition="'$(HasIl2Cpp)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <Il2CppGame Include="Vampire Survivors"><Module>VampireSurvivors</Module></Il2CppGame>
     <Il2CppGame Include="Vampire Crawlers"><Module>VampireCrawlers</Module></Il2CppGame>
+    <Il2CppGame Include="Tainted Grail"><Module>TaintedGrail</Module></Il2CppGame>
   </ItemGroup>
   <ItemGroup>
     <!-- Inter (body) and Manrope (headings), SIL OFL; embedded so the app needs no installed fonts. -->

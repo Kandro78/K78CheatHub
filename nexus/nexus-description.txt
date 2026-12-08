@@ -8,13 +8,13 @@ A trainer for Windows. Pick a game, press Play, and toggle cheats from the windo
 [*][color=#FF4258][b]Interactive map & waypoints:[/b][/color] interactive relief map for Skyrim Special Edition (Skyrim, Solstheim, Blackreach, Soul Cairn) with collectible tracking, live player arrow and one-click teleport, plus 50 named saved positions across 10 RPGs[/*]
 [*][color=#FF4258][b]Single-monitor & phone remote:[/b][/color] Alt+K global overlay summon for borderless/windowed games, optional sound cues, and an opt-in local Wi-Fi phone/tablet remote via QR code[/*]
 [*][color=#FF4258][b]Presets & safety:[/b][/color] save switch presets per game, automatic save backup before launch or on connect (last 10 kept, Open backups button), Disconnect turns everything off[/*]
-[*][color=#FF4258][b]Games:[/b][/color] Terraria, Underrail, Mount & Blade II: Bannerlord, Graveyard Keeper 2, Magicraft, Hades, Hades II, Total War: Warhammer III, The Binding of Isaac: Repentance+, Slay the Spire 2, Vampire Survivors, Vampire Crawlers, Project Zomboid, Skyrim Special Edition, Enderal Special Edition, Fallout: New Vegas, Fallout 3, Fallout 4, Kenshi, The Settlers 4: History Edition, The Witcher 3, Cyberpunk 2077, Kingdom Come: Deliverance I and II, Dragon Age: Origins, Europa Universalis IV, Gothic 1 Remake, Oblivion Remastered[/*]
+[*][color=#FF4258][b]Games:[/b][/color] Terraria, Underrail, Mount & Blade II: Bannerlord, Graveyard Keeper 2, Magicraft, Hades, Hades II, Total War: Warhammer III, The Binding of Isaac: Repentance+, Slay the Spire 2, Vampire Survivors, Vampire Crawlers, Project Zomboid, Skyrim Special Edition, Enderal Special Edition, Fallout: New Vegas, Fallout 3, Fallout 4, Kenshi, The Settlers 4: History Edition, The Witcher 3, Cyberpunk 2077, Kingdom Come: Deliverance I and II, Dragon Age: Origins, Europa Universalis IV, Gothic 1 Remake, Oblivion Remastered, Tainted Grail: The Fall of Avalon[/*]
 [*]12 languages for the hub and its cheats: English, German, Spanish, French, Italian, Polish, Brazilian Portuguese, Russian, Turkish, Japanese, Korean, Simplified Chinese. The translations are AI-written, corrections are welcome[/*]
 [/list]
 [center][size=5][color=#EF233C][b]Requirements[/b][/color][/size][/center]
 Windows 10 or 11, 64-bit, and the game. No .NET install needed.
 
-A few games need something extra (BepInEx 6 for Vampire Survivors and Vampire Crawlers, the Address Library for Skyrim and Enderal, S4ModApi for The Settlers 4). The README in the zip lists what each game needs before you connect.
+A few games need something extra (BepInEx 6 for Vampire Survivors, Vampire Crawlers and Tainted Grail, the Address Library for Skyrim and Enderal, S4ModApi for The Settlers 4). The README in the zip lists what each game needs before you connect.
 
 [center][size=5][color=#EF233C][b]Installation[/b][/color][/size][/center]
 [list=1]
@@ -27,7 +27,7 @@ Some antivirus programs flag [color=#FF4258]Injector.exe[/color] / [color=#FF425
 [color=#FF4258][b]Internet:[/b][/color] on start the hub asks GitHub once whether a newer version exists and shows a note if so. It sends nothing else and downloads nothing by itself.
 
 [center][size=5][color=#EF233C][b]Uninstallation[/b][/color][/size][/center]
-Delete the folder. For Vampire Survivors and Vampire Crawlers press [b]Remove plugin[/b] first.
+Delete the folder. For Vampire Survivors, Vampire Crawlers and Tainted Grail press [b]Remove plugin[/b] first.
 
 [center][size=5][color=#EF233C][b]Compatibility[/b][/color][/size][/center]
 [list]

@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using Trainer.Core;
 using HarmonyLib;
 using Terraria;
 using Terraria.DataStructures;
@@ -66,16 +68,17 @@ namespace TrainerModule
                 else System.IO.File.Move(tmp, path);
                 return $"Saved spot {name}";
             }, argsHint: "Name=name"));
-            list.Add(new ActionCheat("go-spot", "Go to spot", "World", (p, args) =>
+            var go = new Row(CheatKind.List, "go-spot", "Go to spot", "World", "The spots saved in this world with Save spot.");
+            go.Info.Verbs = new[] { "Go" };
+            go.Source = _ => Spots().Names(Main.worldID).Select(n => n + "\t" + n).ToArray();
+            go.Run = (v, a, name) =>
             {
-                var spots = Spots();
-                var name = CheatMath.TextArg(args, "name");
-                var known = string.Join(", ", spots.Names(Main.worldID));
-                if (name == null) throw new System.ArgumentException(known.Length == 0 ? "no spots saved in this world" : "enter a spot name: " + known);
-                var at = spots.Find(Main.worldID, name) ?? throw new System.ArgumentException($"no spot {name} in this world" + (known.Length == 0 ? "" : "; saved: " + known));
-                p.Teleport(new Microsoft.Xna.Framework.Vector2(at.x, at.y));
+                if (name == null) throw new System.ArgumentException("pick a spot first (Save spot adds one)");
+                var at = Spots().Find(Main.worldID, name) ?? throw new System.ArgumentException($"no spot {name} in this world");
+                Game.Me.Teleport(new Microsoft.Xna.Framework.Vector2(at.x, at.y));
                 return $"Went to {name}";
-            }, argsHint: "Name=name"));
+            };
+            list.Add(go);
             list.Add(new ActionCheat("reveal-map", "Reveal map (saved)", "World", (_, __) =>
             {
                 // The game's own unlock, per 200x150 section; it keeps clear of the 40-tile black edge,

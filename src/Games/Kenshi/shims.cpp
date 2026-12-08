@@ -89,7 +89,6 @@ static std::string Num(double v) { char b[32]; sprintf_s(b, "%g", v); return b; 
 static std::string Int(int v) { char b[16]; sprintf_s(b, "%d", v); return b; }
 static std::string Hex(const void* p) { char b[32]; sprintf_s(b, "%llX", (unsigned long long)(uintptr_t)p); return b; }
 static const void* FromHex(const std::string& s) { return (const void*)(uintptr_t)_strtoui64(s.c_str(), NULL, 16); }
-static std::string LowerCopy(std::string s) { std::transform(s.begin(), s.end(), s.begin(), ::tolower); return s; }
 
 // "name=value;name=value"
 static std::string Arg(const char* args, const char* name)
@@ -217,28 +216,36 @@ static GameData* NeedData(const std::string& key)
     return d;
 }
 
-static GameData* ByName(itemType type, const std::string& name, const char* what, bool noCrossbows)
+// The spawner's choices: every weapon manufacturer, and every weapon model except crossbow ones (they only fit crossbows).
+static void WeaponParts(itemType type, std::vector<GameData*>& all)
 {
-    std::vector<GameData*> all, crossbows;
     ListedData(type, all);
-    if (noCrossbows) // the spawner's model list: crossbow models only fit crossbows
-    {
-        ListedData(CROSSBOW, crossbows);
-        std::vector<GameData*> keep;
-        for (size_t i = 0; i < all.size(); ++i)
-        {
-            bool isCrossbow = all[i]->name.find("Crossbow") != std::string::npos;
-            for (size_t k = 0; k < crossbows.size() && !isCrossbow; ++k)
-                isCrossbow = crossbows[k]->name == all[i]->name;
-            if (!isCrossbow)
-                keep.push_back(all[i]);
-        }
-        all = keep;
-    }
+    if (type != MATERIAL_SPECS_WEAPON)
+        return;
+    std::vector<GameData*> crossbows, keep;
+    ListedData(CROSSBOW, crossbows);
     for (size_t i = 0; i < all.size(); ++i)
-        if (name.empty() || LowerCopy(all[i]->name) == LowerCopy(name))
+    {
+        bool isCrossbow = all[i]->name.find("Crossbow") != std::string::npos;
+        for (size_t k = 0; k < crossbows.size() && !isCrossbow; ++k)
+            isCrossbow = crossbows[k]->name == all[i]->name;
+        if (!isCrossbow)
+            keep.push_back(all[i]);
+    }
+    all = keep;
+}
+
+// Weapon manufacturer and model picked in their own list rows (stringID; empty: the first, as the mod's spawner).
+static std::string g_maker, g_model;
+
+static GameData* Picked(itemType type, const std::string& id, const char* what)
+{
+    std::vector<GameData*> all;
+    WeaponParts(type, all);
+    for (size_t i = 0; i < all.size(); ++i)
+        if (id.empty() || all[i]->stringID == id)
             return all[i];
-    throw Bad(std::string("no ") + what + " named " + name);
+    throw Bad(std::string("the picked ") + what + " is gone, pick again");
 }
 
 static Faction* PickedFaction(const std::string& key)
@@ -384,8 +391,8 @@ static std::string Act(const std::string& id, int verb, const char* args, const 
         int quantity = verb == 1 ? 10 : 1;
         int given;
         if (id == "weapons")
-            given = SpawnItem(c, d, ByName(WEAPON_MANUFACTURER, Arg(args, "maker"), "manufacturer", false),
-                ByName(MATERIAL_SPECS_WEAPON, Arg(args, "model"), "model", true), 0, 1, quantity);
+            given = SpawnItem(c, d, Picked(WEAPON_MANUFACTURER, g_maker, "manufacturer"),
+                Picked(MATERIAL_SPECS_WEAPON, g_model, "model"), 0, 1, quantity);
         else
         {
             bool level = d->type == ARMOUR || d->type == LIMB_REPLACEMENT || d->type == CROSSBOW;
@@ -393,6 +400,13 @@ static std::string Act(const std::string& id, int verb, const char* args, const 
         }
         if (!given) throw Bad("the game made no item from " + d->name);
         return "Gave " + Int(given) + " x " + d->name;
+    }
+    if (id == "weaponMaker" || id == "weaponModel")
+    {
+        bool maker = id == "weaponMaker";
+        GameData* d = Picked(maker ? WEAPON_MANUFACTURER : MATERIAL_SPECS_WEAPON, NeedData(key)->stringID, maker ? "manufacturer" : "model");
+        (maker ? g_maker : g_model) = d->stringID;
+        return std::string(maker ? "Manufacturer: " : "Model: ") + d->name;
     }
     if (id == "squads")
     {
@@ -476,6 +490,16 @@ static bool Entries(const std::string& id, std::string& out)
     {
         itemType t = id == "weapons" ? WEAPON : SQUAD_TEMPLATE;
         if (ou) Records(out, &t, 1, NULL);
+        return true;
+    }
+    if (id == "weaponMaker" || id == "weaponModel")
+    {
+        bool maker = id == "weaponMaker";
+        const std::string& picked = maker ? g_maker : g_model;
+        std::vector<GameData*> all;
+        if (ou) WeaponParts(maker ? WEAPON_MANUFACTURER : MATERIAL_SPECS_WEAPON, all);
+        for (size_t i = 0; i < all.size(); ++i) // the list's order: the first is the spawner's default
+            Line(out, all[i]->stringID, all[i]->name + ((picked.empty() ? i == 0 : all[i]->stringID == picked) ? "  (in use)" : ""));
         return true;
     }
     return false;

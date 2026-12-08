@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tainted Grail Cheat Menu's cheat code plus the trainer host, loaded as a plugin by the game's own BepInEx 6 IL2CPP
+       (HubPlugin, shared IL2CPP start layer).
+       Linked from the mod: Cheats.cs, Patches.cs, ItemCatalog.cs. Left out: Plugin.cs, CheatMenuUI.cs, BrowserTabUI.cs,
+       NativeSkin.cs, Loc.cs, Pad.cs, SelfTest*.cs, LayoutCheck.cs. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>TaintedGrail.Module</AssemblyName>
+    <RootNamespace>TrainerModule</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);TRAINER</DefineConstants>
+    <NoWarn>$(NoWarn);CS1591;CS8632;CS0436</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <ModSrc>..\..\..\..\TaintedGrail CheatMenu\src\TaintedGrailCheatMenu</ModSrc>
+    <Snapshot>..\..\..\lib\il2cpp\Tainted Grail FoA</Snapshot>
+  </PropertyGroup>
+  <Target Name="SnapshotCheck" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(Snapshot)\interop\TG.Main.dll')">
+    <Error Text="No IL2CPP snapshot for Tainted Grail FoA in lib\il2cpp: run tools\snapshot-il2cpp.ps1 first." />
+  </Target>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\Common\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Il2Cpp\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="$(ModSrc)\Cheats.cs;$(ModSrc)\Patches.cs;$(ModSrc)\ItemCatalog.cs" Link="Mod\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
+    <InternalsVisibleTo Include="TaintedGrail.Module.Tests" />
+    <Reference Include="$(Snapshot)\core\0Harmony.dll;$(Snapshot)\core\BepInEx.Core.dll;$(Snapshot)\core\BepInEx.Unity.IL2CPP.dll;$(Snapshot)\core\Il2CppInterop.Runtime.dll;$(Snapshot)\core\Il2CppInterop.Common.dll;$(Snapshot)\core\Il2CppInterop.HarmonySupport.dll;$(Snapshot)\dotnet\Microsoft.Extensions.Logging.Abstractions.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(Snapshot)\interop\*.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

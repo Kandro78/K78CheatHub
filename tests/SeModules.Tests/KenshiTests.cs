@@ -53,7 +53,7 @@ public class KenshiTests
         ("factionWar", 2, "Fun modes"), ("hatesYou", 2, "Fun modes"), ("healNearby", 2, "Fun modes"), ("recruitNearby", 2, "Fun modes"),
         ("knockOutNearby", 2, "Fun modes"), ("killNearby", 2, "Fun modes"), ("removeLimbsNearby", 2, "Fun modes"),
         // the spawner windows as lists
-        ("items", 3, "Spawn items"), ("weapons", 3, "Spawn items"), ("squads", 3, "Spawn squad"),
+        ("items", 3, "Spawn items"), ("weaponMaker", 3, "Spawn items"), ("weaponModel", 3, "Spawn items"), ("weapons", 3, "Spawn items"), ("squads", 3, "Spawn squad"),
     };
 
     // Left out: need an address the probe could not find with evidence (ruling 3), or are the menu itself.

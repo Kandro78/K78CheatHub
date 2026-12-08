@@ -5,7 +5,7 @@ param([string]$SteamCommon = 'G:\SteamLibrary\steamapps\common')
 $ErrorActionPreference = 'Stop'
 $lib = Join-Path $PSScriptRoot '..\lib\il2cpp'
 
-foreach ($game in 'Vampire Survivors', 'Vampire Crawlers') {
+foreach ($game in 'Vampire Survivors', 'Vampire Crawlers', 'Tainted Grail FoA') {
     $src = Join-Path $SteamCommon $game
     $dst = Join-Path $lib $game
     if (-not (Test-Path (Join-Path $src 'dotnet\coreclr.dll'))) { throw "$src has no dotnet\coreclr.dll; snapshot of $game left as it was" }

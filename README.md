@@ -59,6 +59,7 @@ The hub backs up the game's save folder to `backups\<game>\<time>` next to the e
 | Europa Universalis IV | Version 1.37.5. Works in Ironman, not in multiplayer. |
 | Gothic 1 Remake | Works without a mod, with 62 cheats that cover the Cheat Menu mod's pages: player switches (god mode, invisible, fly, one-hit kills and more), stats, skills with reset, faction, quests, time, weather, chapter, items by kind with the game's own item names, teleports (places, people, map markers, coordinates, your saved positions), NPCs (spawn, heal, kill, bring, dismiss, control, remove, camp attitude) and achievements. Switch "Unbreakable lockpicks", "Sure pickpocketing" and the camp attitude switches off before you save, or their changes end up in the save. Achievement unlocks are permanent on your Steam account. With the G1R Cheat Menu mod (2.8.0 or newer) enabled in the game's Mods menu, the hub shows the mod's whole menu instead. Without the mod the hub loads its own code into the game, which THQ Nordic's modding policy does not cover. |
 | The Elder Scrolls IV: Oblivion Remastered | Works without a mod (version 1.512.105.0; load a save before you use the cheats). With UE4SS and the Oblivion Remastered Cheat Menu mod enabled, the hub drives the mod instead. |
+| Tainted Grail: The Fall of Avalon | Needs BepInEx 6 (be.791, IL2CPP), installed and started once. Take the Tainted Grail Cheat Menu plugin out of `BepInEx\plugins` while you use the hub. The hub copies its plugin into `BepInEx\plugins` (**Remove plugin** takes it out again). Restart the game after the first connect. |
 
 If a game gets patched past the version listed here, the hub may refuse to connect (it tells you why) until I update it.
 
@@ -66,7 +67,7 @@ If a game gets patched past the version listed here, the hub may refuse to conne
 
 - Single player only. Cheats pause in multiplayer.
 - Rows marked "(saved)" change your save on purpose. Everything else goes away when you disconnect or quit, except:
-  - Vampire Survivors and Vampire Crawlers: the plugin stays in `BepInEx\plugins` until you press **Remove plugin**.
+  - Vampire Survivors, Vampire Crawlers and Tainted Grail: the plugin stays in `BepInEx\plugins` until you press **Remove plugin**.
   - Gothic 1 Remake with the Cheat Menu mod: the hub talks to the mod through two save slots and deletes them when it disconnects.
   - Oblivion Remastered with the Cheat Menu mod: two small text files in the mod's folder carry the commands. They get deleted on disconnect.
   - Project Zomboid: worlds you play while connected get the Cheat Menu's small data table in their save.

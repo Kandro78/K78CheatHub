@@ -45,6 +45,7 @@ internal static class GameReadiness
             {
                 case "Vampire Survivors":
                 case "Vampire Crawlers":
+                case "Tainted Grail":
                     lines.Add(File.Exists(Path.Combine(gameDir, "BepInEx", "core", "BepInEx.Unity.IL2CPP.dll")) && File.Exists(Path.Combine(gameDir, "winhttp.dll"))
                         ? ("Good", L.T("BepInEx 6 found in the game folder."))
                         : ("Wait", L.T("Needs BepInEx 6.0.0-be.790 (Unity IL2CPP x64) in the game folder before connecting.")));

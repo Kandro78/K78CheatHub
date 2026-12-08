@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
+    <Snapshot>..\..\lib\il2cpp\Tainted Grail FoA</Snapshot>
+  </PropertyGroup>
+  <Target Name="SnapshotCheck" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(Snapshot)\interop\TG.Main.dll')">
+    <Error Text="No IL2CPP snapshot for Tainted Grail FoA in lib\il2cpp: run tools\snapshot-il2cpp.ps1 first." />
+  </Target>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
+    <ProjectReference Include="..\..\src\Games\TaintedGrail\TaintedGrail.Module.csproj" />
+    <Reference Include="$(Snapshot)\core\0Harmony.dll;$(Snapshot)\core\BepInEx.Core.dll;$(Snapshot)\core\BepInEx.Unity.IL2CPP.dll;$(Snapshot)\core\Il2CppInterop.Runtime.dll;$(Snapshot)\core\Il2CppInterop.Common.dll;$(Snapshot)\core\Il2CppInterop.HarmonySupport.dll;$(Snapshot)\dotnet\Microsoft.Extensions.Logging.Abstractions.dll;$(Snapshot)\interop\*.dll" />
+  </ItemGroup>
+</Project>

@@ -27,6 +27,7 @@ public class GamesTests
     [Theory]
     [InlineData("VampireSurvivors", 1794680, "VampireSurvivors.Module.dll")]
     [InlineData("Vampire Crawlers", 3265700, "VampireCrawlers.Module.dll")]
+    [InlineData("Fall of Avalon", 1466060, "TaintedGrail.Module.dll")]
     public void Games_IL2CPPEntries_UseBepInExRoute(string process, int appId, string dll)
     {
         var g = Assert.Single(Games.All, e => e.ProcessName == process);

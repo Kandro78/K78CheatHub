@@ -7,18 +7,18 @@ public class Witcher3Tests
 {
     static string Out => Path.Combine(Root, @"src\Games\Witcher3\out\x64");
 
-    // Kinds: 0 Toggle, 1 Number, 2 Action, 4 Info.
+    // Kinds: 0 Toggle, 1 Number, 2 Action, 3 List, 4 Info.
     static readonly (string id, int kind, string tab)[] Expected =
     {
         ("god", 0, "Player"), ("stamina", 0, "Player"), ("heal", 2, "Player"), ("restoreStamina", 2, "Player"), ("killall", 2, "Player"),
         ("levelup", 2, "Character"), ("setlevel", 2, "Character"), ("addexp", 2, "Character"), ("skillpoints", 2, "Character"),
-        ("money", 2, "Inventory"), ("additem", 2, "Inventory"),
+        ("money", 2, "Inventory"), ("additem", 3, "Inventory"),
         ("time", 4, "World"), ("wait", 2, "World"), ("speed", 1, "World"),
         ("boss", 0, "Player"), ("crit", 0, "Player"), ("bombs", 0, "Player"), ("bolts", 0, "Player"), ("pony", 0, "Player"),
         ("focus", 2, "Player"), ("cat", 2, "Player"), ("beard", 2, "Looks"), ("tattoo", 2, "Looks"),
         ("packs", 2, "Inventory"), ("recipes", 2, "Inventory"),
         ("weather", 2, "World"), ("ftanywhere", 2, "World"), ("ftall", 2, "World"), ("pins", 2, "World"), ("region", 2, "World"),
-        ("teleport", 2, "World"), ("pos", 2, "World"), ("spawn", 2, "World"), ("gwent", 2, "World"), ("glossary", 2, "Character"),
+        ("teleport", 2, "World"), ("pos", 2, "World"), ("spawn", 3, "World"), ("gwent", 2, "World"), ("glossary", 2, "Character"),
         ("console", 2, "Debug"),
     };
 
