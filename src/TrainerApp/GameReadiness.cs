@@ -68,6 +68,16 @@ internal static class GameReadiness
                     if (File.Exists(Path.Combine(gameDir, "bin_ship", "dinput8.dll")))
                         lines.Add(("Wait", L.T("Move bin_ship\\dinput8.dll (DAO Cheat Menu) out while using the hub.")));
                     break;
+                case "Dark Souls III":
+                    if (File.Exists(Path.Combine(gameDir, "Game", "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "Game", "DS3CheatMenu.log")))
+                        lines.Add(("Wait", L.T("Game\\dinput8.dll is a mod: the hub does not start while the DS3 Cheat Menu is loaded.")));
+                    lines.Add(("Dim", L.T("Play offline: once the game goes online, every cheat stays off until it restarts.")));
+                    break;
+                case "Dark Souls II":
+                    if (File.Exists(Path.Combine(gameDir, "Game", "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "Game", "DS2CheatMenu.ini")))
+                        lines.Add(("Wait", L.T("Game\\dinput8.dll is a mod: the hub does not start while the DS2 Cheat Menu is loaded.")));
+                    lines.Add(("Dim", L.T("Connect before the game goes online: the hub then keeps it offline. Online, every cheat stays off until it restarts.")));
+                    break;
                 case "Hades II":
                     if (File.Exists(Path.Combine(gameDir, "Ship", "d3d12.dll")))
                         lines.Add(("Wait", L.T("Hell2Modding (Ship\\d3d12.dll) is in the game folder; disable it before connecting.")));

@@ -103,6 +103,17 @@ static class Games
         new("Dragon Age Origins", "DAOrigins", 47810, "DAO.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BioWare", "Dragon Age", "Characters") },
             injectAfterSeconds: 10, method: "trainer_start", title: "Dragon Age: Origins"),
+        // DarkSoulsIII.exe 1.15.2 (x64): the DS3 Cheat Menu's own cheats (CheatMenu.cpp with TRAINER) on a Present hook; refused
+        // while the mod itself is loaded. Every cheat goes off for good once the game goes online (UDP socket or server connection).
+        new("Dark Souls III", "DarkSoulsIII", 374320, "DS3.Module.dll", "native",
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarkSoulsIII") },
+            injectAfterSeconds: 10, method: "trainer_start"),
+        // DarkSoulsII.exe 1.0.3.0 (x64, Scholar of the First Sin): the DS2 Cheat Menu's own cheats (dllmain.cpp with TRAINER) on its
+        // FeManager::Update tick; refused while the mod is loaded. The module keeps the game offline (the mod's Force Offline), unless it
+        // was online already: then every cheat stays off until the game restarts.
+        new("Dark Souls II", "DarkSoulsII", 335300, "DS2.Module.dll", "native",
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarkSoulsII") },
+            injectAfterSeconds: 10, method: "trainer_start", title: "Dark Souls II: Scholar of the First Sin"),
         // No injection (update 1.1 quits on injected code, and THQ's policy bans it): the app drives the G1R Cheat Menu mod
         // (2.8.0+) through two save slots it polls (G1RSlotSession). Route "g1rslot". Without the mod enabled (Mods.ini) the
         // app injects G1R.Module.dll instead (native, the game's own Marvin commands; outside THQ's modding policy).

@@ -33,7 +33,7 @@ static se::Game Make()
 
     se::Row number{ "fake.number", "Number", "Fake" };
     number.kind = se::Number; number.min = 0; number.max = 10; number.def = 1;
-    number.run = [](double v) { Rec(); g_number = v; };
+    number.run = [](double v) { Rec(); if (v == 9) throw se::InputError("not now"); g_number = v; }; // 9: refused by game state
     number.off = [] { g_number = 1; };
     number.read = []() -> std::optional<double> { return g_number; };
 

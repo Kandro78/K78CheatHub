@@ -315,6 +315,25 @@ public class SeHostTests
     }
 
     [Fact]
+    public void SeHost_NumberInputError_ReportsAndReadsBack()
+    {
+        using var run = Start("x64");
+        using var c = new Client(run);
+        c.Paused("Running");
+        bool Is(string want) => WaitUntil(() => { c.Send(new Message { Type = "number" }); return c.Wait(m => m.Type == "done" && m.CheatId == "number").Text == want; });
+        c.Send(Set("fake.number", 4));
+        Assert.True(Is("4"), "4 never applied");
+        c.Send(Set("fake.number", 9));
+        Assert.Equal("not now", c.Wait(m => m.Type == "error" && m.CheatId == "fake.number").Text);
+        var row = c.Wait(m => m.Type == "state" && m.Cheats!.Single(x => x.Id == "fake.number").Value == 4).Cheats!.Single(x => x.Id == "fake.number");
+        Assert.False(row.Broken);
+        Assert.True(Is("4"), "the refused 9 changed the value");
+        c.Send(Set("fake.number", 6));
+        Assert.True(Is("6"), "the row stopped working after the refusal");
+        run.AssertHealthy();
+    }
+
+    [Fact]
     public void SeHost_SecondStart_ReturnsOne()
     {
         using var run = Start("x64");

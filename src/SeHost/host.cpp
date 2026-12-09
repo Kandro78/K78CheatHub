@@ -125,7 +125,18 @@ namespace se
             Outcome r = Call([&] { if (e.row.act) done = e.row.act(value, args, key); else e.row.run(value); }, err);
             if (r == Ok) { if (!done.empty()) Send(json::Object().str("Type", "done").str("CheatId", e.row.id).str("Text", done).done()); }
             else if (r == Input && (e.row.kind == Action || e.row.kind == List)) Error(e.row.id, err);
+            else if (r == Input && e.row.kind == Number) { Error(e.row.id, err); ReadBack(e); } // refused for now (game state): the row stays usable
             else Break(e, err);
+        }
+
+        // After a refused Number: the app shows the game's value again (unchanged when the row cannot read).
+        void ReadBack(Item& e)
+        {
+            if (!e.row.read) return;
+            std::optional<double> v;
+            std::string err;
+            if (Call([&] { v = e.row.read(); }, err) != Ok) Break(e, err);
+            else if (v) { SetValue(e, *v); SendState(); }
         }
 
         void Off(Item& e)
