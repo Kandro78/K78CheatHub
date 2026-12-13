@@ -15,6 +15,7 @@ Fixes for Kingdom Come: Deliverance II and Tainted Grail, and new cheats for War
 - Bannerlord: the cheats added lately are now translated in all languages
 
 SHA-256: aa30a3835f09649ae5dcb40ee7e1f25db64bd2e5bf95449712824c157dadbf27
+VirusTotal: https://www.virustotal.com/gui/file/aa30a3835f09649ae5dcb40ee7e1f25db64bd2e5bf95449712824c157dadbf27 (2/64, only DeepInstinct and Tamiza flag it; DeepInstinct also flagged 1.3.0)
 
 If you'd like to support my work: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
 
