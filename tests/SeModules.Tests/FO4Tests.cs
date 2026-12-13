@@ -7,7 +7,7 @@ public class FO4Tests
 {
     static string Out => Path.Combine(Root, @"src\Games\FO4\out\x64");
     static string ModDir => Path.GetFullPath(Path.Combine(Root, @"..\FO4 Mod Sources\CheatMenu"));
-    const string Exe = @"G:\SteamLibrary\steamapps\common\Fallout 4\Fallout4.exe";
+    const string Exe = @"F:\SteamLibrary\steamapps\common\Fallout 4\Fallout4.exe";
 
     // The mod's 6 tabs as app rows. Kinds: 0 Toggle, 1 Number, 2 Action, 3 List, 4 Info.
     static readonly (string id, int kind, string tab)[] Expected =

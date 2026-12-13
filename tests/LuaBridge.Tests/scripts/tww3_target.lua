@@ -33,6 +33,7 @@ local function make_faction(tick)
 end
 faction_methods = {
   name = function() return "wh3_main_kho_khorne" end,
+  culture = function() return "wh3_main_kho_khorne" end,
   subculture = function() return "wh3_main_sc_kho_khorne" end, -- the mod's own-RoR list (1.x, kcm_ror_sc)
   treasury = function() return treasury end,
   pooled_resource_manager = function()

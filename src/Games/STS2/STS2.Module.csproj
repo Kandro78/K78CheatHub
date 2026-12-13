@@ -16,7 +16,7 @@
     <!-- The bootstrap passes <module>.runtimeconfig.json to hostfxr_initialize_for_runtime_config. -->
     <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <GameData>G:\SteamLibrary\steamapps\common\Slay the Spire 2\data_sts2_windows_x86_64</GameData>
+    <GameData>F:\SteamLibrary\steamapps\common\Slay the Spire 2\data_sts2_windows_x86_64</GameData>
     <ModSrc>..\..\..\..\STS2 Mod Sources\CheatMenu\src</ModSrc>
   </PropertyGroup>
   <ItemGroup>

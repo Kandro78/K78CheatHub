@@ -4,7 +4,7 @@
 // Frame: IDXGISwapChain::Present, which the game calls every frame also while in the background (the mod's keyboard read
 // stops then); the DS3 Practice Tool calls the same game functions (item spawn, game menus) from its Present hook.
 #include "host.h"
-#include "CheatMenu.cpp" // winsock2.h before windows.h: the mod includes them in that order
+#include "CheatMenu.cpp"
 #include <d3d11.h>
 #include <string>
 #ifdef SE_TEST

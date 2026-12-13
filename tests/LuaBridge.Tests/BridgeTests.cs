@@ -9,7 +9,7 @@ using Xunit;
 [Trait("Category", "Integration")]
 public class BridgeTests
 {
-    internal const string Steam = @"G:\SteamLibrary\steamapps\common\";
+    internal const string Steam = @"F:\SteamLibrary\steamapps\common\"; // Steam library moved from G: by 2026-12-11
     internal const string Hades52 = Steam + @"Hades\x64\lua52.dll";
     internal const string Isaac53 = Steam + @"The Binding of Isaac Rebirth\Lua5.3.3r.dll";
     internal const string Isaac51 = Steam + @"The Binding of Isaac Rebirth\lua51.dll";

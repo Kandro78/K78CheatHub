@@ -198,16 +198,34 @@ function K.repStep(ids, from)
   if from + 40 <= #ids then Script.SetTimer(50, function() K.repStep(ids, from + 40) end) end
 end
 function K.repBest()
-  if K2 then pcall(RPG.ReconcileWithPublicFriends) else
+  local people, seen, ids = K.people(), {}, {}
+  if K2 then
+    -- one change per town group: one per person stays in the save and slows every later reputation lookup
+    for _, p in ipairs(people) do
+      local key = tostring(p.f)
+      if p.f and not seen[key] then
+        seen[key] = true
+        local r = K.rep(p)
+        if r and r < 0.95 then pcall(p.f.AddReputation, p.f, 'best_friend') end
+      end
+    end
+  else
     for _, f in pairs(RPG.GetFactions() or {}) do
       local ok, a = pcall(f.GetAngriness, f)
       if ok and (tonumber(a) or 0) > 0 then pcall(f.AddAngriness, f, -tonumber(a)) end
     end
   end
-  local ids = {}
-  for _, p in ipairs(K.people()) do
-    local r = not K2 and K.rep(p)
-    if K2 or (r and r < 0.95) then ids[#ids + 1] = p.e.id end
+  for _, p in ipairs(people) do
+    local r
+    if K2 then
+      local ok, v = pcall(p.e.soul.GetRelationship, p.e.soul, player.this.id)
+      r = ok and tonumber(v)
+    else r = K.rep(p) end
+    if r and r < 0.95 then ids[#ids + 1] = p.e.id end
+  end
+  if K2 and #people > 0 then
+    if #ids > 0 then K.repStep(ids, 1) end
+    return 'Best reputation with ' .. #people .. ' people.'
   end
   if #ids == 0 then return 'No townsfolk nearby (or all at the top already).' end
   K.repStep(ids, 1)

@@ -4,12 +4,11 @@ using System.Reflection;
 using Awaken.TG.Debugging.Cheats;
 using Awaken.TG.Main.Character;
 using Awaken.TG.Main.Crafting;
-using Awaken.TG.Main.Crafting.Slots;
 using Awaken.TG.Main.Fights.Factions.Crimes;
+using Awaken.TG.Main.Heroes;
 using Awaken.TG.Main.Heroes.CharacterSheet.Map;
 using Awaken.TG.Main.Heroes.Items;
 using Awaken.TG.Main.Saving;
-using Awaken.TG.Main.Wyrdnessing;
 
 namespace TrainerModule
 {
@@ -23,14 +22,15 @@ namespace TrainerModule
                 (typeof(CheatController), nameof(CheatController.CheatsEnabled)),
                 (typeof(LoadSave), nameof(LoadSave.Save)),
                 (typeof(LoadSave), nameof(LoadSave.CanPlayerSave)),
-                (typeof(LoadSave), nameof(LoadSave.CanQuickSave)),
                 (typeof(LoadSave), nameof(LoadSave.HeroStateAllowsSave)),
-                (typeof(MapUI), "get_" + nameof(MapUI.FastTravelAllowed)),
+                (typeof(MapSceneUI), nameof(MapSceneUI.PointingTo)),
+                (typeof(MapSceneUI), nameof(MapSceneUI.TryFastTravel)),
                 (typeof(CraftingUtils), nameof(CraftingUtils.IsRecipeCraftable)),
-                (typeof(CraftingItem), nameof(CraftingItem.Drop)),
-                (typeof(Item), nameof(Item.DecrementQuantity)),
+                (typeof(ItemUtils), nameof(ItemUtils.DropHeroSimilarItems)),
+                (typeof(Item), nameof(Item.DecrementQuantityWithoutNotification)),
+                (typeof(Item), nameof(Item.ChangeQuantity)),
                 (typeof(CrimeUtils), nameof(CrimeUtils.TryCommitCrime)),
-                (typeof(WyrdnessService), "InformOfRepellerStateChanged"),
+                (typeof(Hero), nameof(Hero.OnWyrdNightRepellerChanged)),
             };
             foreach (var (type, name) in named)
                 foreach (var m in type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))

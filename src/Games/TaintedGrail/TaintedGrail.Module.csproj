@@ -31,7 +31,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
     <InternalsVisibleTo Include="TaintedGrail.Module.Tests" />
-    <Reference Include="$(Snapshot)\core\0Harmony.dll;$(Snapshot)\core\BepInEx.Core.dll;$(Snapshot)\core\BepInEx.Unity.IL2CPP.dll;$(Snapshot)\core\Il2CppInterop.Runtime.dll;$(Snapshot)\core\Il2CppInterop.Common.dll;$(Snapshot)\core\Il2CppInterop.HarmonySupport.dll;$(Snapshot)\dotnet\Microsoft.Extensions.Logging.Abstractions.dll">
+    <Reference Include="$(Snapshot)\core\0Harmony.dll;$(Snapshot)\core\BepInEx.Core.dll;$(Snapshot)\core\BepInEx.Unity.IL2CPP.dll;$(Snapshot)\core\Il2CppInterop.Runtime.dll;$(Snapshot)\core\Il2CppInterop.Common.dll;$(Snapshot)\core\Il2CppInterop.HarmonySupport.dll;$(Snapshot)\core\MonoMod.RuntimeDetour.dll;$(Snapshot)\dotnet\Microsoft.Extensions.Logging.Abstractions.dll">
       <Private>false</Private>
     </Reference>
     <Reference Include="$(Snapshot)\interop\*.dll">

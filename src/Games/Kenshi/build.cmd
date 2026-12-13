@@ -6,7 +6,11 @@ setlocal
 cd /d "%~dp0"
 set MOD=%~dp0..\..\..\..\Kenshi Mod Sources\CheatMenu
 set DEPS=%~dp0..\..\..\..\Kenshi Mod Sources\deps\KenshiLib_Examples_deps
-set VC10=C:\Program Files (x86)\Microsoft Visual Studio 10.0\VC
+rem VS2010's VC folder from the registry (reinstalled to G: on 2026-12-10), else the default path
+set VC10=
+for /f "tokens=2,*" %%a in ('reg query "HKLM\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\SxS\VC7" /v 10.0 2^>nul ^| find "10.0"') do set "VC10=%%b"
+if not defined VC10 set VC10=C:\Program Files (x86)\Microsoft Visual Studio 10.0\VC
+if "%VC10:~-1%"=="\" set "VC10=%VC10:~0,-1%"
 set SDK7=C:\Program Files (x86)\Microsoft SDKs\Windows\v7.0A
 if not exist "%VC10%\bin\amd64\cl.exe" goto :novc
 if not exist "%DEPS%\KenshiLib\Include\Defines.h" goto :nodeps

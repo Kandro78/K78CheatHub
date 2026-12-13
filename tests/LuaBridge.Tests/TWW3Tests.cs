@@ -41,7 +41,9 @@ public class TWW3Tests
         // +3: the mod's Renown tab (1.0.3): Info, the All races switch, the regiments list; +2: its Units tab (1.0.7): Info
         // and one list of every race's units (the production buttons need a selected settlement, so none at start)
         // +2: Character tab teleport buttons (1.0.8): to the selected settlement, to the screen centre
-        Assert.Equal(59, cheats.Length);
+        // +9 (1.0.15): Win every auto-resolve; -1 rank, Experience gain -50%/+50%, Normal experience gain;
+        // Destroy settlement; Destroy faction, Improve/Worsen relations
+        Assert.Equal(68, cheats.Length);
         Assert.Equal(3, Cheat(hello, "Units/Units").GetProperty("Kind").GetInt32());
         Assert.Equal(0, Cheat(hello, "Renown/All races").GetProperty("Kind").GetInt32());
         Assert.Equal(3, Cheat(hello, "Renown/Renown").GetProperty("Kind").GetInt32());

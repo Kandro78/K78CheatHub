@@ -11,7 +11,7 @@ public class ORNativeTests
 {
     static string Out => Path.Combine(Root, @"src\Games\OR\out\x64");
     const string Sample = @"G:\Modding stuff\OblivionRemastered CheatMenu\tests\hub-sample.txt";
-    const string InstalledExe = @"G:\SteamLibrary\steamapps\common\Oblivion Remastered\OblivionRemastered\Binaries\Win64\OblivionRemastered-Win64-Shipping.exe";
+    const string InstalledExe = @"F:\SteamLibrary\steamapps\common\Oblivion Remastered\OblivionRemastered\Binaries\Win64\OblivionRemastered-Win64-Shipping.exe";
 
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr LoadLibraryW(string path);
     [DllImport("kernel32", CharSet = CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr module, string name);
