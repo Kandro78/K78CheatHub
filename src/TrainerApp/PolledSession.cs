@@ -112,7 +112,11 @@ public abstract class PolledSession : IDisposable
         keyTimer = null;
         closed = true;
         foreach (var n in files)
-            try { File.Delete(Path.Combine(dir, n)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            for (int tries = 1; tries <= 10; tries++) // the game may be reading it this moment
+            {
+                try { File.Delete(Path.Combine(dir, n)); break; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(50); }
+            }
     }
 
     public abstract void Dispose();

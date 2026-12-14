@@ -1,4 +1,5 @@
 #include "addresses.h"
+#include "red.h"
 #include "host.h"
 #include <windows.h>
 #include <algorithm>
@@ -12,6 +13,59 @@ namespace cp
         AddressTable table;
         std::vector<uint32_t> sections;
         uintptr_t imageBase = 0;
+
+        namespace Hash = RED4ext::Detail::AddressHashes;
+        constexpr uint32_t FRAME = 3592689218; // red::GameAppRunningState::OnTick, as adapter.cpp
+
+        // Every hash the module calls on any row (CyberpunkTests finds them in the built DLL). The script runner is not
+        // here: only the five script-hook rows need it (PrepareHooks).
+        constexpr struct { uint32_t hash; const char* name; } NEEDED[] = {
+            { FRAME, "GameAppRunningState_OnTick" },
+            { Hash::CBaseFunction_ExecuteScripted, "CBaseFunction_ExecuteScripted" },
+            { Hash::CBaseFunction_ExecuteNative, "CBaseFunction_ExecuteNative" },
+            { Hash::CClass_CreateInstance, "CClass_CreateInstance" },
+            { Hash::CClass_GetProperty, "CClass_GetProperty" },
+            { Hash::CClass_InitializeProperties, "CClass_InitializeProperties" },
+            { Hash::CClass_AssignDefaultValuesToProperties, "CClass_AssignDefaultValuesToProperties" },
+            { Hash::CGameEngine, "CGameEngine" },
+            { Hash::CNamePool_Get, "CNamePool_Get" },
+            { Hash::CRTTISystem_Get, "CRTTISystem_Get" },
+            { Hash::CStack_vtbl, "CStack_vtbl" },
+            { Hash::Handle_ctor, "Handle_ctor" },
+            { Hash::Handle_DecWeakRef, "Handle_DecWeakRef" },
+            { Hash::TweakDB_Get, "TweakDB_Get" },
+        };
+
+        // Patch 2.51 inlined two functions the SDK calls. The stand-ins do what the game's inlined copies do, with the
+        // functions those still call (checked in the 2.51 exe: each has over 15,000 callers of exactly this shape).
+        constexpr uint32_t REFCNT_FREE = 3174633806;      // void(RefCnt*): frees a handle's counters
+        constexpr uint32_t TWEAKDB_INSTANCE = 3180664207; // TweakDB*, null until the first use
+        constexpr uint32_t TWEAKDB_CREATE = 2614037038;   // void(): sets it
+
+        void DecWeakRef(RED4ext::SharedPtrBase<void>* p)
+        {
+            if (!p->refCount || InterlockedDecrement(&p->refCount->weakRefs) != 0) return;
+            static auto release = (void (*)(RED4ext::RefCnt*))Resolve(REFCNT_FREE);
+            release(p->refCount);
+            p->refCount = nullptr;
+        }
+
+        RED4ext::TweakDB* GetTweakDB()
+        {
+            static auto instance = (RED4ext::TweakDB* volatile*)Resolve(TWEAKDB_INSTANCE);
+            if (!*instance) ((void (*)())Resolve(TWEAKDB_CREATE))();
+            return *instance;
+        }
+
+        struct StandIn { uint32_t hash; uintptr_t fn; std::vector<uint32_t> uses; };
+        const std::vector<StandIn>& StandIns()
+        {
+            static const std::vector<StandIn> all{
+                { Hash::Handle_DecWeakRef, (uintptr_t)&DecWeakRef, { REFCNT_FREE } },
+                { Hash::TweakDB_Get, (uintptr_t)&GetTweakDB, { TWEAKDB_INSTANCE, TWEAKDB_CREATE } },
+            };
+            return all;
+        }
 
         bool ReadAll(const std::wstring& path, std::string& out)
         {
@@ -83,6 +137,26 @@ namespace cp
         return secs[section - 1] + (uint32_t)it->second;
     }
 
+    bool Covered(const AddressTable& t, const std::vector<uint32_t>& secs, uint32_t hash)
+    {
+        if (RvaOf(t, secs, hash)) return true;
+        for (auto& s : StandIns())
+            if (s.hash == hash) return std::all_of(s.uses.begin(), s.uses.end(), [&](uint32_t u) { return RvaOf(t, secs, u) != 0; });
+        return false;
+    }
+
+    bool Needed(uint32_t hash)
+    {
+        return std::any_of(std::begin(NEEDED), std::end(NEEDED), [&](auto& n) { return n.hash == hash; });
+    }
+
+    std::string CheckNeeded(const AddressTable& t, const std::vector<uint32_t>& secs)
+    {
+        std::string names;
+        for (auto& n : NEEDED) if (!Covered(t, secs, n.hash)) names += (names.empty() ? "" : ", ") + std::string(n.name);
+        return names.empty() ? "" : "this game version is not supported yet, its address file lacks " + names;
+    }
+
     std::string UseAddresses(AddressTable&& t, uintptr_t base)
     {
         std::vector<uint32_t> secs;
@@ -94,6 +168,8 @@ namespace cp
             sprintf_s(m, "cyberpunk2077_addresses.json (stamp %08X) does not match Cyberpunk2077.exe (stamp %08X)", t.stamp, stamp);
             return m;
         }
+        auto why = CheckNeeded(t, secs);
+        if (!why.empty()) return why;
         table = std::move(t);
         sections = std::move(secs);
         imageBase = base;
@@ -103,7 +179,9 @@ namespace cp
     uintptr_t Resolve(uint32_t hash)
     {
         uint32_t rva = imageBase ? RvaOf(table, sections, hash) : 0;
-        if (!rva) { se::Log("no address for hash " + std::to_string(hash)); return 0; }
-        return imageBase + rva;
+        if (rva) return imageBase + rva;
+        for (auto& s : StandIns()) if (s.hash == hash) return s.fn; // its own parts were checked in UseAddresses
+        se::Log("no address for hash " + std::to_string(hash));
+        return 0;
     }
 }

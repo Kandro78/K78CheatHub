@@ -6,7 +6,7 @@ It uses the same cheat code as my cheat menu mods, but you don't have to install
 
 ![The hub connected to Vampire Survivors](docs/screenshots/hub-vampire-survivors.png)
 
-![The hub connected to Skyrim Special Edition: spell lists](docs/screenshots/hub-skyrim.png)
+![The hub connected to Skyrim Special Edition](docs/screenshots/hub-skyrim.png)
 
 ## Requirements
 
@@ -45,7 +45,7 @@ The hub backs up the game's save folder to `backups\<game>\<time>` next to the e
 | Slay the Spire 2 | No mods in the game's mods folder. |
 | Vampire Survivors, Vampire Crawlers | Needs BepInEx 6 (be.790), installed and started once. The hub copies its plugin into `BepInEx\plugins` (**Remove plugin** takes it out again). Restart the game after the first connect. |
 | Project Zomboid | Single player only. |
-| Skyrim Special Edition | Start through Steam, without SKSE (game version 1.7.104). Needs `Data\SKSE\Plugins\versionlib-1-7-104-0.bin` from the Address Library for SKSE Plugins mod; SKSE itself isn't needed. Includes an **Interactive map** tab (Skyrim, Solstheim, Blackreach, Soul Cairn) with collectible tracking and one-click teleport. |
+| Skyrim Special Edition | Start through Steam, without SKSE (game version 1.7.104). Needs `Data\SKSE\Plugins\versionlib-1-7-104-0.bin` from the Address Library for SKSE Plugins mod; SKSE itself isn't needed. Includes an **Interactive map** tab (Skyrim, Solstheim, Blackreach, the Soul Cairn, the Forgotten Vale, Sovngarde) with collectible tracking and one-click teleport. |
 | Enderal Special Edition | Move `EnderalCheatMenu.dll` out of `Data\SKSE\Plugins`. Needs `versionlib-1-7-104-0.bin` (Address Library for SKSE Plugins) in the same folder. |
 | Fallout: New Vegas | xNVSE must not load (move `nvse_steam_loader.dll` out while you use the hub). |
 | Fallout 3 | Version 1.7.0.3, started without FOSE. |
@@ -53,7 +53,7 @@ The hub backs up the game's save folder to `backups\<game>\<time>` next to the e
 | Kenshi | Steam version 1.0.68, without RE_Kenshi. |
 | The Settlers 4: History Edition | Needs Settlers United's S4ModApi 2.3.2, with the Cheat Menu .asi off. Single player only. |
 | The Witcher 3 | Current Steam version (26 November 2026 update). No launch options needed. |
-| Cyberpunk 2077 | Patch 2.5. No RED4ext or other mods needed. Load a save before you use the cheats. |
+| Cyberpunk 2077 | Patch 2.5 or 2.51. No RED4ext or other mods needed. Load a save before you use the cheats. |
 | Kingdom Come: Deliverance I and II | - |
 | Dragon Age: Origins - Ultimate Edition | Current Steam version. Take the DAO Cheat Menu mod (`bin_ship\dinput8.dll`) out while you use the hub. Giving items works after one game restart once the hub has connected. |
 | Europa Universalis IV | Version 1.37.5. Works in Ironman, not in multiplayer. |

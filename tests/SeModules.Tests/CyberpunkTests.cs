@@ -60,31 +60,56 @@ public class CyberpunkTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
     delegate int AddrFn(string json, string exe, [MarshalAs(UnmanagedType.LPStr)] string hashes, byte[] buf, int n);
 
-    // Every hash the RED4ext SDK knows, plus the frame and the script runner, is in the installed game's address file, and the file was made
-    // for the installed exe (its stamp). Fails after a game patch until CDPR's file and the pinned SDK agree again.
-    [Fact]
-    public void CP_AddressFileCoversSdkHashes()
+    static string Addresses(string json, IEnumerable<uint> hashes)
     {
-        var json = Path.Combine(GameDir, "cyberpunk2077_addresses.json");
-        Assert.True(File.Exists(json), "Cyberpunk 2077 not installed at " + GameDir);
-        var header = Directory.GetFiles(Path.Combine(Root, @"src\Games\Cyberpunk\build"), "AddressHashes.hpp", SearchOption.AllDirectories).Single();
-        var hashes = Regex.Matches(File.ReadAllText(header), @"constexpr std::uint32_t (\w+) = (0x[0-9A-Fa-f]+|\d+);")
-            .ToDictionary(m => Convert.ToUInt32(m.Groups[2].Value, m.Groups[2].Value.StartsWith("0x") ? 16 : 10), m => m.Groups[1].Value);
-        Assert.True(hashes.Count > 50, "SDK hash list not found");
-        hashes[FrameHash] = "GameAppRunningState_OnTick";
-        hashes[RunScriptHash] = "script runner";
-
         var dir = Scratch.Dir("cp-");
         File.Copy(Path.Combine(Out, "Cyberpunk.Module.Test.dll"), Path.Combine(dir, "Cyberpunk.Module.Test.dll"));
         var fn = Marshal.GetDelegateForFunctionPointer<AddrFn>(
             NativeLibrary.GetExport(NativeLibrary.Load(Path.Combine(dir, "Cyberpunk.Module.Test.dll")), "cp_test_addresses"));
         var buf = new byte[1 << 16];
-        int len = fn(json, Path.Combine(GameDir, "Cyberpunk2077.exe"), string.Join(",", hashes.Keys), buf, buf.Length);
-        var answer = System.Text.Encoding.UTF8.GetString(buf, 0, Math.Max(len, 0));
+        int len = fn(json, Path.Combine(GameDir, "Cyberpunk2077.exe"), string.Join(",", hashes), buf, buf.Length);
+        return System.Text.Encoding.UTF8.GetString(buf, 0, Math.Max(len, 0));
+    }
+
+    // Every RED4ext SDK hash the shipped module contains, plus the frame and the script runner, has an address on the installed
+    // game (its address file, or our stand-in for a function the patch inlined), is checked before connecting, and the file was
+    // made for the installed exe (its stamp). Fails after a game patch that drops a function the module calls.
+    [Fact]
+    public void CP_AddressFileCoversUsedHashes()
+    {
+        var json = Path.Combine(GameDir, "cyberpunk2077_addresses.json");
+        Assert.True(File.Exists(json), "Cyberpunk 2077 not installed at " + GameDir);
+        var header = Directory.GetFiles(Path.Combine(Root, @"src\Games\Cyberpunk\build"), "AddressHashes.hpp", SearchOption.AllDirectories).Single();
+        var dll = File.ReadAllBytes(Path.Combine(Out, "Cyberpunk.Module.dll"));
+        var hashes = Regex.Matches(File.ReadAllText(header), @"constexpr std::uint32_t (\w+) = (0x[0-9A-Fa-f]+|\d+)(?:UL)?;")
+            .Select(m => (name: m.Groups[1].Value, hash: Convert.ToUInt32(m.Groups[2].Value, m.Groups[2].Value.StartsWith("0x") ? 16 : 10)))
+            .Where(h => dll.AsSpan().IndexOf(BitConverter.GetBytes(h.hash)) >= 0)
+            .ToDictionary(h => h.hash, h => h.name);
+        Assert.True(hashes.Count >= 10, "only " + hashes.Count + " SDK hashes found in the module");
+        hashes[FrameHash] = "GameAppRunningState_OnTick";
+        hashes[RunScriptHash] = "script runner";
+
+        var answer = Addresses(json, hashes.Keys);
         Assert.StartsWith("entries=", answer);
         Assert.Contains("stamp=match", answer);
-        var missing = answer[(answer.IndexOf("missing=") + 8)..].Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(h => hashes[uint.Parse(h)]).ToList();
-        Assert.True(missing.Count == 0, "not in the address file: " + string.Join(", ", missing));
+        Assert.Contains(" refusal=none", answer);
+        string Names(string key) => string.Join(", ", Regex.Match(answer, " " + key + "=(\\S*)").Groups[1].Value
+            .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(h => hashes[uint.Parse(h)]));
+        Assert.Equal("", Names("missing"));
+        Assert.Equal("", string.Join(", ", Names("unchecked").Split(", ").Except(new[] { "script runner" }))); // only its five rows need it
+    }
+
+    // A file without the needed functions (a later patch): the module refuses and names them.
+    [Fact]
+    public void CP_RefusesWhenAddressesAreMissing()
+    {
+        var json = Path.Combine(Scratch.Dir("cp-"), "addresses.json");
+        File.WriteAllText(json, "{\"Linker map timestamp\": \"00000001 (x)\", \"Addresses\": [{\"hash\": \"" + FrameHash + "\", \"offset\": \"0001:00001000\"}]}");
+        var refusal = Regex.Match(Addresses(json, new[] { FrameHash }), "refusal=(.*)").Groups[1].Value;
+        Assert.StartsWith("this game version is not supported yet", refusal);
+        Assert.Contains("CRTTISystem_Get", refusal);
+        Assert.Contains("Handle_DecWeakRef", refusal); // its stand-in has nothing to call either
+        Assert.DoesNotContain("GameAppRunningState", refusal);
+        Assert.True(Trainer.Core.Logs.LooksLikeGameUpdate(refusal)); // the hub then says an update is needed
     }
 }

@@ -67,6 +67,7 @@ public partial class MainWindow : Window
         public StackPanel? Lines;
     }
 
+    const double MaxInput = 240; // wider controls go on a second line: they share one column, the widest sets it for every row
     const int FilterFrom = 15; // lists longer than this get a filter box
     const int SummonHotkeyId = 0x4B37;
 
@@ -119,6 +120,7 @@ public partial class MainWindow : Window
         // The sidebar needs room; on narrow windows the list keeps the whole width.
         SizeChanged += (_, _) => GroupNav.Visibility = ActualWidth - (GameListPanel.Visibility == Visibility.Visible ? GameListPanel.Width : 0) < 700
             ? Visibility.Collapsed : Visibility.Visible;
+        SizeChanged += (_, _) => FitHeader();
         toastTimer.Tick += (_, _) => Note("");
         Loaded += async (_, _) =>
         {
@@ -128,6 +130,15 @@ public partial class MainWindow : Window
             UpdateButton.ToolTip = L.T("A newer Cheat Hub is out. Opens its GitHub release page in your browser.");
             UpdateButton.Tag = u.Url;
         };
+    }
+
+    // Cthulhu takes about two rows of height: a low window keeps them for the cheats.
+    void FitHeader()
+    {
+        bool room = ActualHeight >= 700;
+        Cthulhu.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
+        HeaderBar.Margin = new Thickness(16, room ? 96 : 14, 16, 4);
+        HeaderBar.Padding = new Thickness(22, room ? 28 : 12, 14, 12); // 28: his tentacles hang over the edge
     }
 
     // The window's texts are set when it is built, so a new language shows after a restart (said in that language).
@@ -449,6 +460,7 @@ public partial class MainWindow : Window
         statusTone = tone;
         StatusDot.Fill = (Brush)FindResource(tone);
         ConnectButton.Content = L.T(conn == null ? "Connect" : "Disconnect");
+        CthulhuLit.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(conn == null ? 0 : 1, TimeSpan.FromMilliseconds(400)));
         PlayButton.Style = (Style)FindResource(idle ? "Primary" : typeof(Button));
         ConnectButton.IsEnabled = !connecting;
         PushRemoteSnapshot();
@@ -686,7 +698,7 @@ public partial class MainWindow : Window
         title.Children.Add(tick);
         title.Children.Add(name);
         title.Children.Add(new System.Windows.Shapes.Rectangle { Height = 1, Fill = (Brush)FindResource("GlassLine"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 1, 0, 0) });
-        head.Children.Add(title);
+        Place(head, title, 0, 2);
         if (withHotkeyHead)
             Place(head, new TextBlock { Text = Tracked(L.T("Hotkey")), Style = (Style)FindResource("GroupHead"), FontWeight = FontWeights.Normal,
                 HorizontalAlignment = HorizontalAlignment.Center, ToolTip = HotkeyHelp }, 2);
@@ -744,6 +756,11 @@ public partial class MainWindow : Window
                 (Brush)FindResource("Card"), (Brush)FindResource("CardLine")));
             CheatPanel.Children.Add(section);
             GroupNav.Items.Add(NavItem(group.Key, L.C(group.Key), section));
+        }
+        foreach (var r in rows.Values.Where(r => r.InputHost != null && r.Body.RowDefinitions.Count == 0))
+        {
+            r.InputHost!.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); // here, not in BuildRow: the font comes from the window
+            if (r.InputHost.DesiredSize.Width > MaxInput) SecondLine(r.Body);
         }
         Update(cheats, playCue: false);
         ToolBar.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1116,8 +1133,8 @@ public partial class MainWindow : Window
         var dock = new DockPanel();
         DockPanel.SetDock(badge, Dock.Right);
         dock.Children.Add(badge);
-        dock.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-        return new ListBoxItem { Content = dock, Tag = section };
+        dock.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        return new ListBoxItem { Content = dock, Tag = section, ToolTip = label };
     }
 
     sealed class HideWhenZero : System.Windows.Data.IValueConverter
@@ -1191,7 +1208,7 @@ public partial class MainWindow : Window
     {
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = tip, Background = Brushes.Transparent };
         panel.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap });
-        if (note != null) panel.Children.Add(new TextBlock { Text = note, FontSize = 11, Foreground = (Brush)FindResource("Dim"), Margin = new Thickness(0, 1, 0, 0) });
+        if (note != null) panel.Children.Add(new TextBlock { Text = note, FontSize = 11, Foreground = (Brush)FindResource("Dim"), Margin = new Thickness(0, 1, 0, 0), TextWrapping = TextWrapping.Wrap });
         if (pin == null) return panel;
         var dock = new DockPanel();
         DockPanel.SetDock(pin, Dock.Left);
@@ -1210,7 +1227,8 @@ public partial class MainWindow : Window
     TextBlock Dim(string text) =>
         new() { Text = text, FontSize = 11, Foreground = (Brush)FindResource("Dim"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0) };
 
-    static StackPanel Controls() => new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+    // Wraps only on a second line (SecondLine): the shared input column gives it all the width it wants.
+    static WrapPanel Controls() => new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
 
     static readonly Geometry ResetIcon = Geometry.Parse("M2,7 A5,5 0 1 0 3.5,3.5 M3.5,0.5 L3.5,3.5 L6.5,3.5");
 
@@ -1340,7 +1358,7 @@ public partial class MainWindow : Window
                         var items = key == "itemId" && itemNames != null;
                         // The label sits in the box as a placeholder, so the row stays narrow.
                         var fieldLabel = L.C(english);
-                        var tb = items ? ItemSearch(() => RunAction(c, args)) : new TextBox { Width = key == "name" ? 120 : Math.Max(72, 36 + 8 * fieldLabel.Length), Tag = fieldLabel, ToolTip = fieldLabel };
+                        var tb = items ? ItemSearch(() => RunAction(c, args)) : new TextBox { Width = key == "name" ? 120 : Math.Max(84, 44 + fieldLabel.Sum(ch => ch < 0x2E80 ? 8 : 14)) /* Chinese, Japanese and Korean letters are wider */, Tag = fieldLabel, ToolTip = fieldLabel };
                         if (inputs.Children.Count > 0) tb.Margin = new Thickness(8, 0, 0, 0);
                         if (!items) tb.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) RunAction(c, args); };
                         boxes.Add(tb);
@@ -1404,21 +1422,8 @@ public partial class MainWindow : Window
             Place(grid, hk, 2);
         }
         // Wide controls (lists, info lines, several buttons) go on a second line under the name, outside the shared
-        // input column: in it, one wide row would push every row's name out of view.
-        if (c.Kind == CheatKind.List || c.Kind == CheatKind.Info || c.Verbs is { Length: > 2 })
-        {
-            grid.ColumnDefinitions[1].SharedSizeGroup = null;
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            foreach (FrameworkElement e in grid.Children)
-            {
-                int col = Grid.GetColumn(e);
-                Grid.SetRow(e, col == 0 ? 0 : 1);
-                if (col == 0) Grid.SetColumnSpan(e, 3);
-                if (col == 1) { Grid.SetColumn(e, 0); Grid.SetColumnSpan(e, 2); e.Margin = new Thickness(0, 6, 0, 0); e.HorizontalAlignment = HorizontalAlignment.Left; }
-                if (col == 2) e.Margin = new Thickness(0, 6, 0, 0);
-            }
-        }
+        // input column: in it, one wide row would push every row's name out of view. Build moves other wide rows (MaxInput).
+        if (c.Kind == CheatKind.List || c.Kind == CheatKind.Info || c.Verbs is { Length: > 2 }) SecondLine(grid);
         var brokenNote = new TextBlock { FontSize = 11, Foreground = (Brush)FindResource("Bad"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2), Visibility = Visibility.Collapsed };
         var body = new StackPanel();
         body.Children.Add(grid);
@@ -1429,6 +1434,23 @@ public partial class MainWindow : Window
         row.BrokenNote = brokenNote;
         rows[c.Id] = row;
         return band;
+    }
+
+    static void SecondLine(Grid grid)
+    {
+        grid.ColumnDefinitions[1].SharedSizeGroup = null;
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foreach (FrameworkElement e in grid.Children)
+        {
+            int col = Grid.GetColumn(e);
+            Grid.SetRow(e, col == 0 ? 0 : 1);
+            if (col == 0) Grid.SetColumnSpan(e, 3);
+            if (col == 1) { Grid.SetColumn(e, 0); Grid.SetColumnSpan(e, 2); e.HorizontalAlignment = HorizontalAlignment.Left; }
+            if (col == 1 && e is WrapPanel wrap) foreach (FrameworkElement x in wrap.Children) x.Margin = new Thickness(x.Margin.Left, 6, x.Margin.Right, 0); // so each line has the gap
+            else if (col == 1) e.Margin = new Thickness(0, 6, 0, 0);
+            if (col == 2) e.Margin = new Thickness(0, 6, 0, 0);
+        }
     }
 
     void RunAction(CheatInfo c, Func<string?> args, int verb = 0, Row? row = null)

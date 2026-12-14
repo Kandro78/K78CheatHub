@@ -1,12 +1,13 @@
 # K78 app icon: PixelLab emblem art + "K78" set in Manrope ExtraBold.
-# usage: python make_icon.py sheet <art.png> <out_sheet.png> [light|red] [text width 0..1]
-#        python make_icon.py ico   <art.png> <out.ico> [light|red] [text width 0..1]
+# usage: python make_icon.py sheet|ico <art.png> <out.png|out.ico> [light|red] [text width 0..1] [small art.png]
+# app.ico: python make_icon.py ico emblem.png ..\..\src\TrainerApp\app.ico light 0.42 emblem-small.png
 import sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 FONT = r"G:\Modding stuff\Trainer App\src\TrainerApp\Fonts\Manrope-ExtraBold.ttf"
 LIGHT, RED, BG = (244, 244, 245), (239, 35, 60), (5, 5, 6)
 ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+GROW = {32: 1.43, 40: 1.33, 48: 1.24, 64: 1.14}  # wider text on the smaller frames, or K78 blurs
 
 
 def text_layer(size, text, style, width=0.70):
@@ -34,11 +35,13 @@ def text_layer(size, text, style, width=0.70):
     return out.resize((size, size), Image.LANCZOS)
 
 
-def icon(art, size, style, width=0.70):
+def icon(art, size, style, width=0.70, dy=0.0):
     a = art.resize((size, size), Image.NEAREST if size >= art.width else Image.LANCZOS).convert("RGBA")
     # small sizes: just "K" plus a red dot, the full text blurs below 24 px
     text = "K78" if size >= 24 else "K"
-    a.alpha_composite(text_layer(size, text, style, width))
+    t = Image.new("RGBA", a.size)
+    t.paste(text_layer(size, text, style, width), (0, round(dy * size)))
+    a.alpha_composite(t)
     if size < 24:
         d = ImageDraw.Draw(a)
         r = max(1.5, size * 0.09)
@@ -47,7 +50,24 @@ def icon(art, size, style, width=0.70):
     return a
 
 
-def sheet(art, style, width):
+def frame(art, small, size, style, width):
+    """Below 32 px the tentacles turn to noise: those frames use the plain sigil."""
+    if size < 32:
+        return icon(small, size, style, width)
+    return icon(art, size, style, width * GROW.get(size, 1), -0.02)
+
+
+def square(path):
+    """Crop to the drawn emblem and centre it on a square with a small margin."""
+    art = Image.open(path).convert("RGBA")
+    art = art.crop(art.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
+    side = int(max(art.size) * 1.04)
+    sq = Image.new("RGBA", (side, side))
+    sq.paste(art, ((side - art.width) // 2, (side - art.height) // 2))
+    return sq
+
+
+def sheet(art, small, style, width):
     sizes = [256, 64, 48, 32, 24, 16]
     pad, W = 16, sum(sizes) + 16 * (len(sizes) + 1)
     H = 256 + 2 * pad
@@ -57,12 +77,12 @@ def sheet(art, style, width):
         out.paste(bg, (0, y0, W, y0 + H))
         x = pad
         for s in sizes:
-            out.paste(icon(art, s, style, width), (x, y0 + pad + (256 - s) // 2), icon(art, s, style, width))
+            out.paste(frame(art, small, s, style, width), (x, y0 + pad + (256 - s) // 2), frame(art, small, s, style, width))
             x += s + pad
     # 1:1 small sizes again, enlarged 4x nearest so the pixels can be judged on a phone
     x = pad
     for s in [32, 24, 16]:
-        z = icon(art, s, style, width).resize((s * 4, s * 4), Image.NEAREST)
+        z = frame(art, small, s, style, width).resize((s * 4, s * 4), Image.NEAREST)
         bgz = Image.new("RGB", z.size, BG)
         bgz.paste(z, (0, 0), z)
         out.paste(bgz, (x, H * 2 + pad))
@@ -96,14 +116,9 @@ if __name__ == "__main__":
     mode, src, dst = sys.argv[1:4]
     style = sys.argv[4] if len(sys.argv) > 4 else "light"
     width = float(sys.argv[5]) if len(sys.argv) > 5 else 0.70
-    art = Image.open(src).convert("RGBA")
-    # crop to the drawn emblem and centre it on a square with a small margin
-    art = art.crop(art.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
-    side = int(max(art.size) * 1.04)
-    sq = Image.new("RGBA", (side, side))
-    sq.paste(art, ((side - art.width) // 2, (side - art.height) // 2))
-    art = sq
+    art = square(src)
+    small = square(sys.argv[6]) if len(sys.argv) > 6 else art
     if mode == "sheet":
-        sheet(art, style, width).save(dst)
+        sheet(art, small, style, width).save(dst)
     else:
-        write_ico(dst, [icon(art, s, style, width) for s in ICO_SIZES])
+        write_ico(dst, [frame(art, small, s, style, width) for s in ICO_SIZES])

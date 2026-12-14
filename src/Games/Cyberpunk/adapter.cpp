@@ -1,8 +1,8 @@
-// Cyberpunk.Module.dll: Cyberpunk 2077 (Steam, patch 2.5) rows on SeHost, injected after the game started; no RED4ext,
+// Cyberpunk.Module.dll: Cyberpunk 2077 (Steam, patch 2.5 and 2.51) rows on SeHost, injected after the game started; no RED4ext,
 // redscript, Codeware or mod needed, and no game file is touched. The rows port the Cyberpunk 2077 Cheat Menu's cheats
 // (src\CheatMenu.reds) to calls of the game's own script functions through its RTTI (rtti.cpp, the RED4ext SDK headers),
 // with addresses from the game's own bin\x64\cyberpunk2077_addresses.json (addresses.cpp), so a patch needs no new offsets
-// as long as CDPR ships the matching file. The frame is red::GameAppRunningState::OnTick (main thread, every frame in
+// as long as CDPR ships the matching file and keeps the functions (2.51 inlined two: the stand-ins in addresses.cpp). The frame is red::GameAppRunningState::OnTick (main thread, every frame in
 // the main menu and in play). The mod's five @wrapMethod cheats (5x damage, half damage, one-hit kills, Double XP, free
 // crafting) are one detour on the game's script runner ("script hooks" below). Left out: the mod's menu-key settings.
 #include "addresses.h"
@@ -647,7 +647,7 @@ namespace
 
     // ---- script hooks: the mod's @wrapMethod cheats ----
     // One detour on the function that runs a script function's bytecode: rtti::Function::InternalCall (native callers) and
-    // the VM's call opcode (script callers) both end in it (Cyberpunk2077.exe 2.5; no symbol in the address file, found by
+    // the VM's call opcode (script callers) both end in it (Cyberpunk2077.exe 2.5 and 2.51; no symbol in the address file, found by
     // its callers). Arguments are in the frame's params buffer at each parameter's valueOffset. The hook runs on whatever
     // thread runs the script, so it uses only what PrepareHooks resolved on the main thread, and any fault or error
     // switches all five cheats off instead of taking the game down.
@@ -1086,7 +1086,14 @@ se::Game CPMake()
 {
     se::Game g;
     g.name = "Cyberpunk 2077";
-    g.version = [] { return std::string("2.5"); };
+    g.version = [] {
+        auto v = se::ExeVersion();
+        if (v == L"3.0.88.46235") return std::string("2.5");
+        if (v == L"3.0.88.65183") return std::string("2.51");
+        std::string s = "build ";
+        for (wchar_t c : v) s += (char)c; // digits and dots
+        return s;
+    };
     g.state = State;
     g.rows = MakeRows();
     g.frame = {
@@ -1109,7 +1116,6 @@ extern "C" __declspec(dllexport) int __cdecl trainer_start(const char* pipeName)
         AddressTable t;
         std::string why = ParseAddresses(AddressFile(), t);
         if (why.empty()) why = UseAddresses(std::move(t), (uintptr_t)GetModuleHandleW(nullptr));
-        if (why.empty() && !ResolveFrame()) why = "the address file has no frame function";
         if (!why.empty()) { se::Log("refused: " + why); return 2; }
         loaded = true;
     }

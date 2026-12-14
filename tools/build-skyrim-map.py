@@ -130,7 +130,7 @@ def main():
     # 1. Copy JPEGs
     maps_dst = ROOT / "src" / "TrainerApp" / "Images" / "Maps" / "Skyrim Special Edition"
     maps_dst.mkdir(parents=True, exist_ok=True)
-    for name in ("tamriel.jpg", "solstheim.jpg", "blackreach.jpg", "soulcairn.jpg"):
+    for name in ("tamriel.jpg", "solstheim.jpg", "blackreach.jpg", "soulcairn.jpg", "forgottenvale.jpg", "sovngarde.jpg"):
         shutil.copy2(MOD / "tools" / "maps" / name, maps_dst / name)
 
     # 2. Parse worlds and collectibles from MapData.inl

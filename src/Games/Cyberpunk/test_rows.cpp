@@ -27,7 +27,8 @@ extern "C" __declspec(dllexport) int __cdecl se_test_rows(char* buf, int n)
 }
 
 // Parses the address file and reads the exe's headers from disk; hashes is a comma-separated decimal list.
-// Answer: "entries=<n> stamp=<match|differs> missing=<hash,...>" (the RVAs must fall inside the exe's sections).
+// Answer: "entries=<n> stamp=<match|differs> missing=<hash,...> unchecked=<hash,...> refusal=<none|text>": missing = no address
+// and no stand-in (the RVAs must fall inside the exe's sections), unchecked = not among those trainer_start asks for.
 extern "C" __declspec(dllexport) int __cdecl cp_test_addresses(const wchar_t* json, const wchar_t* exe, const char* hashes, char* buf, int n)
 {
     cp::AddressTable t;
@@ -42,16 +43,19 @@ extern "C" __declspec(dllexport) int __cdecl cp_test_addresses(const wchar_t* js
     std::vector<uint32_t> secs;
     uint32_t stamp = 0;
     if (!cp::PeInfo(head, got, secs, stamp)) return Out("error=exe headers", buf, n);
-    std::string missing;
+    std::string missing, unchecked;
     for (const char* p = hashes; *p;)
     {
         char* end = nullptr;
         uint32_t h = (uint32_t)strtoul(p, &end, 10);
         if (end == p) break;
-        if (!cp::RvaOf(t, secs, h)) missing += (missing.empty() ? "" : ",") + std::to_string(h);
+        if (!cp::Covered(t, secs, h)) missing += (missing.empty() ? "" : ",") + std::to_string(h);
+        if (!cp::Needed(h)) unchecked += (unchecked.empty() ? "" : ",") + std::to_string(h);
         p = *end == ',' ? end + 1 : end;
     }
-    return Out("entries=" + std::to_string(t.entries.size()) + " stamp=" + (stamp == t.stamp ? "match" : "differs") + " missing=" + missing, buf, n);
+    auto refusal = cp::CheckNeeded(t, secs);
+    return Out("entries=" + std::to_string(t.entries.size()) + " stamp=" + (stamp == t.stamp ? "match" : "differs") + " missing=" + missing +
+               " unchecked=" + unchecked + " refusal=" + (refusal.empty() ? "none" : refusal), buf, n);
 }
 
 // the hello's Cheats JSON array (SeHost's own serialiser), for the hub's cheat-text list (tests\CheatTexts.cs)

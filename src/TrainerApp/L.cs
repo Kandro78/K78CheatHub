@@ -54,7 +54,9 @@ static class L
         using var s = typeof(L).Assembly.GetManifestResourceStream("TrainerApp.Preview." + game + ".json");
         if (s == null) return Array.Empty<Trainer.Core.CheatInfo>();
         using var r = new StreamReader(s);
-        return Trainer.Core.Protocol.Decode(r.ReadToEnd()).Cheats ?? Array.Empty<Trainer.Core.CheatInfo>();
+        var cheats = Trainer.Core.Protocol.Decode(r.ReadToEnd()).Cheats ?? Array.Empty<Trainer.Core.CheatInfo>();
+        foreach (var c in cheats) c.Value = c.Default ?? 0; // the dump has no values: show the game's normal one, not 0
+        return cheats;
     }
 
     // The texts written in the XAML: translated in place once, after InitializeComponent. Letter-spaced headings

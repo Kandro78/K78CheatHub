@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="out\**" />
+    <Reference Include="Trainer.Core"><HintPath>out\hub\Trainer.Core.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

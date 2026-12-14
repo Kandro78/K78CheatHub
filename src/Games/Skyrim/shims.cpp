@@ -26,4 +26,19 @@ namespace Shims
         last = handle;
         if (auto ref = handle.get()) Cheats::OnCrosshair(ref.get());
     }
+
+    void HookUseSkill()
+    {
+        using UseSkill_t = void(RE::PlayerCharacter*, RE::ActorValue, float, RE::TESForm*, std::uint32_t);
+        static REL::Relocation<UseSkill_t> orig;
+        static bool hooked = false;
+        if (hooked) return;
+        REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_PlayerCharacter[0] };
+        orig = vtbl.write_vfunc(0xF7, +[](RE::PlayerCharacter* self, RE::ActorValue skill, float pts, RE::TESForm* src, std::uint32_t act) {
+            const float mult = Cheats::EffectiveSkillXpMult();
+            if (mult <= 0.0f) return;
+            orig(self, skill, pts * mult, src, act);
+        });
+        hooked = true;
+    }
 }

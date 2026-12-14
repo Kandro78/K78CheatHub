@@ -24,6 +24,13 @@ namespace cp
     // The RVA of a hash, 0 when the hash or its section is unknown.
     uint32_t RvaOf(const AddressTable& t, const std::vector<uint32_t>& sections, uint32_t hash);
 
-    // Makes Resolve use this table for the running exe at base: "" or why not (stamp mismatch).
+    // "" or why the module cannot run on this table: a function it needs is neither in it nor replaced by a stand-in.
+    std::string CheckNeeded(const AddressTable& t, const std::vector<uint32_t>& sections);
+
+    // Whether Resolve has an answer for a hash (the table, or a stand-in), and whether CheckNeeded asks for it.
+    bool Covered(const AddressTable& t, const std::vector<uint32_t>& sections, uint32_t hash);
+    bool Needed(uint32_t hash);
+
+    // Makes Resolve use this table for the running exe at base: "" or why not (stamp mismatch, CheckNeeded).
     std::string UseAddresses(AddressTable&& t, uintptr_t base);
 }

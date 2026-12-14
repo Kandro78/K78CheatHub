@@ -82,7 +82,7 @@ static class Games
         new("The Witcher 3", "witcher3", 292030, "Witcher3.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "The Witcher 3", "gamesaves") },
             injectAfterSeconds: 30, method: "trainer_start", title: "The Witcher 3: Wild Hunt"),
-        // Patch 2.5: the game's script functions through its RTTI, addresses from the game's own bin\x64\cyberpunk2077_addresses.json
+        // Patch 2.5 and 2.51: the game's script functions through its RTTI, addresses from the game's own bin\x64\cyberpunk2077_addresses.json
         // (refused when its stamp differs from the exe); no RED4ext, redscript or mod needed. Rows wait for a loaded save.
         new("Cyberpunk 2077", "Cyberpunk2077", 1091500, "Cyberpunk.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games", "CD Projekt Red", "Cyberpunk 2077") },

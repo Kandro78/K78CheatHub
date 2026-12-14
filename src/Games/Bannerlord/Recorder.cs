@@ -63,6 +63,7 @@ namespace TrainerModule
                     };
                 case ModKind.Slider: return Slider(e);
                 case ModKind.Buttons: return Buttons(e);
+                case ModKind.Number: return Number(e);
                 default: return Picker(e);
             }
         }
@@ -87,6 +88,17 @@ namespace TrainerModule
                 e.SetValue(Math.Max(e.Min, Math.Min(e.Max, snapped)));
                 return null;
             };
+            return r;
+        }
+
+        // A typed number the button row below it uses
+        static Row Number(CheatEntry e)
+        {
+            var r = new Row(Kind.Number, e.Name);
+            r.Info.Min = 1;
+            r.Info.Max = CustomAmount.Max;
+            r.Info.Default = r.Info.Value = CustomAmount.Parse(e.GetText());
+            r.Run = (v, a, k) => { e.SetText(((long)v).ToString(CultureInfo.InvariantCulture)); return null; };
             return r;
         }
 
