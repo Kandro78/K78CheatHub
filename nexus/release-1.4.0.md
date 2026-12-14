@@ -23,7 +23,7 @@ Fixes the Cyberpunk 2077 crash on patch 2.51 and brings Skyrim up to my Cheat Me
 - Simplified Chinese: the Skyrim list no longer mixes in Traditional characters
 
 SHA-256: `c1995be759166e64277dbee9fe23429d0d6a00e3a2896bba248eae5343b50094`
-VirusTotal: PENDING
+VirusTotal: https://www.virustotal.com/gui/file/c1995be759166e64277dbee9fe23429d0d6a00e3a2896bba248eae5343b50094 (1/66, only DeepInstinct flags it; it also flagged 1.3.0 and 1.3.1)
 
 If you'd like to support my work: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
 
