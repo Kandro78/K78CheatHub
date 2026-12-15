@@ -57,6 +57,8 @@ public partial class MainWindow : Window
         public Border Root = null!;
         public FrameworkElement Section = null!; // the group's header and card; hidden when the search leaves it no row
         public Grid Body = null!; // the row's controls; disabled while the cheat is broken
+        public double NameWord; // rows with a one-line input: room the name's longest word needs (FitRows)
+        public bool Narrow; // FitRows put the controls under the name
         public TextBlock BrokenNote = null!; // why the cheat is broken, shown under the row
         // List rows: all entries from the module, what the filter shows, the filter box.
         public ComboBox? List;
@@ -121,6 +123,7 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) => GroupNav.Visibility = ActualWidth - (GameListPanel.Visibility == Visibility.Visible ? GameListPanel.Width : 0) < 700
             ? Visibility.Collapsed : Visibility.Visible;
         SizeChanged += (_, _) => FitHeader();
+        CheatPanel.SizeChanged += (_, e) => { if (e.WidthChanged) FitRows(); };
         toastTimer.Tick += (_, _) => Note("");
         Loaded += async (_, _) =>
         {
@@ -459,6 +462,7 @@ public partial class MainWindow : Window
         Status.Text = s;
         statusTone = tone;
         StatusDot.Fill = (Brush)FindResource(tone);
+        StatusPing.Visibility = tone == "Good" ? Visibility.Visible : Visibility.Collapsed;
         ConnectButton.Content = L.T(conn == null ? "Connect" : "Disconnect");
         CthulhuLit.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(conn == null ? 0 : 1, TimeSpan.FromMilliseconds(400)));
         PlayButton.Style = (Style)FindResource(idle ? "Primary" : typeof(Button));
@@ -761,7 +765,9 @@ public partial class MainWindow : Window
         {
             r.InputHost!.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); // here, not in BuildRow: the font comes from the window
             if (r.InputHost.DesiredSize.Width > MaxInput) SecondLine(r.Body);
+            else r.NameWord = LongestWord(r.Body);
         }
+        Dispatcher.BeginInvoke(FitRows, System.Windows.Threading.DispatcherPriority.Loaded); // once the rows have a width
         Update(cheats, playCue: false);
         ToolBar.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PresetList.IsEnabled = !offline;
@@ -1133,7 +1139,7 @@ public partial class MainWindow : Window
         var dock = new DockPanel();
         DockPanel.SetDock(badge, Dock.Right);
         dock.Children.Add(badge);
-        dock.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        dock.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6) });
         return new ListBoxItem { Content = dock, Tag = section, ToolTip = label };
     }
 
@@ -1450,6 +1456,59 @@ public partial class MainWindow : Window
             if (col == 1 && e is WrapPanel wrap) foreach (FrameworkElement x in wrap.Children) x.Margin = new Thickness(x.Margin.Left, 6, x.Margin.Right, 0); // so each line has the gap
             else if (col == 1) e.Margin = new Thickness(0, 6, 0, 0);
             if (col == 2) e.Margin = new Thickness(0, 6, 0, 0);
+        }
+    }
+
+    // Undoes SecondLine for a row that got its second line from FitRows.
+    static void FirstLine(Grid grid)
+    {
+        grid.ColumnDefinitions[1].SharedSizeGroup = "Input";
+        grid.RowDefinitions.Clear();
+        foreach (FrameworkElement e in grid.Children)
+        {
+            int row = Grid.GetRow(e), col = Grid.GetColumn(e);
+            Grid.SetRow(e, 0);
+            if (row == 0) Grid.SetColumnSpan(e, 1); // the name
+            else if (col == 0)
+            {
+                Grid.SetColumn(e, 1); Grid.SetColumnSpan(e, 1); e.HorizontalAlignment = HorizontalAlignment.Right;
+                if (e is WrapPanel wrap) foreach (FrameworkElement x in wrap.Children) x.Margin = new Thickness(x.Margin.Left, 0, x.Margin.Right, 0);
+                else e.Margin = new Thickness(0);
+            }
+            else e.Margin = new Thickness(0); // the hotkey
+        }
+    }
+
+    // Width the name's longest word needs, with the pin and the gap: a narrower name column breaks it mid-word.
+    static double LongestWord(Grid grid)
+    {
+        var name = grid.Children.OfType<FrameworkElement>().Where(e => Grid.GetColumn(e) == 0).Select(FirstText).FirstOrDefault(t => t != null);
+        if (name == null) return 0;
+        var face = new Typeface(name.FontFamily, name.FontStyle, name.FontWeight, name.FontStretch);
+        double dip = VisualTreeHelper.GetDpi(name).PixelsPerDip;
+        return name.Text.Split(' ', '-', '/').Max(w => new FormattedText(w, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, name.FontSize, Brushes.Black, dip).Width)
+            + 30 + 12 + 2; // pin button with its margin, the label's right margin, rounding
+    }
+
+    static TextBlock? FirstText(object o) => o as TextBlock
+        ?? (o is DependencyObject d ? LogicalTreeHelper.GetChildren(d).Cast<object>().Select(FirstText).FirstOrDefault(t => t != null) : null);
+
+    // A row whose name's longest word does not fit beside the shared input column and the hotkey column puts its
+    // controls under the name (WPF would break the word mid-way), and goes back to one line once the window is wider.
+    void FitRows()
+    {
+        var fit = rows.Values.Where(r => r.NameWord > 0).ToList();
+        double width = rows.Values.Select(r => r.Body.ActualWidth).DefaultIfEmpty(0).Max();
+        if (fit.Count == 0 || width <= 0) return;
+        // shortcut: the shared column is taken as the widest input of all these rows, moved ones included, so a row
+        // may move a little early; compute the column from the rows that stay if that ever shows.
+        double shared = fit.Max(r => r.InputHost!.DesiredSize.Width);
+        foreach (var r in fit)
+        {
+            bool narrow = r.NameWord + shared + 84 > width;
+            if (narrow == r.Narrow) continue;
+            r.Narrow = narrow;
+            if (narrow) SecondLine(r.Body); else FirstLine(r.Body);
         }
     }
 

@@ -6,7 +6,26 @@
   <Grid>
     <!-- Backdrop (red noir): a red glow and stars drifting slowly upwards as in the reference (~6.5 px/s, one 560 px
          tile in 86 s), at 20 fps since the window sits beside a running game; still when "Animation effects" is off. -->
+    <Rectangle IsHitTestVisible="False" Fill="{StaticResource Fade}"/>
     <Rectangle IsHitTestVisible="False" Fill="{StaticResource Glow}"/>
+    <!-- Bigger, nearer stars drift faster than the small ones (the reference's two layers, 50 s and 80 s). -->
+    <Rectangle IsHitTestVisible="False" Fill="{StaticResource StarsBig}">
+      <Rectangle.Style>
+        <Style TargetType="Rectangle">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True">
+              <DataTrigger.EnterActions>
+                <BeginStoryboard>
+                  <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="20">
+                    <RectAnimation Storyboard.TargetProperty="(Shape.Fill).(TileBrush.Viewport)" From="0,0,700,700" To="0,-700,700,700" Duration="0:1:7"/>
+                  </Storyboard>
+                </BeginStoryboard>
+              </DataTrigger.EnterActions>
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Rectangle.Style>
+    </Rectangle>
     <Rectangle IsHitTestVisible="False" Fill="{StaticResource Stars}">
       <Rectangle.Style>
         <Style TargetType="Rectangle">
@@ -80,7 +99,7 @@
           <StackPanel>
             <local:SplitRow>
               <!-- One text, so the version follows the title's last word when a long name wraps. -->
-              <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"><Run x:Name="GameTitle" FontFamily="{StaticResource HeadFont}" FontSize="22" FontWeight="ExtraBold" Foreground="{StaticResource TitleText}"/><Run Text="&#160;&#160;"/><Run x:Name="VersionText" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Dim}"/></TextBlock>
+              <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"><Run x:Name="GameTitle" FontFamily="{StaticResource HeadFont}" FontSize="23" FontWeight="SemiBold" Foreground="{StaticResource TitleText}"/><Run Text="&#160;&#160;"/><Run x:Name="VersionText" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Dim}"/></TextBlock>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <!-- Shown only when GitHub has a newer release (UpdateCheck); opens its page in the browser. -->
                 <Button x:Name="UpdateButton" Style="{StaticResource Action}" Height="36" Margin="0,0,18,0" Visibility="Collapsed" Click="Update_Click"/>
@@ -101,7 +120,32 @@
               <Border HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0" CornerRadius="12" Background="{StaticResource Chip}"
                       BorderBrush="{StaticResource GlassLine}" BorderThickness="1" Padding="10,3,12,4">
                 <DockPanel>
-                  <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource Dim}" VerticalAlignment="Top" Margin="0,5,8,0"/>
+                  <Grid VerticalAlignment="Top" Margin="0,5,8,0">
+                    <!-- While cheats are active a ring pings out of the dot (the reference's "now live" chip); SetStatus shows it. -->
+                    <Ellipse x:Name="StatusPing" Width="7" Height="7" Fill="{Binding Fill, ElementName=StatusDot}" Visibility="Collapsed"
+                             RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                      <Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform>
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Opacity" Value="0"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True">
+                              <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                  <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="30">
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.75" To="0" Duration="0:0:1"/>
+                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1" To="2.2" Duration="0:0:1"/>
+                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1" To="2.2" Duration="0:0:1"/>
+                                  </Storyboard>
+                                </BeginStoryboard>
+                              </DataTrigger.EnterActions>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                    <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource Dim}"/>
+                  </Grid>
                   <TextBlock x:Name="Status" Foreground="{StaticResource Soft}" FontSize="12" TextWrapping="Wrap"/>
                 </DockPanel>
               </Border>

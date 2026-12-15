@@ -43,8 +43,15 @@ public class TWW3Tests
         // +2: Character tab teleport buttons (1.0.8): to the selected settlement, to the screen centre
         // +9 (1.0.15): Win every auto-resolve; -1 rank, Experience gain -50%/+50%, Normal experience gain;
         // Destroy settlement; Destroy faction, Improve/Worsen relations
-        Assert.Equal(68, cheats.Length);
+        // +62 (2.0.0): Balance tab (Info, Presets list, Reset balance, 44 number sliders = 47); Faction +2 (Recover wounded,
+        // Upgrade & repair all buildings); Toggles +2 (Immune to attrition, Free & sure hero actions); Character +1 (Wound);
+        // Settlement +3 (Upgrade & repair all slots, +5 population surplus, Force rebellion); Units +1 (Heroes list);
+        // Diplomacy +5 (NAP, Trade, Access, Defensive alliance, Break all treaties); Battle +1 (Perfect vigour).
+        Assert.Equal(130, cheats.Length);
         Assert.Equal(3, Cheat(hello, "Units/Units").GetProperty("Kind").GetInt32());
+        Assert.Equal(3, Cheat(hello, "Units/Heroes").GetProperty("Kind").GetInt32());
+        Assert.Equal(3, Cheat(hello, "Balance/Presets").GetProperty("Kind").GetInt32());
+        Assert.Equal(1, Cheat(hello, "Balance/Building income").GetProperty("Kind").GetInt32());
         Assert.Equal(0, Cheat(hello, "Renown/All races").GetProperty("Kind").GetInt32());
         Assert.Equal(3, Cheat(hello, "Renown/Renown").GetProperty("Kind").GetInt32());
         Assert.Equal(cheats.Length, cheats.Select(x => x.GetProperty("Id").GetString()).Distinct().Count());
@@ -59,20 +66,28 @@ public class TWW3Tests
         Assert.Equal(4, Cheat(hello, "Faction/Info").GetProperty("Kind").GetInt32());
 
         // The tab's info line, read when asked (the treasury after the start).
+        c.Read("state");
         c.Send("{\"Type\":\"list\",\"CheatId\":\"Faction/Info\"}");
         Assert.EndsWith("Treasury: 5000", c.Read("list").GetProperty("Items")[0].GetString());
 
         // The faction interface the rows were built with is stale by now (the stub raises): the press must ask again.
         c.Send("{\"Type\":\"action\",\"CheatId\":\"Faction/+10,000 gold\",\"Value\":0}");
         Assert.Equal("+10,000 gold: done", c.Read("done").GetProperty("Text").GetString());
+        c.Read("state");
         Assert.True(WaitUntil(() => run.Lines().Contains("treasury 15000")), "stdout: " + string.Join(" | ", run.Lines().TakeLast(5)));
 
         c.Send("{\"Type\":\"set\",\"CheatId\":\"Toggles/Infinite gold\",\"Value\":1}");
+        c.Read("state");
         Assert.True(WaitUntil(() => run.Lines().Contains("treasury 100000")), "Infinite gold did not top up; bridge.log: " + run.BridgeLog);
 
         c.Send("{\"Type\":\"set\",\"CheatId\":\"Toggles/One-turn construction\",\"Value\":1}");
+        c.Read("state");
         Assert.True(WaitUntil(() => run.Lines().Contains("bundle wh2_dlc14_bundle_dust_cooldown_dummy")),
             "Bundle key was not remapped to vanilla; stdout: " + string.Join(" | ", run.Lines().TakeLast(5)));
+
+        c.Send("{\"Type\":\"set\",\"CheatId\":\"Balance/Building income\",\"Value\":-25}");
+        var balState = c.Read("state", m => Cheat(m, "Balance/Building income").GetProperty("Value").GetDouble() == -25);
+        Assert.Equal(-25, Cheat(balState, "Balance/Building income").GetProperty("Value").GetDouble());
 
         c.Send("{\"Type\":\"action\",\"CheatId\":\"Character/Restore movement\",\"Value\":0}");
         Assert.Equal("Select a character on the campaign map first.", c.Read("error").GetProperty("Text").GetString());
@@ -136,9 +151,24 @@ public class TWW3Tests
         using var c = new Client(run);
         var hello = c.Read("hello");
         Assert.Equal("Running", c.Read("paused").GetProperty("Text").GetString());
-        Assert.Equal(5, hello.GetProperty("Cheats").GetArrayLength());
+        Assert.Equal(6, hello.GetProperty("Cheats").GetArrayLength());
         c.Send("{\"Type\":\"set\",\"CheatId\":\"Battle/God mode (your units)\",\"Value\":1}");
         var state = c.Read("state", m => Cheat(m, "Battle/God mode (your units)").GetProperty("Value").GetDouble() == 1);
         Assert.Equal(1, Cheat(state, "Battle/God mode (your units)").GetProperty("Value").GetDouble());
+    }
+
+    [LuaFact(Isaac51)]
+    public void Reload_PreservesBalanceAndToggles()
+    {
+        using var run = StartTWW3("tww3_target_reload.lua");
+        using var c = new Client(run);
+        var hello = c.Read("hello");
+        Assert.Equal("Running", c.Read("paused").GetProperty("Text").GetString());
+        Assert.Equal(1, Cheat(hello, "Toggles/One-turn construction").GetProperty("Default").GetDouble());
+        var state = c.Read("state");
+        Assert.Equal(-25, Cheat(state, "Balance/Building income").GetProperty("Value").GetDouble());
+        Assert.Equal(1, Cheat(state, "Toggles/One-turn construction").GetProperty("Value").GetDouble());
+        Assert.True(WaitUntil(() => run.Lines().Contains("bundle wh2_dlc14_bundle_dust_cooldown_dummy")),
+            "Bundle not reapplied on reload; stdout: " + string.Join(" | ", run.Lines().TakeLast(5)));
     }
 }

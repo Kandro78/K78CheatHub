@@ -52,11 +52,11 @@ static class Shots
         Application.Current.Shutdown();
     }
 
-    // game | on/off | language of the cheat rows | width | height
+    // game | on/off | language of the cheat rows | width | height [| width to build at first, then resize to width]
     static async Task Shot(string[] p)
     {
         Language(p[2]);
-        (w.Width, w.Height) = (double.Parse(p[3]), double.Parse(p[4]));
+        (w.Width, w.Height) = (double.Parse(p.Length > 5 ? p[5] : p[3]), double.Parse(p[4]));
         var game = games.Items.Cast<GameEntry>().First(g => g.Name == p[0]);
         games.SelectedItem = game;
         Call("ShowOffline", game);
@@ -72,12 +72,13 @@ static class Shots
         }
         else Call("SetStatus", "Not running.", "Dim", true);
         Idle();
+        if (p.Length > 5) { w.Width = double.Parse(p[3]); Idle(); } // rows re-fit to the new width without a rebuild (FitRows)
         await Task.Delay(700); // the eyes fade in
         var picture = new RenderTargetBitmap((int)(w.ActualWidth * 1.5), (int)(w.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
         picture.Render(w);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
-        using (var f = File.Create(Path.Combine(Out, $"{p[0]} {p[1]} {p[2]} {p[3]}x{p[4]}.png"))) png.Save(f);
+        using (var f = File.Create(Path.Combine(Out, $"{p[0]} {p[1]} {p[2]} {p[3]}x{p[4]}{(p.Length > 5 ? " from " + p[5] : "")}.png"))) png.Save(f);
         conn.SetValue(w, null);
     }
 

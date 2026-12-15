@@ -72,13 +72,13 @@ namespace TrainerModule
             CampaignEvents.OnCollectLootsItemsEvent.AddNonSerializedListener(ListenerOwner, CheatMissionBehavior.OnCollectLoot);
             // Last, so a model that fails to wrap can't keep the listeners above from being added
             int wrapped = ModelWrap.EnsureOnTop(Campaign.Current.Models, CheatModels.Wrappers());
-            if (MissionGameModels.Current != null) wrapped += ModelWrap.EnsureOnTop(MissionGameModels.Current, new GameModel[] { new CheatDamageModel() });
+            if (MissionGameModels.Current != null) wrapped += ModelWrap.EnsureOnTop(MissionGameModels.Current, CheatDamageModel.Wrappers());
             Log("campaign: " + wrapped + " models wrapped");
         }
 
         static void OnMission(object mission)
         {
-            if (MissionGameModels.Current != null) ModelWrap.EnsureOnTop(MissionGameModels.Current, new GameModel[] { new CheatDamageModel() });
+            if (MissionGameModels.Current != null) ModelWrap.EnsureOnTop(MissionGameModels.Current, CheatDamageModel.Wrappers());
             ((Mission)mission).AddMissionBehavior(new CheatMissionBehavior());
         }
 

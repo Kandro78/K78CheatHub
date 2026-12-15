@@ -14,13 +14,14 @@ local dofile_ = trainer_dofile
 local FILES = { "kandro_cheat_menu_lang.lua", "kandro_cheat_menu_lang_eu.lua", "kandro_cheat_menu_lang_asia.lua",
   "kandro_cheat_menu_items.lua", "kandro_cheat_menu_main.lua" }
 local OPTIONAL = { ["kandro_cheat_menu_items.lua"] = true }
-local UI_LISTENERS = { kcm_shortcut = true, kcm_click = true, kcm_rebuild = true, kcm_search_poll = true }
+local UI_LISTENERS = { kcm_shortcut = true, kcm_click = true, kcm_rebuild = true, kcm_search_poll = true, kcm_status_clear = true }
 -- Dropped rows (by their tooltip key): the debug log switch and the resources dump only write cheatmenu_log.txt in the
 -- game folder, the Lua console button opens a game window and needs the mod's panel, and Reset all cheats would be undone
 -- by the app, which keeps its toggles on until they are switched off there.
 local DROPPED = { dbg_logging_tip = true, dbg_console_tip = true, dbg_resources_tip = true, dbg_reset_tip = true }
 -- The mod's answers that mean "nothing done": reported as errors, the row stays usable.
-local REFUSALS = { "select_char", "select_settlement", "select_faction", "own_faction", "no_army", "kill_own", "res_failed" }
+local REFUSALS = { "select_char", "select_settlement", "select_faction", "own_faction", "no_army", "kill_own", "res_failed",
+  "s_raze_ruins", "s_rebel_failed", "tp_failed", "bal_slot_empty", "bal_slot_need_change" }
 -- As the mod's Items tab since 1.0.3: Regiments of Renown have their own tab.
 local ITEM_GROUPS = { "banner", "weapon", "armour", "talisman", "enchanted", "arcane", "follower" }
 
@@ -37,10 +38,12 @@ local function find_upvalue(fn, name)
 end
 
 -- Without kandro_cheat_menu.pack, the mod's custom bundle keys do not exist in db.pack; point them at unused vanilla
--- dummy bundles (faction and region targets, 0 effects and 0 script references in db.pack).
+-- dummy bundles (faction, region and character targets, 0 effects and 0 script references in db.pack).
 local VANILLA_BUNDLES = {
   kcm_cheat_menu_bundle = "wh2_dlc14_bundle_dust_cooldown_dummy",
   kcm_cheat_menu_production = "wh_main_bundle_dummy_region",
+  kcm_cheat_menu_xp = "wh_main_bundle_dummy_character",
+  kcm_cheat_menu_ai = "wh2_dlc15_food_ingredient_unlock_10_dummy",
 }
 
 local function patch_bundles(root)
@@ -57,7 +60,7 @@ local function patch_bundles(root)
       while true do
         local n, v = debug.getupvalue(x, i)
         if n == nil then break end
-        if (n == "BUNDLE" or n == "PROD_BUNDLE") and VANILLA_BUNDLES[v] then
+        if type(v) == "string" and VANILLA_BUNDLES[v] then
           debug.setupvalue(x, i, VANILLA_BUNDLES[v])
         else
           walk(v)
@@ -103,6 +106,7 @@ local function load_mod(core)
   for k, v in pairs(shared) do KCM.settings[k] = v end
   KCM.settings = shared
   patch_bundles(KCM)
+  if KCM.reload_settings then KCM.reload_settings() end
   return P, KCM
 end
 
@@ -165,11 +169,41 @@ local function build_rows(P, KCM, core)
     if tab.info and tab.key ~= "tab_debug" then
       add({ group = group, name = "Info", kind = "info", entries = function()
         local lines = {}
-        for l in tostring(tab.info()):gmatch("[^\n]+") do lines[#lines + 1] = l end
+        local clean = tostring(tab.info()):gsub("%[%[/?col:?[^%]]*%]%]", "")
+        for l in clean:gmatch("[^\n]+") do lines[#lines + 1] = l end
         return lines
       end })
     end
-    if tab.key == "tab_items" then
+    if tab.key == "tab_balance" and type(KCM.balance_defs) == "table" then
+      add({ group = group, name = en.bal_cat_presets or "Presets", kind = "list", verbs = { "Apply" }, tip = en.info_bal_vanilla,
+        entries = function()
+          local lines = {}
+          for _, p in ipairs(KCM.balance_presets or {}) do
+            local lbl = en[p.key] or p.id
+            lines[#lines + 1] = p.id .. "\t" .. lbl
+          end
+          return lines
+        end,
+        apply = function(_, _, key)
+          if not key then error({ input = "pick a preset first" }) end
+          for _, p in ipairs(KCM.balance_presets or {}) do
+            if p.id == key then
+              local lbl = en[p.key] or p.id
+              return run(function() return KCM.apply_preset(p.values, lbl) end, lbl)
+            end
+          end
+          error({ input = "unknown preset" })
+        end })
+      add({ group = group, name = en.bal_reset_all or "Reset balance", kind = "action", tip = en.bal_reset_all_tip,
+        apply = function() return run(function() return KCM.reset_balance() end, en.bal_reset_all or "Reset balance") end })
+      for _, d in ipairs(KCM.balance_defs) do
+        local nm = en[d.key] or d.id
+        add({ group = group, name = nm, kind = "number", min = d.min, max = d.max, default = 0, tip = en[d.key .. "_tip"],
+          read = function() return (KCM.bal and KCM.bal[d.id]) or 0 end,
+          apply = function(v) return run(function() return KCM.set_balance(d.id, v) end, nm) end,
+          off = function() if KCM.bal and KCM.bal[d.id] then KCM.set_balance(d.id, 0) end end })
+      end
+    elseif tab.key == "tab_items" then
       -- One list of every category (the app's filter box for the mod's search); key "<group>:<index in that group>".
       local function list(g)
         KCM.item_group, KCM.item_filter = g, nil
@@ -220,10 +254,10 @@ local function build_rows(P, KCM, core)
         return out
       end
       local function units(code)
-        local keep = KCM.unit_race
-        KCM.unit_race = code
+        local keep, keep_mode, keep_f = KCM.unit_race, KCM.unit_mode, KCM.unit_filter
+        KCM.unit_race, KCM.unit_mode, KCM.unit_filter = code, "units", nil
         local ok, list = pcall(tab.items)
-        KCM.unit_race = keep
+        KCM.unit_race, KCM.unit_mode, KCM.unit_filter = keep, keep_mode, keep_f
         local out = {}
         if ok then for i, it in ipairs(list) do if it[1] ~= en.nothing_found and type(it[2]) == "function" then out[i] = it end end end
         return out
@@ -253,6 +287,28 @@ local function build_rows(P, KCM, core)
           if not it then error({ input = "the list changed, pick the unit again" }) end
           return run(it[2], it.title or it[1])
         end })
+      if KCM.give_hero_list and KCM.legendary_hero_list then
+        add({ group = group, name = en.u_heroes or "Heroes", kind = "list", verbs = { "Add" }, tip = en.lhero_tip or en.hero_tip,
+          entries = function()
+            local lines = {}
+            for i, h in ipairs(KCM.give_hero_list()) do lines[#lines + 1] = "h:" .. i .. "\t" .. h.name end
+            for i, lh in ipairs(KCM.legendary_hero_list()) do lines[#lines + 1] = "lh:" .. i .. "\t" .. lh.name .. "  (" .. (en.u_lheroes or "Legendary") .. ")" end
+            return lines
+          end,
+          apply = function(_, _, key)
+            local kind, idx = tostring(key or ""):match("^(l?h):(%d+)$")
+            if not kind then error({ input = "pick a hero first" }) end
+            if kind == "h" then
+              local h = KCM.give_hero_list()[tonumber(idx)]
+              if not h then error({ input = "the list changed, pick the hero again" }) end
+              return run(function() return KCM.give_hero(h) end, h.name)
+            else
+              local lh = KCM.legendary_hero_list()[tonumber(idx)]
+              if not lh then error({ input = "the list changed, pick the hero again" }) end
+              return run(function() return KCM.give_legendary_hero(lh) end, lh.name)
+            end
+          end })
+      end
     else
       for i, it in ipairs(tab.items()) do
         local label, fn, tip = it[1], it[2], it.tip

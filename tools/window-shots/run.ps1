@@ -1,6 +1,6 @@
 # Pictures of the hub's own window and a check of its texts, off-screen, no game and no settings touched: a copy of the
 # Debug build runs with Hook.cs loaded into it (a .NET startup hook), with auto-connect off for every game.
-#   .\run.ps1 -Shots 'Vampire Survivors|off|en|1050|1000;Skyrim Special Edition|on|de|800|900'    game|connected?|language|width|height -> out\*.png
+#   .\run.ps1 -Shots 'Vampire Survivors|off|en|1050|1000;Skyrim Special Edition|on|de|800|900'    game|connected?|language|width|height -> out\*.png; a sixth field builds at that width first, then resizes
 #   .\run.ps1 -Check en,de,ru -Widths 800,1050    every game: words broken in the middle, texts cut off -> out\check.tsv (about 80 s per language)
 param([string]$Shots, [string[]]$Check, [int[]]$Widths = (800, 1050), [string]$Language = 'en')
 $ErrorActionPreference = 'Stop'

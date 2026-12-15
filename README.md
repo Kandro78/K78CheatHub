@@ -61,7 +61,7 @@ The hub backs up the game's save folder to `backups\<game>\<time>` next to the e
 | The Elder Scrolls IV: Oblivion Remastered | Works without a mod (version 1.512.105.0; load a save before you use the cheats). With UE4SS and the Oblivion Remastered Cheat Menu mod enabled, the hub drives the mod instead. |
 | Tainted Grail: The Fall of Avalon | Needs BepInEx 6 (be.791, IL2CPP), installed and started once. Take the Tainted Grail Cheat Menu plugin out of `BepInEx\plugins` while you use the hub. The hub copies its plugin into `BepInEx\plugins` (**Remove plugin** takes it out again). Restart the game after the first connect. |
 | Dark Souls II: Scholar of the First Sin | Version 1.0.3.0. Take the DS2 Cheat Menu mod (`Game\dinput8.dll`) out while you use the hub. Connect before the game goes online: the hub then keeps it offline. If it was online already, every cheat stays off until you restart the game. |
-| Dark Souls III | Version 1.15.2. Take the DS3 Cheat Menu mod (`Game\dinput8.dll`) out while you use the hub. Play offline: once the game goes online, every cheat stays off until you restart it. |
+| Dark Souls III | Version 1.15.2, or 1.15.0 (the downpatch some mods need). Take the DS3 Cheat Menu mod (`Game\dinput8.dll`) out while you use the hub. Play offline: once the game goes online, every cheat stays off until you restart it. |
 
 If a game gets patched past the version listed here, the hub may refuse to connect (it tells you why) until I update it.
 
