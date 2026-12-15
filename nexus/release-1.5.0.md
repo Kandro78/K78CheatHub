@@ -32,7 +32,7 @@ Fixes Vampire Survivors after its December 15 update and brings Bannerlord, Dark
 - Rows with very long words put their controls under the name instead of breaking the word
 
 SHA-256: `17cfab67a8efff732d11b85a08e10baf8681ea42118ea1dc0ed9acbd288a5fcc`
-VirusTotal: (link after the upload)
+VirusTotal: https://www.virustotal.com/gui/file/17cfab67a8efff732d11b85a08e10baf8681ea42118ea1dc0ed9acbd288a5fcc (1/66, only DeepInstinct flags it, as with 1.4.0)
 
 If you'd like to support my work: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
 
