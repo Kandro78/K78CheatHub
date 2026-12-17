@@ -125,6 +125,8 @@
   "Type part of a name": "输入名称的一部分",
   "Type part of a name, then pick from the list": "输入名称的一部分，然后从列表中选择",
   "UE4SS + ORCheatMenu enabled: the hub will drive the mod.": "已启用 UE4SS + ORCheatMenu：中心将直接控制该模组。",
+  "UE4SS + LOTFCheatMenu enabled: the hub will drive the mod.": "已启用 UE4SS + LOTFCheatMenu：中心将直接控制该模组。",
+  "Install UE4SS and the Lords of the Fallen Cheat Menu 0.2.0 or newer; the hub drives that mod.": "请安装 UE4SS 和 Lords of the Fallen Cheat Menu 0.2.0 或更高版本；中心控制该模组。",
   "Unique NPCs": "独特NPC",
   "Update {0} available": "有可用更新 {0}",
   "Use F1-F24, A-Z, 0-9, NumPad0-9, Insert, Delete, Home, End, PageUp or PageDown.": "请使用 F1-F24、A-Z、0-9、NumPad0-9、Insert、Delete、Home、End、PageUp 或 PageDown。",

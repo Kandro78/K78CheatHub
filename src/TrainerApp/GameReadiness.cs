@@ -98,6 +98,11 @@ internal static class GameReadiness
                         ? ("Good", L.T("UE4SS + ORCheatMenu enabled: the hub will drive the mod."))
                         : ("Good", L.T("Ready without UE4SS or a mod (load a save before using cheats).")));
                     break;
+                case "Lords of the Fallen":
+                    lines.Add(ORFileSession.ModEnabled(Path.Combine(gameDir, "LOTF2", "Binaries", "Win64"), folder: ORFileSession.LotFFolder)
+                        ? ("Good", L.T("UE4SS + LOTFCheatMenu enabled: the hub will drive the mod."))
+                        : ("Wait", L.T("Install UE4SS and the Lords of the Fallen Cheat Menu 0.2.0 or newer; the hub drives that mod.")));
+                    break;
             }
         }
 

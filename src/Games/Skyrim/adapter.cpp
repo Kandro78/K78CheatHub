@@ -374,6 +374,12 @@ namespace
         case Cheats::CollectibleKind::kBlackBook:     return Txt("$CM_CollBlackBook");
         case Cheats::CollectibleKind::kStandingStone: return Txt("$CM_CollStones");
         case Cheats::CollectibleKind::kWordWall:      return Txt("$CM_CollWordWalls");
+        case Cheats::CollectibleKind::kFalmerTome:    return Txt("$CM_CollFalmerTome");
+        case Cheats::CollectibleKind::kParagon:       return Txt("$CM_CollParagon");
+        case Cheats::CollectibleKind::kKagrumez:      return Txt("$CM_CollKagrumez");
+        case Cheats::CollectibleKind::kMask:          return Txt("$CM_CollMasks");
+        case Cheats::CollectibleKind::kClaw:          return Txt("$CM_CollClaws");
+        case Cheats::CollectibleKind::kSkillBook:     return Txt("$CM_CollSkillBooks");
         default:                                      return Txt("$CM_CollTreasures");
         }
     }
@@ -478,7 +484,7 @@ namespace
             const int req = static_cast<int>(std::llround(m.num("Value")));
             const int w = (req >= 0 && req < static_cast<int>(worlds.size())) ? req : (ps.world >= 0 ? ps.world : 0);
             const auto saved = ReadSavedPins();
-            std::array<int, 6> counts{};
+            Cheats::MapLayerCounts counts{};
             const auto pins = Cheats::BuildMapPins(w, saved, &counts);
 
             std::string pinsJson = "[";
@@ -892,7 +898,7 @@ namespace
                     const auto& all = Cheats::Enchantments();
                     for (std::size_t i = 0; i < all.size(); ++i)
                     {
-                        if (all[i].weapon != form->IsWeapon()) continue;
+                        if (all[i].weapon != form->IsWeapon() || !all[i].Offered()) continue;
                         for (std::size_t t = 0; t < all[i].tiers.size(); ++t)
                             out.push_back({ item + "|" + std::to_string(i) + "|" + std::to_string(t), all[i].name + "  " + Strength(all[i].tiers[t]) });
                     }

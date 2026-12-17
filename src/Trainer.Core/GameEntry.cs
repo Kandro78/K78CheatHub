@@ -30,11 +30,12 @@ namespace Trainer.Core
         // List order: the title without a leading "The ".
         public string SortTitle => Title.StartsWith("The ", System.StringComparison.OrdinalIgnoreCase) ? Title.Substring(4) : Title;
 
-        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, string[] saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null)
-            : this(name, processName, steamAppId, moduleDll, moduleType, () => saveDirs, injectAfterSeconds, method, exeFilter, title) { }
+        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, string[] saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null, string? launchNote = null)
+            : this(name, processName, steamAppId, moduleDll, moduleType, () => saveDirs, injectAfterSeconds, method, exeFilter, title, launchNote) { }
 
-        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, System.Func<string[]> saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null)
+        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, System.Func<string[]> saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null, string? launchNote = null)
         {
+            this.launchNote = launchNote;
             Name = name; Title = title ?? name; ProcessName = processName; SteamAppId = steamAppId;
             ModuleDll = moduleDll; ModuleType = moduleType; this.saveDirs = saveDirs;
             InjectAfter = System.TimeSpan.FromSeconds(injectAfterSeconds);
@@ -43,8 +44,10 @@ namespace Trainer.Core
         }
 
         // Steam id 0 = attach-only (no Steam launch): the app only connects to a running game.
-        public string? LaunchUri => SteamAppId == 0 ? null : $"steam://rungameid/{SteamAppId}";
-        public string? LaunchNote => SteamAppId == 0 ? $"Start {Title} through Ubisoft Connect; the app connects when it runs" : null;
+        // launchNote: a Steam game whose Play starts the wrong exe for the hub (LotF: Easy Anti-Cheat); Play shows the note instead.
+        readonly string? launchNote;
+        public string? LaunchUri => SteamAppId == 0 || launchNote != null ? null : $"steam://rungameid/{SteamAppId}";
+        public string? LaunchNote => launchNote ?? (SteamAppId == 0 ? $"Start {Title} through Ubisoft Connect; the app connects when it runs" : null);
 
         // exePath null = the process's path could not be read: only an entry without a filter matches then.
         public bool MatchesExe(string? exePath) => ExeFilter == null || (exePath != null && ExeFilter(exePath));

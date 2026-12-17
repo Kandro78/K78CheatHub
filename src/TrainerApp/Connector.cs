@@ -44,10 +44,15 @@ internal sealed class Connector : IDisposable
             return;
         }
 
-        if (g.ModuleType == "orfile" && ExePath(pid) is { } orExe && ORFileSession.ModEnabled(Path.GetDirectoryName(orExe)!, HasModule(pid, "ue4ss.dll")))
+        if (g.ModuleType == "orfile" && ExePath(pid) is { } orExe)
         {
-            await ConnectOrFileAsync(ORFileSession.ModDir(Path.GetDirectoryName(orExe)!), pid);
-            return;
+            var folder = ORFileSession.Folder(g.Name);
+            if (ORFileSession.ModEnabled(Path.GetDirectoryName(orExe)!, HasModule(pid, "ue4ss.dll"), folder))
+            {
+                await ConnectOrFileAsync(ORFileSession.ModDir(Path.GetDirectoryName(orExe)!, folder), pid, g.Name);
+                return;
+            }
+            if (g.ModuleDll == "") throw new InvalidOperationException(ORFileSession.LotFNoMod); // LotF: the mod is the only route
         }
 
         if (g.ModuleType == "bepinex")
@@ -114,9 +119,9 @@ internal sealed class Connector : IDisposable
 
     public const string Releases = "github.com/Kandro78/K78CheatHub/releases";
 
-    internal async Task ConnectOrFileAsync(string modDir, int pid = 0)
+    internal async Task ConnectOrFileAsync(string modDir, int pid = 0, string game = "Oblivion Remastered")
     {
-        var s = await ORFileSession.ConnectAsync(modDir, pid: pid);
+        var s = await ORFileSession.ConnectAsync(modDir, pid: pid, game: game);
         AttachSession(s, s.Send, s.Start);
     }
 

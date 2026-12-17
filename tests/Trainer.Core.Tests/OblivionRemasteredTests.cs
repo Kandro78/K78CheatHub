@@ -244,7 +244,7 @@ public class OblivionRemasteredTests
     static Message Take(BlockingCollection<Message> c) =>
         c.TryTake(out var m, 5000) ? m : throw new TimeoutException("no message");
 
-    sealed class Temp : IDisposable
+    internal sealed class Temp : IDisposable
     {
         public readonly string Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ortest-" + Guid.NewGuid().ToString("N"));
         public Temp() => Directory.CreateDirectory(Path);

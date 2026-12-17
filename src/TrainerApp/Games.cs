@@ -126,6 +126,12 @@ static class Games
         new("Oblivion Remastered", "OblivionRemastered-Win64-Shipping", 2623190, "OR.Module.dll", "orfile",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Oblivion Remastered", "Saved", "SaveGames") },
             injectAfterSeconds: 20, method: "trainer_start", title: "The Elder Scrolls IV: Oblivion Remastered"),
+        // Lords of the Fallen (2023): only through its Cheat Menu (UE4SS Lua, 0.2.0+) and the same two text files (route
+        // "orfile", no module). Steam's Play starts LOTF2.exe with Easy Anti-Cheat, which stops a game with UE4SS: the
+        // player starts it without EAC (Nexus "Disable EAC"), so Play only says so.
+        new("Lords of the Fallen", "LOTF2-Win64-Shipping", 1501750, "", "orfile",
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LOTF2", "Saved", "SaveGames") },
+            injectAfterSeconds: 20, launchNote: "Start Lords of the Fallen without Easy Anti-Cheat (the Disable EAC mod's launcher) with UE4SS and the Cheat Menu installed; the app connects when it runs"),
         // x86, Ubisoft Connect (no Steam id: attach-only). Needs Settlers United's S4ModApi 2.3.2 loaded; refuses with the CheatMenu .asi or in a network game.
         new("The Settlers 4", "S4_Main", 0, "Settlers4.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "TheSettlers4", "Save") }, injectAfterSeconds: 30, method: "trainer_start", title: "The Settlers IV: History Edition"),

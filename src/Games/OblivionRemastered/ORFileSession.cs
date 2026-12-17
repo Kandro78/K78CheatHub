@@ -5,21 +5,27 @@ using Trainer.Core;
 
 namespace TrainerApp;
 
-// Oblivion Remastered needs no injected module: its Cheat Menu (UE4SS Lua, 1.1.0+) polls hub-in.txt in its own mod folder
-// from the game's tick, runs the numbered command on the menu's own rows and answers in hub-out.txt (the number, a status,
-// the menu's message, data lines, END). Rows are the menu's rows at connect, ids "<tab>/<label>" in English.
+// Oblivion Remastered and Lords of the Fallen need no injected module: their Cheat Menus (UE4SS Lua; OR 1.1.0+, LotF 0.2.0+)
+// poll hub-in.txt in their own mod folder from the game's tick, run the numbered command on the menu's own rows and answer
+// in hub-out.txt (the number, a status, the menu's message, data lines, END). Rows are the menu's rows at connect, ids
+// "<tab>/<label>" in English. An optional 12th row field is the default option (LotF's x1), put back on leaving.
 public sealed class ORFileSession : PolledSession
 {
     public const string InName = "hub-in.txt", OutName = "hub-out.txt";
     public const string NoBridge = "The Oblivion Remastered Cheat Menu didn't answer. It needs version 1.1.0 or newer with UE4SS and ConsoleUtils, and a loaded save.";
     public const string NoMod = "The Oblivion Remastered Cheat Menu isn't installed (ue4ss\\Mods\\ORCheatMenu next to the game's exe).";
 
-    public static string ModDir(string exeDir) => Path.Combine(exeDir, "ue4ss", "Mods", "ORCheatMenu");
+    public const string LotFGame = "Lords of the Fallen", LotFFolder = "LOTFCheatMenu";
+    public const string LotFNoBridge = "The Lords of the Fallen Cheat Menu didn't answer. It needs version 0.2.0 or newer with UE4SS, and the game started without Easy Anti-Cheat.";
+    public const string LotFNoMod = "The Lords of the Fallen Cheat Menu 0.2.0 or newer with UE4SS is needed (ue4ss\\Mods\\LOTFCheatMenu next to the game's exe, enabled in mods.txt).";
 
-    // True when UE4SS and the ORCheatMenu mod are installed and enabled beside the game's shipping exe.
-    public static bool ModEnabled(string exeDir, bool ue4ssLoaded = false)
+    public static string Folder(string game) => game == LotFGame ? LotFFolder : "ORCheatMenu";
+    public static string ModDir(string exeDir, string folder = "ORCheatMenu") => Path.Combine(exeDir, "ue4ss", "Mods", folder);
+
+    // True when UE4SS and the mod folder are installed and enabled beside the game's shipping exe.
+    public static bool ModEnabled(string exeDir, bool ue4ssLoaded = false, string folder = "ORCheatMenu")
     {
-        var modDir = ModDir(exeDir);
+        var modDir = ModDir(exeDir, folder);
         if (!File.Exists(Path.Combine(modDir, "Scripts", "main.lua"))) return false;
         if (!ue4ssLoaded && !File.Exists(Path.Combine(exeDir, "dwmapi.dll")) && !File.Exists(Path.Combine(exeDir, "xinput1_3.dll"))) return false;
         if (File.Exists(Path.Combine(modDir, "enabled.txt"))) return true;
@@ -28,7 +34,7 @@ public sealed class ORFileSession : PolledSession
         {
             var s = l.Split(';')[0].Trim();
             var c = s.IndexOf(':');
-            return c > 0 && s[..c].Trim().Equals("ORCheatMenu", StringComparison.OrdinalIgnoreCase) && s[(c + 1)..].Trim() == "1";
+            return c > 0 && s[..c].Trim().Equals(folder, StringComparison.OrdinalIgnoreCase) && s[(c + 1)..].Trim() == "1";
         });
     }
 
@@ -36,12 +42,14 @@ public sealed class ORFileSession : PolledSession
     readonly Dictionary<string, string> kinds = new(); // id -> the mod's row kind
     readonly HashSet<string> switched = new(); // toggles on and multipliers off Normal that the app set: undone on leaving
 
-    ORFileSession(string dir, int answerMs, int pid) : base(dir, answerMs, pid) { }
+    readonly string game;
+    ORFileSession(string dir, int answerMs, int pid, string game) : base(dir, answerMs, pid) { this.game = game; }
 
-    public static async Task<ORFileSession> ConnectAsync(string dir, int waitMs = 120000, int answerMs = 5000, int pid = 0)
+    public static async Task<ORFileSession> ConnectAsync(string dir, int waitMs = 120000, int answerMs = 5000, int pid = 0, string game = "Oblivion Remastered")
     {
-        if (!Directory.Exists(dir)) throw new InvalidOperationException(NoMod);
-        var s = new ORFileSession(dir, answerMs, pid);
+        var lotf = game == LotFGame;
+        if (!Directory.Exists(dir)) throw new InvalidOperationException(lotf ? LotFNoMod : NoMod);
+        var s = new ORFileSession(dir, answerMs, pid, game);
         var until = DateTime.UtcNow.AddMilliseconds(waitMs);
         while (true)
         {
@@ -50,13 +58,13 @@ public sealed class ORFileSession : PolledSession
             if (DateTime.UtcNow > until)
             {
                 s.Dispose();
-                throw new InvalidOperationException(status == "noload" ? "Load a save in Oblivion Remastered first." : NoBridge);
+                throw new InvalidOperationException(status == "noload" ? $"Load a save in {game} first." : lotf ? LotFNoBridge : NoBridge);
             }
             await Task.Delay(1000);
         }
     }
 
-    public void Start() => StartSession("Oblivion Remastered", Rows(first, kinds));
+    public void Start() => StartSession(game, Rows(first, kinds));
 
     static double Num(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
 
@@ -77,6 +85,7 @@ public sealed class ORFileSession : PolledSession
                 case "choice":
                     c.Kind = CheatKind.Number; c.Options = opts; c.Value = Num(f[5]); c.Min = 1; c.Max = opts?.Length ?? 1;
                     if (opts?[0].StartsWith("Normal=") == true) c.Default = 1;
+                    if (f.Length > 11 && f[11].Length > 0) c.Default = Num(f[11]);
                     break;
                 case "amount": c.Kind = CheatKind.Action; c.Options = opts; break;
                 case "link": c.Kind = CheatKind.List; c.Verbs = f[9].Length > 0 ? f[9].Split('|') : null; break;

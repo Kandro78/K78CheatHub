@@ -125,6 +125,8 @@
   "Type part of a name": "Введите часть названия",
   "Type part of a name, then pick from the list": "Введите часть названия, затем выберите из списка",
   "UE4SS + ORCheatMenu enabled: the hub will drive the mod.": "UE4SS + ORCheatMenu включены: хаб будет управлять модом.",
+  "UE4SS + LOTFCheatMenu enabled: the hub will drive the mod.": "UE4SS + LOTFCheatMenu включены: хаб будет управлять модом.",
+  "Install UE4SS and the Lords of the Fallen Cheat Menu 0.2.0 or newer; the hub drives that mod.": "Установите UE4SS и Lords of the Fallen Cheat Menu 0.2.0 или новее; хаб управляет этим модом.",
   "Unique NPCs": "Уникальные NPC",
   "Update {0} available": "Доступно обновление {0}",
   "Use F1-F24, A-Z, 0-9, NumPad0-9, Insert, Delete, Home, End, PageUp or PageDown.": "Используйте F1-F24, A-Z, 0-9, NumPad0-9, Insert, Delete, Home, End, PageUp или PageDown.",

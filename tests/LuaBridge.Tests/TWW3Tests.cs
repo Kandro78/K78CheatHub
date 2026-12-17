@@ -47,7 +47,8 @@ public class TWW3Tests
         // Upgrade & repair all buildings); Toggles +2 (Immune to attrition, Free & sure hero actions); Character +1 (Wound);
         // Settlement +3 (Upgrade & repair all slots, +5 population surplus, Force rebellion); Units +1 (Heroes list);
         // Diplomacy +5 (NAP, Trade, Access, Defensive alliance, Break all treaties); Battle +1 (Perfect vigour).
-        Assert.Equal(130, cheats.Length);
+        // +1 (2.0.1): Character "Heroes in army +10 rank"
+        Assert.Equal(131, cheats.Length);
         Assert.Equal(3, Cheat(hello, "Units/Units").GetProperty("Kind").GetInt32());
         Assert.Equal(3, Cheat(hello, "Units/Heroes").GetProperty("Kind").GetInt32());
         Assert.Equal(3, Cheat(hello, "Balance/Presets").GetProperty("Kind").GetInt32());

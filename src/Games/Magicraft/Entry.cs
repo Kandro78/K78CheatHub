@@ -38,7 +38,7 @@ namespace TrainerModule
             host = new Host(rows, new MagicraftGameState(), harmony, m => pipe.Send(m), "Magicraft", GameVersion); // read in each hello, on the main thread
             host.Init();
             MagicraftCheatMenu.Patches.Apply(harmony); // as Plugin.Awake: one class at a time, a failing one only disables its cheat
-            // TimeScaleMgr.LateUpdate (Assembly-CSharp, read with ILSpy: only calls UpdateTimeScaleDate) runs once a frame on
+            // TimeScaleMgr.LateUpdate (Assembly-CSharp, read with ILSpy; game 1.2.74: time requests, ApplyTimeScale on a change) runs once a frame on
             // the main thread, also while the game is paused; GameMgr.Awake initialises it with the other managers, so
             // it runs from the main menu (the camp behind it) on. The mod's Plugin.Update stand-in.
             var late = AccessTools.DeclaredMethod(typeof(TimeScaleMgr), "LateUpdate")
