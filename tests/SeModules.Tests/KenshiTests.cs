@@ -18,7 +18,7 @@ public class KenshiTests
         ("healSquad", 2, "Quick cheats"), ("addCats", 2, "Quick cheats"), ("setCats", 2, "Quick cheats"),
         // Squad (the XP-per-skill window as one list)
         ("weatherImmune", 0, "Squad"), ("perfectStealth", 0, "Squad"), ("weightless", 0, "Squad"), ("infiniteSupplies", 0, "Squad"),
-        ("moveSpeed", 1, "Squad"), ("damage", 1, "Squad"), ("xp", 1, "Squad"), ("xpSkill", 3, "Squad"),
+        ("xpSkill", 3, "Squad"),
         ("restoreLimbs", 2, "Squad"), ("wakeUp", 2, "Squad"), ("fillHunger", 2, "Squad"), ("clearBounties", 2, "Squad"),
         ("freeSlaves", 2, "Squad"), ("squadSize", 1, "Squad"),
         // Selected character (the skill editor as one list)
@@ -29,20 +29,21 @@ public class KenshiTests
         ("recruitNewSquad", 2, "Selected character"), ("knockOut", 2, "Selected character"), ("removeLimbs", 2, "Selected character"),
         ("kill", 2, "Selected character"), ("restockTrader", 2, "Selected character"), ("despawn", 2, "Selected character"),
         // Base and research
-        ("buildSpeed", 1, "Base and research"), ("productionSpeed", 1, "Base and research"), ("researchSpeed", 1, "Base and research"),
-        ("instantResearch", 0, "Base and research"), ("freeResearch", 0, "Base and research"), ("learnBlueprints", 2, "Base and research"),
+        ("instantResearch", 0, "Base and research"), ("freeResearch", 0, "Base and research"), ("learnBlueprints", 2, "Base and research"), ("research", 3, "Base and research"),
         ("freeConstruction", 0, "Base and research"), ("freePower", 0, "Base and research"), ("fillStorages", 2, "Base and research"),
         ("finishBuildings", 2, "Base and research"), ("growFarms", 2, "Base and research"),
-        // Game rules
-        ("bleeding", 1, "Game rules"), ("bloodRecovery", 1, "Game rules"), ("woundHealing", 1, "Game rules"),
-        ("knockoutTime", 1, "Game rules"), ("starving", 1, "Game rules"), ("itemPrices", 1, "Game rules"),
-        ("carryWeight", 1, "Game rules"), ("prisonTime", 1, "Game rules"),
+        // Balance (2.0.0: every multiplier in one window, both ways, plus the presets)
+        ("damage", 1, "Balance"), ("damageTaken", 1, "Balance"), ("moveSpeed", 1, "Balance"), ("xp", 1, "Balance"),
+        ("buildSpeed", 1, "Balance"), ("productionSpeed", 1, "Balance"), ("researchSpeed", 1, "Balance"),
+        ("bleeding", 1, "Balance"), ("bloodRecovery", 1, "Balance"), ("woundHealing", 1, "Balance"),
+        ("knockoutTime", 1, "Balance"), ("starving", 1, "Balance"), ("itemPrices", 1, "Balance"),
+        ("carryWeight", 1, "Balance"), ("prisonTime", 1, "Balance"), ("presets", 3, "Balance"),
         // World and travel (Travel to town as a list)
         ("travel", 3, "World and travel"), ("revealTowns", 2, "World and travel"), ("gameSpeed", 1, "World and travel"),
         ("skipMorning", 2, "World and travel"), ("skipNight", 2, "World and travel"), ("nextWeather", 2, "World and travel"),
-        ("unlockDoors", 2, "World and travel"),
+        ("unlockDoors", 2, "World and travel"), ("spots", 3, "World and travel"),
         // Experimental
-        ("nextSeason", 2, "Experimental"), ("setHour", 2, "Experimental"), ("removeAllLimbs", 2, "Experimental"),
+        ("nextSeason", 2, "Experimental"), ("setHour", 2, "Experimental"), ("freezeTime", 0, "Experimental"), ("removeAllLimbs", 2, "Experimental"),
         ("takeOverTown", 2, "Experimental"), ("alarmOn", 2, "Experimental"), ("alarmOff", 2, "Experimental"),
         ("ruinBuildings", 2, "Experimental"), ("repairRuins", 2, "Experimental"),
         // Factions
@@ -64,6 +65,7 @@ public class KenshiTests
         "Experimental > Level editor (opens the editor UI)",
         "Options > Menu key (the app's hotkeys), the category buttons that open side windows, the search boxes (the app's filter box)",
         "the item spawner's category tabs and quality list (one list with a level field), the self-test, translations",
+        "Balance > the three custom preset slots (menu only, CheatMenu_presets.cfg)",
     };
 
     // What the game saves (task-1 report): the mod's README list (skills, relations, items, cats, recruits, clones,
@@ -72,7 +74,7 @@ public class KenshiTests
     static readonly string[] Saved =
     {
         "addCats", "setCats", "maxSkills", "skills", "renameCharacter", "renameSquad", "clone", "recruitSelected",
-        "recruitNewSquad", "removeLimbs", "learnBlueprints", "fillStorages", "revealTowns", "removeAllLimbs", "takeOverTown",
+        "recruitNewSquad", "removeLimbs", "learnBlueprints", "research", "fillStorages", "revealTowns", "removeAllLimbs", "takeOverTown",
         "ruinBuildings", "repairRuins", "allyAll", "factions", "npcBeasts", "npcWeaklings", "randomSkills", "chaos", "factionWar",
         "hatesYou", "recruitNearby", "removeLimbsNearby", "items", "weapons",
         // fix round 1: limbs, bounties, slaves, trader stock, buildings, farms, doors and spawned squads are save state too;

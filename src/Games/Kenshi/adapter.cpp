@@ -188,9 +188,10 @@ namespace
         }
     };
 
-    const std::vector<double> MULT = { 1, 2, 5, 10, 50, 100 };
-    const std::vector<double> LESS4 = { 1, 0.5, 0.25, 0.1 };
-    const std::vector<double> MORE = { 1, 2, 5, 10 };
+    // the mod's step arrays (CheatMenu.cpp): both ways since 2.0.0
+    const std::vector<double> BOTH = { 1, 2, 5, 10, 50, 100, 0.25, 0.5 };
+    const std::vector<double> SHORTER = { 1, 0.5, 0.25, 0.1, 2, 5 };
+    const std::vector<double> MORE = { 1, 2, 5, 10, 0.5, 0.25 };
 
     std::vector<se::Row> MakeRows()
     {
@@ -208,9 +209,6 @@ namespace
         r.Toggle("perfectStealth", "Perfect stealth (squad)", S);
         r.Toggle("weightless", "Weightless items (squad)", S);
         r.Toggle("infiniteSupplies", "Infinite consumables (squad)", S);
-        r.Mult("moveSpeed", "Move speed (squad)", S, { 1, 2, 5, 10 }); // the mod stops at x10: faster breaks pathing
-        r.Mult("damage", "Damage (squad)", S, MULT);
-        r.Mult("xp", "Skill XP (squad)", S, MULT);
         r.List("xpSkill", "XP per skill", S, { "x1", "x2", "x5", "x10", "x50", "x100" },
             "The higher of this and Skill XP (squad) counts.").off = [] { Unset("xpSkill", 0); };
         r.Act("restoreLimbs", "Restore lost limbs", S, { "Restore" }, PERMANENT);
@@ -238,27 +236,33 @@ namespace
         r.Act("despawn", "Despawn selected NPC", C, { "Despawn" });
 
         const char* B = "Base and research";
-        r.Mult("buildSpeed", "Construction speed", B, MULT);
-        r.Mult("productionSpeed", "Production speed", B, MULT);
-        r.Mult("researchSpeed", "Research speed", B, MULT);
         r.Toggle("instantResearch", "Instant research", B);
         r.Toggle("freeResearch", "Free research (no artifacts)", B);
         r.Act("learnBlueprints", "Learn all blueprints", B, { "Learn" }, PERMANENT);
+        r.List("research", "Learn one research", B, { "Learn" }, PERMANENT);
         r.Toggle("freeConstruction", "Free construction (no materials)", B);
         r.Toggle("freePower", "Generators: full power, no fuel", B);
         r.Act("fillStorages", "Fill storages near camera", B, { "Fill" }, PERMANENT);
         r.Act("finishBuildings", "Finish buildings near camera", B, { "Finish" }, PERMANENT);
         r.Act("growFarms", "Grow farms near camera", B, { "Grow" }, PERMANENT);
 
-        const char* G = "Game rules";
-        r.Mult("bleeding", "Bleeding", G, { 1, 0.5, 0.25, 0.1, 0 });
+        const char* G = "Balance";
+        r.Mult("damage", "Damage (squad)", G, BOTH);
+        r.Mult("damageTaken", "Damage taken (squad)", G, { 1, 0.5, 0.25, 0.1, 0, 2, 5, 10 });
+        r.Mult("moveSpeed", "Move speed (squad)", G, { 1, 2, 5, 10, 0.5 }); // the mod stops at x10: faster breaks pathing
+        r.Mult("xp", "Skill XP (squad)", G, { 1, 2, 5, 10, 50, 100, 0, 0.25, 0.5 });
+        r.Mult("buildSpeed", "Construction speed", G, BOTH);
+        r.Mult("productionSpeed", "Production speed", G, BOTH);
+        r.Mult("researchSpeed", "Research speed", G, BOTH);
+        r.Mult("bleeding", "Bleeding", G, { 1, 0.5, 0.25, 0.1, 0, 2, 5 });
         r.Mult("bloodRecovery", "Blood recovery", G, MORE);
         r.Mult("woundHealing", "Wound healing", G, MORE);
-        r.Mult("knockoutTime", "Knockout time", G, LESS4);
+        r.Mult("knockoutTime", "Knockout time", G, SHORTER);
         r.Mult("starving", "Time until starving", G, MORE);
         r.Mult("itemPrices", "Item prices", G, { 1, 0.5, 0.25, 0.1, 2, 5, 10 }, 1, "Only items made while it is on (e.g. a trader restock). Permanent: those items keep their price in the save.");
         r.Mult("carryWeight", "Carry weight", G, MORE);
-        r.Mult("prisonTime", "Prison time", G, LESS4);
+        r.Mult("prisonTime", "Prison time", G, SHORTER);
+        r.List("presets", "Presets", G, { "Apply" }, "Sets every Balance row at once; Vanilla puts them all back to x1.");
 
         const char* W = "World and travel";
         r.List("travel", "Travel to town", W, { "Travel" });
@@ -268,11 +272,13 @@ namespace
         r.Act("skipNight", "Skip to night (21:00)", W, { "Skip" });
         r.Act("nextWeather", "Next weather here", W, { "Next" });
         r.Act("unlockDoors", "Unlock doors near camera", W, { "Unlock" }, PERMANENT);
+        r.List("spots", "Saved spots (selected)", W, { "Save", "Go to" }, "Five spots, kept across saves (the mod's CheatMenu_spots.cfg). Nothing selected: the whole squad.");
 
         const char* E = "Experimental";
         const char* RISK = "Experimental: can break your save, back it up first.";
         r.Act("nextSeason", "Next season here", E, { "Next" }, RISK);
         r.Act("setHour", "Set time to hour", E, { "Set" }, RISK, "Hour=hour");
+        r.Toggle("freezeTime", "Freeze time of day", E, RISK);
         r.Act("removeAllLimbs", "Remove every NPC's limbs", E, { "Remove" }, "Experimental. Permanent: stays in the save.");
         r.Act("takeOverTown", "Take over town of selected", E, { "Take over" }, "Experimental. Permanent: stays in the save.");
         r.Act("alarmOn", "Town alarm on (selected)", E, { "Raise" }, RISK);

@@ -3,7 +3,7 @@
 
 _DATA SEGMENT
 PUBLIC kt_slots
-kt_slots DQ 79 DUP(0)
+kt_slots DQ 81 DUP(0)
 _DATA ENDS
 
 _TEXT SEGMENT
@@ -323,5 +323,13 @@ PUBLIC kt_f78
 kt_f78 PROC
     jmp qword ptr [kt_slots + 624]
 kt_f78 ENDP
+PUBLIC kt_f79
+kt_f79 PROC
+    jmp qword ptr [kt_slots + 632]
+kt_f79 ENDP
+PUBLIC kt_f80
+kt_f80 PROC
+    jmp qword ptr [kt_slots + 640]
+kt_f80 ENDP
 _TEXT ENDS
 END

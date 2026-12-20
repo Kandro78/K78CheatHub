@@ -39,7 +39,7 @@ public class SkyrimTests
         // Items (Merchants & Skill Books 1.20.0; Recharge & Temper 1.19.0; Unbreakable Picks, Hearthfire, Restock, Duplicate & Economy Rules 2.0.0)
         ("addGold", 2, "Items"), ("addLockpicks", 2, "Items"), ("unbreakablePicks", 0, "Items"),
         ("smithingPack", 2, "Items"), ("hearthfirePack", 2, "Items"), ("soulGemPack", 2, "Items"),
-        ("learnIngredients", 2, "Items"), ("refillMerchants", 2, "Items"), ("restockMerchants", 2, "Items"), ("readSkillBooks", 2, "Items"), ("rechargeWeapons", 2, "Items"),
+        ("learnIngredients", 2, "Items"), ("refillMerchants", 2, "Items"), ("freeCrafting", 0, "Items"), ("weightlessWeapons", 0, "Items"), ("weightlessApparel", 0, "Items"), ("weightlessArrows", 0, "Items"), ("weightlessPotions", 0, "Items"), ("weightlessFood", 0, "Items"), ("weightlessIngredients", 0, "Items"), ("weightlessBooks", 0, "Items"), ("weightlessScrolls", 0, "Items"), ("weightlessSoulGems", 0, "Items"), ("weightlessMisc", 0, "Items"), ("restockMerchants", 2, "Items"), ("readSkillBooks", 2, "Items"), ("rechargeWeapons", 2, "Items"),
         ("duplicateItem", 3, "Items"),
         ("enchantItem", 3, "Items"), ("enchantments", 3, "Items"), ("disenchant", 3, "Items"),
         ("temperItem", 3, "Items"), ("temperTiers", 3, "Items"),
@@ -50,7 +50,7 @@ public class SkyrimTests
         ("learnAllSpells", 2, "Magic & Shouts"), ("spells.alteration", 3, "Magic & Shouts"), ("spells.conjuration", 3, "Magic & Shouts"),
         ("spells.destruction", 3, "Magic & Shouts"), ("spells.illusion", 3, "Magic & Shouts"), ("spells.restoration", 3, "Magic & Shouts"),
         ("forgetSpells", 3, "Magic & Shouts"),
-        ("shouts", 3, "Magic & Shouts"), ("stones", 3, "Magic & Shouts"), ("noStone", 2, "Magic & Shouts"),
+        ("shouts", 3, "Magic & Shouts"), ("stones", 3, "Magic & Shouts"), ("noStone", 2, "Magic & Shouts"), ("rechargePowers", 2, "Magic & Shouts"), ("blackBook", 3, "Magic & Shouts"), ("refillKarstaag", 2, "Magic & Shouts"),
         ("becomeVampire", 2, "Magic & Shouts"), ("cureVampirism", 2, "Magic & Shouts"),
         ("becomeWerewolf", 2, "Magic & Shouts"), ("cureLycanthropy", 2, "Magic & Shouts"),
         ("dualCastPower", 1, "Magic & Shouts"), ("dualCastCost", 1, "Magic & Shouts"), ("maxSummons", 1, "Magic & Shouts"), ("telekinesisReach", 1, "Magic & Shouts"),
@@ -66,7 +66,7 @@ public class SkyrimTests
         ("cellRespawnDays", 1, "World"), ("clearedRespawnDays", 1, "World"),
         ("crimeWitnessDist", 1, "World"), ("crimeBountyScale", 1, "World"), ("followerSpacing", 1, "World"),
         // Quests (running quests + browse all quests 2.0.0)
-        ("quests", 3, "Quests"), ("questStages", 3, "Quests"), ("browseQuests", 3, "Quests"), ("browseQuestStages", 3, "Quests"),
+        ("tgCityJobs", 2, "Quests"), ("quests", 3, "Quests"), ("questStages", 3, "Quests"), ("browseQuests", 3, "Quests"), ("browseQuestStages", 3, "Quests"),
     };
 
     // Left out: the menu's own UI, or the same cheat twice.

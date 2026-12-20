@@ -188,6 +188,7 @@ namespace GK2CheatMenu
             Page(loc("tab_world"), () => BuildWorldPage(null));
             Page(loc("tab_graveyard"), () => BuildGraveyardPage(null));
             Page(loc("tab_village"), () => BuildVillagePage(null));
+            Page(loc("tab_balance"), () => BuildBalancePage(null));
         }
 
         void Page(string title, Action build) { rec.Group = title; build(); }
@@ -199,7 +200,7 @@ namespace GK2CheatMenu
         private RectTransform Column(RectTransform page, float x, string titleId) => null;
 
         private void ToggleRow(RectTransform col, int row, string labelId, Func<bool> get, Action<bool> set) => rec.ToggleRow(col, row, labelId, get, set);
-        private void SwitchRow(RectTransform col, int row, string labelId, Func<string> value, Action<int> step, Func<bool> highlight = null) => rec.SwitchRow(col, row, labelId, value, step, highlight);
+        private void SwitchRow(RectTransform col, int row, string labelId, Func<string> value, Action<int> step, Func<bool> highlight = null, Action reset = null) => rec.SwitchRow(col, row, labelId, value, step, highlight);   // reset: the app has its own
         private void PlusMinusRow(RectTransform col, int row, string labelText, Func<string> value, Action<int> add) => rec.PlusMinusRow(col, row, labelText, value, add);
         private Btn RedButton(RectTransform col, float x, float y, float w, string text, Action onClick) => rec.RedButton(col, x, y, w, text, onClick);
         private void ActionRow(RectTransform col, int row, string labelText, Func<string> value, string buttonId, Func<string> action,

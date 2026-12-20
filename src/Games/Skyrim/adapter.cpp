@@ -847,6 +847,26 @@ namespace
         }));
         add(Act("learnIngredients", "$CM_LearnIngredients", items, [] { return F("$CM_StatusIngredients", { std::to_string(Cheats::LearnAllIngredientEffects()) }); }));
         add(Act("refillMerchants", "$CM_RefillMerchants", items, [] { return F("$CM_StatusMerchants", { std::to_string(Cheats::RefillMerchantGold(25000)) }); }));
+        {
+            // game-data toggles: the host re-runs a toggle every frame, so run only changes the forms when the cheat is not on yet
+            auto r = Row("freeCrafting", "$CM_FreeCrafting", items, se::Toggle);
+            r.run = [](double) { if (!Cheats::FreeCrafting()) Cheats::SetFreeCrafting(true); };
+            r.off = [] { if (Cheats::FreeCrafting()) Cheats::SetFreeCrafting(false); };
+            add(r);
+            // Cheats::WEIGHT_CLASSES order; the mod names Weapons and Apparel with the game's own words
+            const std::array<std::pair<const char*, std::string>, Cheats::WEIGHT_CLASSES> classes{ {
+                { "Weapons", "Weapons" }, { "Apparel", "Apparel" }, { "Arrows", Txt("$CM_CatAmmo") }, { "Potions", Txt("$CM_CatPotions") },
+                { "Food", Txt("$CM_CatFood") }, { "Ingredients", Txt("$CM_CatIngredients") }, { "Books", Txt("$CM_CatBooks") },
+                { "Scrolls", Txt("$CM_CatScrolls") }, { "SoulGems", Txt("$CM_CatSoulGems") }, { "Misc", Txt("$CM_CatMisc") } } };
+            for (std::size_t i = 0; i < classes.size(); ++i)
+            {
+                const std::uint32_t bit = 1u << i;
+                auto w = Base(std::string("weightless") + classes[i].first, Txt("$CM_Weightless") + ": " + classes[i].second, Info("$CM_Weightless"), items, se::Toggle);
+                w.run = [bit](double) { if (!(Cheats::WeightlessMask() & bit)) Cheats::SetWeightlessMask(Cheats::WeightlessMask() | bit); };
+                w.off = [bit] { if (Cheats::WeightlessMask() & bit) Cheats::SetWeightlessMask(Cheats::WeightlessMask() & ~bit); };
+                add(w);
+            }
+        }
         add(Act("restockMerchants", "$CM_RestockMerchants", items, [] { return F("$CM_StatusRestocked", { std::to_string(Cheats::RestockMerchants()) }); }));
         add(Act("readSkillBooks", "$CM_ReadSkillBooks", items, [] { return F("$CM_StatusSkillBooks", { std::to_string(Cheats::ReadAllSkillBooks()) }); }));
         add(Act("rechargeWeapons", "$CM_RechargeWeapons", items, [] {
@@ -1044,6 +1064,36 @@ namespace
                 return F("$CM_StatusOn", { stone->GetName() });
             }));
         add(Act("noStone", "$CM_NoStone", magic, [] { Cheats::SetStandingStone(nullptr); return F("$CM_StatusOff", { Txt("$CM_HdrStones") }); }));
+        add(Act("rechargePowers", "$CM_RechargePowers", magic, [] {
+            const auto n = Cheats::RechargePowers();
+            return n > 0 ? F("$CM_StatusPowersRecharged", { std::to_string(n) }) : Txt("$CM_StatusNoPowersUsed");
+        }));
+        add(List("blackBook", Txt("$CM_BlackBook"), Info("$CM_BlackBook"), magic, { "Learn / forget", Txt("$CM_AddAllBlackBook") },
+            [](const std::string&) {
+                auto player = Player();
+                std::vector<se::Entry> out;
+                for (auto s : Cheats::BlackBookRewards())
+                    out.push_back({ Hex(s->GetFormID()), std::string(s->GetName()) + (player->HasSpell(s) ? "  (" + Txt("$CM_Known") + ")" : "") });
+                return out;
+            },
+            [](int verb, const std::string& key) {
+                if (verb == 1) return F("$CM_StatusBlackBook", { std::to_string(Cheats::AddAllBlackBookRewards()) });
+                auto spell = Form<RE::SpellItem>(Need(key));
+                const auto rewards = Cheats::BlackBookRewards();
+                if (std::ranges::find(rewards, spell) == rewards.end()) throw se::InputError("not a Black Book reward");
+                return F(Cheats::ToggleBlackBookReward(spell) ? "$CM_StatusLearned" : "$CM_StatusForgot", { spell->GetName() });
+            }));
+        {
+            // the spell's name ("Summon Karstaag") is game data, not loaded when the rows are built
+            auto r = Base("refillKarstaag", "Summon Karstaag: 3 uses", Info("$CM_Karstaag"), magic, se::Action);
+            r.verbs = { "Refill" }; // else the hub cuts the button text from the name's first word ("Summon")
+            r.act = [](double, const std::string&, const std::string&) {
+                Player();
+                if (!Cheats::KarstaagSummon()) throw se::InputError("needs the Dragonborn DLC");
+                return Txt(Cheats::RefillKarstaag() ? "$CM_StatusKarstaag" : "$CM_StatusBeastFailed");
+            };
+            add(r);
+        }
         add(Act("becomeVampire", "$CM_BecomeVampire", magic, [] {
             if (!Cheats::BecomeVampire()) throw se::InputError(Txt("$CM_StatusBeastFailed"));
             return Txt("$CM_StatusBecomeVampire");
@@ -1252,6 +1302,15 @@ namespace
 
         // ---- Quests ----
         const std::string quests = Txt("$CM_TabQuests");
+        {
+            auto r = Act("tgCityJobs", "$CM_TgCityJobs", quests, [] {
+                Player();
+                const auto n = Cheats::UnlockCityInfluenceJobs();
+                return n < 0 ? Txt("$CM_StatusTgNotMember") : n == 0 ? Txt("$CM_StatusTgNone") : F("$CM_StatusTgCityJobs", { std::to_string(n) });
+            });
+            r.verbs = { "Unlock" }; // the name starts with "Thieves Guild:", not a verb
+            add(r);
+        }
         add(List("quests", Txt("$CM_HdrRunning"), Txt("$CM_QuestWarning"), quests, { Txt("$CM_CompleteObjectives") },
             [](const std::string&) {
                 std::vector<se::Entry> out;

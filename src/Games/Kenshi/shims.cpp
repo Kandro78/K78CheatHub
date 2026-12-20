@@ -133,12 +133,12 @@ static const Toggle TOGGLES[] = {
     { "instantResearch", &g_instantResearch }, { "freeResearch", &g_freeResearch }, { "freeConstruction", &g_freeConstruction },
     { "freePower", &g_freePower }, { "npcBeasts", &g_npcBeasts }, { "npcWeaklings", &g_npcWeaklings },
     { "npcInvincible", &g_npcInvincible }, { "npcFast", &g_npcFast }, { "npcStrong", &g_npcStrong },
-    { "chaos", &g_chaos }, { "raids", &g_raids },
+    { "chaos", &g_chaos }, { "raids", &g_raids }, { "freezeTime", &g_freezeTime },
 };
 
 struct Mult { const char* id; Multiplier* m; };
 static const Mult MULTS[] = {
-    { "moveSpeed", &g_speedMult }, { "damage", &g_damageMult }, { "xp", &g_xpMult },
+    { "moveSpeed", &g_speedMult }, { "damage", &g_damageMult }, { "damageTaken", &g_damageTakenMult }, { "xp", &g_xpMult },
     { "buildSpeed", &g_buildMult }, { "productionSpeed", &g_productionMult }, { "researchSpeed", &g_researchMult },
     { "gameSpeed", &g_gameSpeed },
     { "bleeding", &g_rules[0].m }, { "bloodRecovery", &g_rules[1].m }, { "woundHealing", &g_rules[2].m },
@@ -377,6 +377,34 @@ static std::string Act(const std::string& id, int verb, const char* args, const 
         f->relations->setRelation(me, v);
         return f->getName() + ": " + Num(v);
     }
+    if (id == "research")
+    {
+        NeedFaction();
+        GameData* tech = NeedData(key);
+        if (!LearnResearch(tech)) throw Bad("already known, or it needs another research first");
+        return "Learned " + tech->name;
+    }
+    if (id == "presets") // the mod's ApplyPreset, row by row through the same side effects as a single row
+    {
+        int p = key.empty() ? -1 : atoi(key.c_str());
+        if (p < 0 || p >= PRESET_COUNT) throw Bad("pick a preset first");
+        for (int i = 0; i < BALANCE_COUNT; ++i)
+            SetMultiplier(BALANCE[i], PRESETS[p].v[i]);
+        return std::string("Preset: ") + PRESETS[p].name;
+    }
+    if (id == "spots")
+    {
+        int n = key.empty() ? 0 : atoi(key.c_str());
+        if (n < 1 || n > SPOT_COUNT) throw Bad("pick a spot first");
+        if (verb == 0)
+        {
+            if (!SaveSpot(n)) throw Bad("load a save first");
+            return "Spot " + Int(n) + " saved";
+        }
+        int moved = GoToSpot(n);
+        if (!moved) throw Bad("spot " + Int(n) + " is empty");
+        return "Moved to spot " + Int(n) + ": " + Int(moved);
+    }
     if (id == "travel")
     {
         if (key.empty()) throw Bad("pick a town first");
@@ -445,6 +473,27 @@ static bool Entries(const std::string& id, std::string& out)
             if (s != STAT_HIVEMEDIC) // unused skill the game also names "Vet"
                 Line(out, Int(s), CharStats::getStatName((StatsEnumerated)s) + "  " +
                     (c ? Num(c->getStats()->getStat((StatsEnumerated)s, true)) : "x" + Num(g_skillXp[s].value())));
+        return true;
+    }
+    if (id == "research")
+    {
+        const itemType types[] = { RESEARCH };
+        Records(out, types, 1, NULL);
+        return true;
+    }
+    if (id == "presets")
+    {
+        for (int p = 0; p < PRESET_COUNT; ++p)
+            Line(out, Int(p), PRESETS[p].name);
+        return true;
+    }
+    if (id == "spots")
+    {
+        for (int n = 1; n <= SPOT_COUNT; ++n)
+        {
+            Ogre::Vector3 pos;
+            Line(out, Int(n), "Spot " + Int(n) + (ReadSpot(n, pos) ? "" : "  (empty)"));
+        }
         return true;
     }
     if (id == "factions")

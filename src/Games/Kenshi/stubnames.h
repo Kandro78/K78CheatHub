@@ -78,3 +78,5 @@
 #pragma comment(linker, "/alternatename:?getBestItemWithLowestCharges@Inventory@@QEBAPEAVItem@@PEAVGameData@@@Z=kt_f76")
 #pragma comment(linker, "/alternatename:?getRootObject@hand@@QEBAPEAVRootObject@@XZ=kt_f77")
 #pragma comment(linker, "/alternatename:?drainMedkit@MedicalSystem@@QEBAXMPEAVItem@@M@Z=kt_f78")
+#pragma comment(linker, "/alternatename:?applyDamage@MedicalSystem@@QEAAXPEAVHealthPartStatus@1@AEBVDamages@@_N2AEBVVector3@Ogre@@@Z=kt_f79")
+#pragma comment(linker, "/alternatename:?stopCharactersMovement@PlayerInterface@@QEAAXXZ=kt_f80")
