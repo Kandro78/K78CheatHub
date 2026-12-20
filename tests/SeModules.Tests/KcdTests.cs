@@ -29,7 +29,15 @@ public class KcdTests
         var rows = Rows(Out, "KCD.Module.Test.dll");
         // the hello's full rows per game: each a part of the both-games table above
         foreach (var (game, n) in new[] { ("Kingdom Come Deliverance", 1), ("Kingdom Come Deliverance II", 2) })
-            Assert.Subset(rows.Select(r => r.Id).ToHashSet(), KcdCheats(game, n, Out, "KCD.Module.Test.dll").Select(c => c.Id).ToHashSet());
+        {
+            var cheats = KcdCheats(game, n, Out, "KCD.Module.Test.dll");
+            Assert.Subset(rows.Select(r => r.Id).ToHashSet(), cheats.Select(c => c.Id).ToHashSet());
+            var weather = Assert.Single(cheats, c => c.Id == "kcd.weather");
+            Assert.Equal("World", weather.Group);
+            Assert.Equal(Trainer.Core.CheatKind.Action, weather.Kind);
+            Assert.Equal(new[] { "Auto", "Rain", "Clear" }, weather.Verbs);
+            Assert.DoesNotContain("KCD2 only", weather.Tip);
+        }
         Assert.Equal(Expected.Select(e => ("kcd." + e.id, e.kind, e.tab)), rows.Select(r => (r.Id, r.Kind, r.Tab)));
         Assert.DoesNotContain(rows, r => r.Label == "");
     }
@@ -38,14 +46,12 @@ public class KcdTests
     [DllImport("lua51", CallingConvention = CallingConvention.Cdecl)] static extern int luaL_loadbuffer(IntPtr L, byte[] buf, nuint size, string name);
     [DllImport("lua51", CallingConvention = CallingConvention.Cdecl)] static extern IntPtr lua_tolstring(IntPtr L, int index, IntPtr len);
     [DllImport("lua51", CallingConvention = CallingConvention.Cdecl)] static extern void lua_settop(IntPtr L, int index);
+    [DllImport("lua51", CallingConvention = CallingConvention.Cdecl)] static extern void luaL_openlibs(IntPtr L);
+    [DllImport("lua51", CallingConvention = CallingConvention.Cdecl)] static extern int lua_pcall(IntPtr L, int args, int results, int err);
+    [DllImport("lua51", CallingConvention = CallingConvention.Cdecl)] static extern void lua_close(IntPtr L);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int LuaFn(int game, byte[] buf, int n);
 
-    // Every chunk the rows run in either game compiles as Lua 5.1 (the games' Lua; the KCD1 Cheat Menu's tool DLL, x64).
-    // Only compiled, never run: what the chunks do is checked in the games.
-    [Theory]
-    [InlineData(1, 30)]
-    [InlineData(2, 50)]
-    public void Kcd_EveryChunkCompiles(int game, int atLeast)
+    static string[] Chunks(int game)
     {
         var dir = Scratch.Dir("kcdlua-");
         File.Copy(Path.Combine(Out, "KCD.Module.Test.dll"), Path.Combine(dir, "KCD.Module.Test.dll"));
@@ -53,17 +59,67 @@ public class KcdTests
         var buf = new byte[8 << 20];
         int len = fn(game, buf, buf.Length);
         Assert.True(len > 0, "se_test_lua returned " + len);
-        var chunks = System.Text.Encoding.UTF8.GetString(buf, 0, len).Split("\n--K78--\n", StringSplitOptions.RemoveEmptyEntries);
-        Assert.True(chunks.Length >= atLeast, chunks.Length + " chunks");
         NativeLibrary.Load(Path.GetFullPath(Path.Combine(Root, @"..\KCD1 Mod Sources\CheatMenu\tools\lua51.dll")));
+        return System.Text.Encoding.UTF8.GetString(buf, 0, len).Split("\n--K78--\n", StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    static void CheckLua(IntPtr L, string chunk, bool run = false)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(chunk);
+        int rc = luaL_loadbuffer(L, bytes, (nuint)bytes.Length, "k78");
+        if (rc == 0 && run) rc = lua_pcall(L, 0, 0, 0);
+        Assert.True(rc == 0, rc == 0 ? "" : Marshal.PtrToStringUTF8(lua_tolstring(L, -1, IntPtr.Zero)) + "\n" + chunk[^Math.Min(400, chunk.Length)..]);
+        lua_settop(L, 0);
+    }
+
+    [Theory]
+    [InlineData(1, 30)]
+    [InlineData(2, 50)]
+    public void Kcd_EveryChunkCompiles(int game, int atLeast)
+    {
+        var chunks = Chunks(game);
+        Assert.True(chunks.Length >= atLeast, chunks.Length + " chunks");
         var L = luaL_newstate();
-        foreach (var c in chunks)
+        try { foreach (var c in chunks) CheckLua(L, c); }
+        finally { lua_close(L); }
+    }
+
+    [Fact]
+    public void Kcd1_WeatherRestoresTheCurrentQuestAndForgetsThePreviousSave()
+    {
+        // Use the three actual button chunks, in verb order, in one Lua state.
+        var weather = Chunks(1).Where(c => c.Contains("\nreturn K.weather(")).ToArray();
+        Assert.Equal(3, weather.Length);
+        var L = luaL_newstate();
+        void Run(string code) => CheckLua(L, code, true);
+        try
         {
-            var bytes = System.Text.Encoding.UTF8.GetBytes(c);
-            int rc = luaL_loadbuffer(L, bytes, (nuint)bytes.Length, "k78");
-            Assert.True(rc == 0, rc == 0 ? "" : Marshal.PtrToStringUTF8(lua_tolstring(L, -1, IntPtr.Zero)) + "\n" + c[^Math.Min(400, c.Length)..]);
-            lua_settop(L, 0);
+            luaL_openlibs(L);
+            Run("""
+                value, updates = 0.9, 0
+                System = {
+                  GetCVar = function(k) assert(k == 'wh_env_RainIntensityOverride') return tostring(value) end,
+                  SetCVar = function(k,v) assert(k == 'wh_env_RainIntensityOverride') value = v end,
+                  ExecuteCommand = function(s) assert(s:match('^k78ret 1'),s) end
+                }
+                EnvironmentModule = { ForceImmediateWeatherUpdate = function() updates = updates + 1 end }
+                UIAction = { RegisterEventSystemListener = function(obj,system,event,method)
+                  assert(not loaded and system == 'System' and event == 'OnQuickLoadingComplete')
+                  loaded = function() obj[method](obj) end
+                end }
+                """);
+            Run(weather[0]); Run("assert(value == 0.9 and updates == 0)");
+            Run(weather[1]); Run("assert(value > 0.99 and value < 1 and updates == 1)");
+            Run(weather[1]); Run("assert(updates == 1) value = 1"); // Skalitz takes over
+            Run(weather[2]); Run("assert(value == 0)");
+            Run(weather[0]); Run("assert(value == 1)");
+            Run(weather[2]); Run("value = 0.3"); // quest changes while Clear is active
+            Run(weather[2]); Run("assert(value == 0)");
+            Run(weather[0]); Run("assert(value == 0.3)");
+            Run(weather[2]); Run("loaded()");
+            Run(weather[0]); Run("assert(value == -1)");
         }
+        finally { lua_close(L); }
     }
 
     [Fact]

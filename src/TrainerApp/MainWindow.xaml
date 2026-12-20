@@ -91,91 +91,84 @@
         </DockPanel>
       </Border>
 
-      <!-- Header: a floating glass pill with the game, its connection chip and the window's actions. Cthulhu looks over it
-           and holds its edge; his eyes light up while a game is connected (SetStatus). Low windows leave him out (FitHeader). -->
-      <Grid DockPanel.Dock="Top">
-        <Border x:Name="HeaderBar" Margin="16,96,16,4" CornerRadius="30" Background="{StaticResource GlassDeep}"
-                BorderBrush="{StaticResource GlassLine}" BorderThickness="1" Padding="22,28,14,12">
-          <StackPanel>
-            <local:SplitRow>
-              <!-- One text, so the version follows the title's last word when a long name wraps. -->
-              <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"><Run x:Name="GameTitle" FontFamily="{StaticResource HeadFont}" FontSize="23" FontWeight="SemiBold" Foreground="{StaticResource TitleText}"/><Run Text="&#160;&#160;"/><Run x:Name="VersionText" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Dim}"/></TextBlock>
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <!-- Shown only when GitHub has a newer release (UpdateCheck); opens its page in the browser. -->
-                <Button x:Name="UpdateButton" Style="{StaticResource Action}" Height="36" Margin="0,0,18,0" Visibility="Collapsed" Click="Update_Click"/>
-                <!-- BepInEx games only: deletes the hub's plugin folder from the game (the game must be closed). -->
-                <Button x:Name="RemoveButton" Content="Remove plugin" Height="36" Margin="0,0,8,0" Visibility="Collapsed" Click="Remove_Click"
-                        ToolTip="Delete the hub's plugin from this game's BepInEx\plugins folder. BepInEx and your other mods stay."/>
-                <Button x:Name="ConnectButton" Content="Connect" Height="36" Margin="0,0,8,0" Click="Connect_Click"/>
-                <Button x:Name="PlayButton" Style="{StaticResource Primary}" Click="Play_Click">
-                  <StackPanel Orientation="Horizontal">
-                    <Path Data="M0,0 L9,5.5 L0,11 Z" Fill="{StaticResource OnAccent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="Play"/>
-                  </StackPanel>
-                </Button>
-              </StackPanel>
-            </local:SplitRow>
-            <local:SplitRow Margin="0,8,0,0">
-              <!-- Connection chip: dot colour = grey off, amber waiting/paused, green active -->
-              <Border HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0" CornerRadius="12" Background="{StaticResource Chip}"
-                      BorderBrush="{StaticResource GlassLine}" BorderThickness="1" Padding="10,3,12,4">
-                <DockPanel>
-                  <Grid VerticalAlignment="Top" Margin="0,5,8,0">
-                    <!-- While cheats are active a ring pings out of the dot (the reference's "now live" chip); SetStatus shows it. -->
-                    <Ellipse x:Name="StatusPing" Width="7" Height="7" Fill="{Binding Fill, ElementName=StatusDot}" Visibility="Collapsed"
-                             RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-                      <Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform>
-                      <Ellipse.Style>
-                        <Style TargetType="Ellipse">
-                          <Setter Property="Opacity" Value="0"/>
-                          <Style.Triggers>
-                            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True">
-                              <DataTrigger.EnterActions>
-                                <BeginStoryboard>
-                                  <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="30">
-                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.75" To="0" Duration="0:0:1"/>
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1" To="2.2" Duration="0:0:1"/>
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1" To="2.2" Duration="0:0:1"/>
-                                  </Storyboard>
-                                </BeginStoryboard>
-                              </DataTrigger.EnterActions>
-                            </DataTrigger>
-                          </Style.Triggers>
-                        </Style>
-                      </Ellipse.Style>
-                    </Ellipse>
-                    <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource Dim}"/>
-                  </Grid>
-                  <TextBlock x:Name="Status" Foreground="{StaticResource Soft}" FontSize="12" TextWrapping="Wrap"/>
-                </DockPanel>
-              </Border>
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <!-- Ko-fi's own dark "Support me on Ko-fi" button (brand assets, 2x PNG); slightly dimmed until hovered. Opens the browser, never a pop-up. -->
-                <Button Click="Support_Click" Cursor="Hand" Margin="0,0,18,0" VerticalAlignment="Center" Focusable="True"
-                        ToolTip="Like the hub? Support my work on Ko-fi (opens ko-fi.com/kandro78 in your browser)."
-                        AutomationProperties.Name="Support me on Ko-fi">
-                  <Button.Template>
-                    <ControlTemplate TargetType="Button">
-                      <Image x:Name="Img" Source="Images/kofi-support-dark.png" Height="30" Opacity="0.8" RenderOptions.BitmapScalingMode="HighQuality"/>
-                      <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Img" Property="Opacity" Value="1"/></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Img" Property="Opacity" Value="1"/></Trigger>
-                      </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                  </Button.Template>
-                </Button>
-                <CheckBox x:Name="SoundCheck" Content="Sound" Margin="0,0,14,0" Click="Sound_Click"
-                          ToolTip="Play a short tone when a cheat switch turns on or off."/>
-                <CheckBox x:Name="AutoConnect" Content="Auto-connect" Margin="0,0,6,0" Click="AutoConnect_Click"/>
-              </StackPanel>
-            </local:SplitRow>
-          </StackPanel>
-        </Border>
-        <Grid x:Name="Cthulhu" Width="250" Margin="0,6,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
-          <Image Source="Images/cthulhu-peek.png" RenderOptions.BitmapScalingMode="HighQuality"/>
-          <Image x:Name="CthulhuLit" Source="Images/cthulhu-peek-lit.png" Opacity="0" RenderOptions.BitmapScalingMode="HighQuality"/>
-        </Grid>
-      </Grid>
+      <!-- Game title, connection status and controls -->
+      <Border DockPanel.Dock="Top" Margin="16,14,16,4" CornerRadius="30" Background="{StaticResource GlassDeep}"
+              BorderBrush="{StaticResource GlassLine}" BorderThickness="1" Padding="22,12,14,12">
+        <StackPanel>
+          <local:SplitRow>
+            <!-- One text, so the version follows the title's last word when a long name wraps. -->
+            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"><Run x:Name="GameTitle" FontFamily="{StaticResource HeadFont}" FontSize="23" FontWeight="SemiBold" Foreground="{StaticResource TitleText}"/><Run Text="&#160;&#160;"/><Run x:Name="VersionText" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Dim}"/></TextBlock>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <!-- Shown only when GitHub has a newer release (UpdateCheck); opens its page in the browser. -->
+              <Button x:Name="UpdateButton" Style="{StaticResource Action}" Height="36" Margin="0,0,18,0" Visibility="Collapsed" Click="Update_Click"/>
+              <!-- BepInEx games only: deletes the hub's plugin folder from the game (the game must be closed). -->
+              <Button x:Name="RemoveButton" Content="Remove plugin" Height="36" Margin="0,0,8,0" Visibility="Collapsed" Click="Remove_Click"
+                      ToolTip="Delete the hub's plugin from this game's BepInEx\plugins folder. BepInEx and your other mods stay."/>
+              <Button x:Name="ConnectButton" Content="Connect" Height="36" Margin="0,0,8,0" Click="Connect_Click"/>
+              <Button x:Name="PlayButton" Style="{StaticResource Primary}" Click="Play_Click">
+                <StackPanel Orientation="Horizontal">
+                  <Path Data="M0,0 L9,5.5 L0,11 Z" Fill="{StaticResource OnAccent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Text="Play"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </local:SplitRow>
+          <local:SplitRow Margin="0,8,0,0">
+            <!-- Connection chip: dot colour = grey off, amber waiting/paused, green active -->
+            <Border HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0" CornerRadius="12" Background="{StaticResource Chip}"
+                    BorderBrush="{StaticResource GlassLine}" BorderThickness="1" Padding="10,3,12,4">
+              <DockPanel>
+                <Grid VerticalAlignment="Top" Margin="0,5,8,0">
+                  <!-- While cheats are active a ring pings out of the dot (the reference's "now live" chip); SetStatus shows it. -->
+                  <Ellipse x:Name="StatusPing" Width="7" Height="7" Fill="{Binding Fill, ElementName=StatusDot}" Visibility="Collapsed"
+                           RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                    <Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform>
+                    <Ellipse.Style>
+                      <Style TargetType="Ellipse">
+                        <Setter Property="Opacity" Value="0"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True">
+                            <DataTrigger.EnterActions>
+                              <BeginStoryboard>
+                                <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="30">
+                                  <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.75" To="0" Duration="0:0:1"/>
+                                  <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1" To="2.2" Duration="0:0:1"/>
+                                  <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1" To="2.2" Duration="0:0:1"/>
+                                </Storyboard>
+                              </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Ellipse.Style>
+                  </Ellipse>
+                  <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource Dim}"/>
+                </Grid>
+                <TextBlock x:Name="Status" Foreground="{StaticResource Soft}" FontSize="12" TextWrapping="Wrap"/>
+              </DockPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <!-- Ko-fi's own dark "Support me on Ko-fi" button (brand assets, 2x PNG); slightly dimmed until hovered. Opens the browser, never a pop-up. -->
+              <Button Click="Support_Click" Cursor="Hand" Margin="0,0,18,0" VerticalAlignment="Center" Focusable="True"
+                      ToolTip="Like the hub? Support my work on Ko-fi (opens ko-fi.com/kandro78 in your browser)."
+                      AutomationProperties.Name="Support me on Ko-fi">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Image x:Name="Img" Source="Images/kofi-support-dark.png" Height="30" Opacity="0.8" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Img" Property="Opacity" Value="1"/></Trigger>
+                      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Img" Property="Opacity" Value="1"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+              <CheckBox x:Name="SoundCheck" Content="Sound" Margin="0,0,14,0" Click="Sound_Click"
+                        ToolTip="Play a short tone when a cheat switch turns on or off."/>
+              <CheckBox x:Name="AutoConnect" Content="Auto-connect" Margin="0,0,6,0" Click="AutoConnect_Click"/>
+            </StackPanel>
+          </local:SplitRow>
+        </StackPanel>
+      </Border>
 
       <!-- What the last action did, or what went wrong; hidden while empty -->
       <Border x:Name="Toast" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="16,8,16,16" Padding="16,9,18,9"

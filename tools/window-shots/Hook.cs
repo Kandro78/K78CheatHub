@@ -37,7 +37,7 @@ static class Shots
     static void Idle() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
     static string Env(string name) => Environment.GetEnvironmentVariable(name) ?? "";
 
-    public static async void Run()
+    public static void Run()
     {
         try
         {
@@ -46,14 +46,14 @@ static class Shots
             L = w.GetType().Assembly.GetType("TrainerApp.L");
             games = (ListBox)w.FindName("GameList");
             foreach (var code in Env("CHECK").Split(',', StringSplitOptions.RemoveEmptyEntries)) Check(code);
-            foreach (var spec in Env("SHOTS").Split(';', StringSplitOptions.RemoveEmptyEntries)) await Shot(spec.Split('|'));
+            foreach (var spec in Env("SHOTS").Split(';', StringSplitOptions.RemoveEmptyEntries)) Shot(spec.Split('|'));
         }
         catch (Exception ex) { File.WriteAllText(Path.Combine(Out, "error.txt"), ex.ToString()); }
         Application.Current.Shutdown();
     }
 
     // game | on/off | language of the cheat rows | width | height [| width to build at first, then resize to width]
-    static async Task Shot(string[] p)
+    static void Shot(string[] p)
     {
         Language(p[2]);
         (w.Width, w.Height) = (double.Parse(p.Length > 5 ? p[5] : p[3]), double.Parse(p[4]));
@@ -73,8 +73,9 @@ static class Shots
         else Call("SetStatus", "Not running.", "Dim", true);
         Idle();
         if (p.Length > 5) { w.Width = double.Parse(p[3]); Idle(); } // rows re-fit to the new width without a rebuild (FitRows)
-        await Task.Delay(700); // the eyes fade in
-        var picture = new RenderTargetBitmap((int)(w.ActualWidth * 1.5), (int)(w.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
+        // WPF draws the client area. The window dimensions also include the title bar and frame.
+        var area = (FrameworkElement)w.Content;
+        var picture = new RenderTargetBitmap((int)(area.ActualWidth * 1.5), (int)(area.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
         picture.Render(w);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));

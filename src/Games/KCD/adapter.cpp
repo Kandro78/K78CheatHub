@@ -167,13 +167,22 @@ namespace
         "if not (player and player.soul) or (Game.IsLoadingEngineSaveGame and Game.IsLoadingEngineSaveGame()) then return 'no' end\n"
         "local p, c = player:GetWorldPos(), System.GetViewCameraPos()\n"
         "local d = math.floor(math.sqrt((p.x - c.x)^2 + (p.y - c.y)^2 + (p.z - c.z)^2))\n"
+        "if d < 50 and not K2 and K78_Rain and K78_Rain.target then pcall(K78_Rain.apply, K78_Rain, K78_Rain.target) end\n"
         "return (d < 50 and 'yes ' or 'far ') .. d";
-    int sinceCheck = 1000;
+    constexpr int worldInterval = 60;
+    int sinceCheck = worldInterval;
     bool inWorld = false;
     void CheckWorld()
     {
-        if (!se::Connected()) { sinceCheck = 1000; return; }
-        if (++sinceCheck < 60) return;
+        if (!se::Connected())
+        {
+            // Action buttons have no toggle-off callback. Release our override once on disconnect.
+            if (sinceCheck != worldInterval && T == &KCD1)
+                Lua("if K78_Rain and K78_Rain.target then K78_Rain:apply(nil) end");
+            sinceCheck = worldInterval;
+            return;
+        }
+        if (++sinceCheck < worldInterval) return;
         sinceCheck = 0;
         auto a = Lua(IN_WORLD);
         bool now = a.ok && a.text.rfind("yes", 0) == 0;
@@ -412,9 +421,9 @@ namespace
             "if K2 then if K78_RATIO then Calendar.SetWorldTimeRatio(K78_RATIO) K78_RATIO = nil end return end\n"
             "if #(player.WorldTimePausedReasons or {}) == 0 then Calendar.SetWorldTimePaused(false) end", // not while the game holds a pause of its own
             "The world clock stands still; you and everyone else keep moving."));
-        if (k2)
-            rows.push_back(Buttons("kcd.weather", "Weather", "World", { { "Auto", "return K.weather(0)" }, { "Rain", "return K.weather(1)" }, { "Clear", "return K.weather(2)" } },
-                "KCD2 only. Rain and Clear hold until you press Auto."));
+        rows.push_back(Buttons("kcd.weather", "Weather", "World", { { "Auto", "return K.weather(0)" }, { "Rain", "return K.weather(1)" }, { "Clear", "return K.weather(2)" } },
+            Is1() ? "Clear stops rain but clouds can stay. Auto restores the game's weather." :
+                    "Rain and Clear hold until you press Auto."));
         rows.push_back(Buttons("kcd.pos", "Where am I?", "World", {
             { "Show", "local p = player:GetWorldPos() return string.format('x %.0f, y %.0f, z %.0f', p.x, p.y, p.z)" } }, "Your world position."));
         rows.push_back(Act("kcd.teleport", "Teleport to position", "World", "X=x;Y=y", [](double, auto& f) {

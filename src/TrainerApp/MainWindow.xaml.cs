@@ -122,7 +122,6 @@ public partial class MainWindow : Window
         // The sidebar needs room; on narrow windows the list keeps the whole width.
         SizeChanged += (_, _) => GroupNav.Visibility = ActualWidth - (GameListPanel.Visibility == Visibility.Visible ? GameListPanel.Width : 0) < 700
             ? Visibility.Collapsed : Visibility.Visible;
-        SizeChanged += (_, _) => FitHeader();
         CheatPanel.SizeChanged += (_, e) => { if (e.WidthChanged) FitRows(); };
         toastTimer.Tick += (_, _) => Note("");
         Loaded += async (_, _) =>
@@ -133,15 +132,6 @@ public partial class MainWindow : Window
             UpdateButton.ToolTip = L.T("A newer Cheat Hub is out. Opens its GitHub release page in your browser.");
             UpdateButton.Tag = u.Url;
         };
-    }
-
-    // Cthulhu takes about two rows of height: a low window keeps them for the cheats.
-    void FitHeader()
-    {
-        bool room = ActualHeight >= 700;
-        Cthulhu.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
-        HeaderBar.Margin = new Thickness(16, room ? 96 : 14, 16, 4);
-        HeaderBar.Padding = new Thickness(22, room ? 28 : 12, 14, 12); // 28: his tentacles hang over the edge
     }
 
     // The window's texts are set when it is built, so a new language shows after a restart (said in that language).
@@ -464,7 +454,6 @@ public partial class MainWindow : Window
         StatusDot.Fill = (Brush)FindResource(tone);
         StatusPing.Visibility = tone == "Good" ? Visibility.Visible : Visibility.Collapsed;
         ConnectButton.Content = L.T(conn == null ? "Connect" : "Disconnect");
-        CthulhuLit.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(conn == null ? 0 : 1, TimeSpan.FromMilliseconds(400)));
         PlayButton.Style = (Style)FindResource(idle ? "Primary" : typeof(Button));
         ConnectButton.IsEnabled = !connecting;
         PushRemoteSnapshot();

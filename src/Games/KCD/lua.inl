@@ -381,8 +381,33 @@ function K.style(hair)
   Barber:Destroy(b)
   return string.format(hair and 'Hairstyle %d of %d.' or 'Beard %d of %d.', i, #list)
 end
--- KCD2 weather: 0 auto, 1 rain, 2 clear (the cvars the game's DebugUtils.RainOn/RainOff use, plus the rain override)
+-- 0 Auto, 1 Rain, 2 Clear. KCD1 quests change the rain override themselves.
 function K.weather(v)
+  if not K2 then
+    if not K78_Rain then
+      local rain = {}
+      function rain:onLoad() self.previous = nil end
+      function rain:apply(target)
+        local key = 'wh_env_RainIntensityOverride'
+        local current = tonumber(System.GetCVar(key))
+        if not current then error('Rain override unavailable.') end
+        if not self.target or math.abs(current - self.target) > 0.0001 then self.previous = current end
+        local value = target or self.previous or -1
+        if math.abs(current - value) > 0.0001 then
+          System.SetCVar(key, value)
+          EnvironmentModule.ForceImmediateWeatherUpdate()
+        end
+        self.target = target
+        if not target then self.previous = nil end
+      end
+      UIAction.RegisterEventSystemListener(rain, 'System', 'OnQuickLoadingComplete', 'onLoad')
+      K78_Rain = rain
+    end
+    -- Distinguish our rain from the exact 1 set by the Skalitz and Talmberg storms.
+    K78_Rain:apply(v == 1 and 0.999 or v == 2 and 0 or nil)
+    return v == 1 and 'Rain.' or v == 2 and 'Rain stopped.' or 'Weather back to automatic.'
+  end
+  -- KCD2 also needs the cvars used by DebugUtils.RainOn/RainOff.
   if K78_RAIN_TH == nil then
     local _, th = pcall(System.GetCVar, 'wh_env_rainthreshold')
     K78_RAIN_TH = th ~= nil and th ~= '' and tostring(th) or '1'
