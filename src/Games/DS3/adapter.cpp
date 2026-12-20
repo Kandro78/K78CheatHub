@@ -1,5 +1,5 @@
 // DS3.Module.dll: Dark Souls III 1.15.2 and 1.15.0 (Steam, DarkSoulsIII.exe, x64) rows on SeHost, injected after the game started;
-// no mod installed. Compiles the DS3 Cheat Menu's CheatMenu.cpp with TRAINER and serves its 2.0.0 cheats as hub rows.
+// no mod installed. Play requests offline startup. A normal Connect leaves the game's login options alone.
 #include "host.h"
 #include "CheatMenu.cpp"
 #include <d3d11.h>
@@ -532,9 +532,18 @@ namespace
         return InGame() ? "Running" : "Main menu or loading";
     }
 
-    DWORD WINAPI OnlineWatch(LPVOID)
+    DWORD WINAPI OnlineWatch(LPVOID offlineReady)
     {
-        while (!OnlineNow()) Sleep(3000);
+        while (!OnlineNow()) {
+            if (offlineReady && SafeOffline()) {
+                se::Log("DS3 Play: game reports Offline");
+                SetEvent(offlineReady);
+                CloseHandle(offlineReady);
+                offlineReady = nullptr;
+            }
+            Sleep(offlineReady ? 200 : 3000);
+        }
+        if (offlineReady) CloseHandle(offlineReady);
         InterlockedExchange(&g_online, 1);
         CheatsOff();
         Log("online: cheats off until the game exits");
@@ -606,7 +615,8 @@ se::Game DS3Make()
         static LONG wasOnline;
         if (g_online != wasOnline) { wasOnline = g_online; if (wasOnline) CheatsOff(); }
         FrameSessionTick();
-        if (!g_online && s == "Running") {
+        // Play can start the module before the user chooses Connect. Leave saved pins alone until then.
+        if (se::Connected() && !g_online && s == "Running") {
             PinTick();
             static int f;
             if (++f % 10 == 0) { Reapply(); if (g_fogBoss) PassFog(); }
@@ -628,9 +638,22 @@ extern "C" __declspec(dllexport) int __cdecl trainer_start(const char* pipeName)
         { se::Log("refused: the DS3 Cheat Menu is loaded (" + m + "): use its F8 menu, or remove it to use the hub"); return 2; }
         if (!g_log) g_log = _fsopen((se::ModuleDir() + "\\DS3.Module.cheats.log").c_str(), "w", _SH_DENYNO);
         if (!(g_baseA = ScanStatic(kBaseAPat)) || !(g_wcm = ScanStatic(kWcmPat))) { se::Log("refused: GameDataMan or WorldChrMan pattern not found"); return 2; }
-        InitNative();
-        if (!g_nativeOk) { se::Log("refused: game functions differ from 1.15.2 and 1.15.0 (another hook or another build)"); return 2; }
-        CloseHandle(CreateThread(nullptr, 0, OnlineWatch, nullptr, 0, nullptr));
+        // This per-process request exists only during a fresh DS3 launch from the Hub.
+        std::wstring request = L"Local\\K78.DS3.Play." + std::to_wstring(GetCurrentProcessId());
+        HANDLE offlineReady = OpenEventW(EVENT_MODIFY_STATE, FALSE, request.c_str());
+        InitNative(offlineReady != nullptr);
+        if (!g_nativeOk) {
+            if (offlineReady) CloseHandle(offlineReady);
+            se::Log("refused: DS3 menu or login checks differ from 1.15.2 and 1.15.0 (another hook or another build)");
+            return 2;
+        }
+        HANDLE watcher = CreateThread(nullptr, 0, OnlineWatch, offlineReady, 0, nullptr);
+        if (!watcher) {
+            if (offlineReady) CloseHandle(offlineReady);
+            se::Log("refused: DS3 online guard did not start");
+            return 2;
+        }
+        CloseHandle(watcher);
 #ifdef SE_TEST
         se::Log(achblock::Install());
 #endif

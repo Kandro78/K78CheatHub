@@ -103,8 +103,8 @@ static class Games
         new("Dragon Age Origins", "DAOrigins", 47810, "DAO.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BioWare", "Dragon Age", "Characters") },
             injectAfterSeconds: 10, method: "trainer_start", title: "Dragon Age: Origins"),
-        // DarkSoulsIII.exe 1.15.2 (x64): the DS3 Cheat Menu's own cheats (CheatMenu.cpp with TRAINER) on a Present hook; refused
-        // while the mod itself is loaded. Every cheat goes off for good once the game goes online (UDP socket or server connection).
+        // Play starts the 1.15.2/1.15.0 module at the first window for offline login. This delay is for the regular
+        // connection only. A standalone Cheat Menu is refused. DS3's own online flag disables cheats for the session.
         new("Dark Souls III", "DarkSoulsIII", 374320, "DS3.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarkSoulsIII") },
             injectAfterSeconds: 10, method: "trainer_start"),

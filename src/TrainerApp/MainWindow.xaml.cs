@@ -32,7 +32,7 @@ public partial class MainWindow : Window
     string statusTone = "Dim";
     bool toastError;
     int connectedPid, attemptedPid;
-    bool connecting, updating, offlineView;
+    bool connecting, updating, offlineView, launchingDs3;
     bool summoned;
     IntPtr prevForeground;
     StackPanel? pinnedRowsPanel;
@@ -346,7 +346,7 @@ public partial class MainWindow : Window
             }
             Disconnect(); // the connected game exited (G1R's slot route has no pipe to notice it)
         }
-        if (connecting) { Fast(false); return; }
+        if (connecting || launchingDs3) { Fast(false); return; }
         using var p = Running();
         if (p == null)
         {
@@ -455,13 +455,17 @@ public partial class MainWindow : Window
         StatusPing.Visibility = tone == "Good" ? Visibility.Visible : Visibility.Collapsed;
         ConnectButton.Content = L.T(conn == null ? "Connect" : "Disconnect");
         PlayButton.Style = (Style)FindResource(idle ? "Primary" : typeof(Button));
-        ConnectButton.IsEnabled = !connecting;
+        ConnectButton.IsEnabled = !connecting && (!launchingDs3 || conn != null);
         PushRemoteSnapshot();
     }
 
     async void Play_Click(object sender, RoutedEventArgs e)
+        => await PlayAsync(launch => Process.Start(launch)?.Dispose());
+
+    internal async Task PlayAsync(Action<ProcessStartInfo> start)
     {
-        if (game.LaunchUri == null) { Note(game.LaunchNote!); return; }
+        var target = game; // backup is asynchronous and the selection may change
+        if (target.LaunchUri == null) { Note(target.LaunchNote!); return; }
         // A running game holds the plugin's DLLs and save files: back up saves and update any BepInEx plugin BEFORE launch.
         using var running = Running();
         if (running == null)
@@ -477,14 +481,49 @@ public partial class MainWindow : Window
             try
             {
                 var root = BackupsRoot();
-                var target = game;
                 await Task.Run(() => Backup.Run(target, root));
                 if (conn == null && !connecting && game == target) ShowOffline(game);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note(L.T("Save backup failed:") + " " + ex.Message); }
             finally { PlayButton.IsEnabled = true; }
         }
-        Process.Start(new ProcessStartInfo(game.LaunchUri) { UseShellExecute = true });
+        var launch = new ProcessStartInfo(target.LaunchUri) { UseShellExecute = true };
+        if (target.Name != "Dark Souls III" || running != null || IsRunning(target))
+        {
+            start(launch);
+            return;
+        }
+
+        // Reserve this startup for Play before the watcher can initiate a normal connection.
+        launchingDs3 = true;
+        PlayButton.IsEnabled = false;
+        if (conn == null) SetStatus(L.T("Starting DS3 offline..."), "Wait");
+        bool confirmed = false;
+        try
+        {
+            var launched = DateTime.Now;
+            start(launch);
+            confirmed = await Connector.PrepareDs3OfflineAsync(launched);
+            if (!confirmed)
+                Note(L.T("DS3 offline mode was not confirmed. Check the title screen before playing."));
+        }
+        catch (Exception ex)
+        {
+            Note(L.T("DS3 offline mode was not confirmed. Check the title screen before playing.") + " " + ex.Message);
+        }
+        finally
+        {
+            // Do not let auto-connect clear an offline failure warning or apply remembered toggles.
+            if (!confirmed)
+            {
+                using var failed = Find(target);
+                if (failed != null) attemptedPid = failed.Id;
+            }
+            launchingDs3 = false;
+            PlayButton.IsEnabled = true;
+            ConnectButton.IsEnabled = !connecting;
+            Watch(tick: false);
+        }
     }
 
     void Connect_Click(object sender, RoutedEventArgs e)
@@ -493,7 +532,7 @@ public partial class MainWindow : Window
         if (conn != null) { Disconnect(); return; }
         using var p = Running();
         if (p == null) { Note(DeniedByName(game) ? AdminText : L.T("Start the game first.")); return; }
-        if (conn != null || connecting) return;
+        if (conn != null || connecting || launchingDs3) return;
         if (Denied(p)) { Note(AdminText); return; }
         if (!Ready(p, TimeSpan.FromSeconds(5))) { Note(L.T("The game is still starting; try again once its window is up.")); return; }
         _ = Connect(p.Id);

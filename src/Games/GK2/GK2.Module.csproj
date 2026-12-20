@@ -13,6 +13,7 @@
     <NoWarn>$(NoWarn);CS0618;CS0436;CS0108;CS0649;CS8632;CS0169;CS0414;CS0162;CS1701;CS1702</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GameManaged>G:\SteamLibrary\steamapps\common\Graveyard Keeper 2\GraveyardKeeper2_Data\Managed</GameManaged>
+    <GameManaged Condition="!Exists('$(GameManaged)\Assembly-CSharp.dll') and Exists('F:\SteamLibrary\steamapps\common\Graveyard Keeper 2\GraveyardKeeper2_Data\Managed\Assembly-CSharp.dll')">F:\SteamLibrary\steamapps\common\Graveyard Keeper 2\GraveyardKeeper2_Data\Managed</GameManaged>
     <ModSrc>..\..\..\..\GraveyardKeeper2 CheatMenu\src\GK2CheatMenu</ModSrc>
   </PropertyGroup>
   <ItemGroup>

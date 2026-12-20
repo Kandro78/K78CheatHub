@@ -71,7 +71,7 @@ internal static class GameReadiness
                 case "Dark Souls III":
                     if (File.Exists(Path.Combine(gameDir, "Game", "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "Game", "DS3CheatMenu.log")))
                         lines.Add(("Wait", L.T("Game\\dinput8.dll is a mod: the hub does not start while the DS3 Cheat Menu is loaded.")));
-                    lines.Add(("Dim", L.T("Play offline: once the game goes online, every cheat stays off until it restarts.")));
+                    lines.Add(("Dim", L.T("Play starts DS3 offline. Check for Offline on the title screen.")));
                     break;
                 case "Dark Souls II":
                     if (File.Exists(Path.Combine(gameDir, "Game", "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "Game", "DS2CheatMenu.ini")))

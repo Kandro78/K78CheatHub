@@ -242,6 +242,14 @@ public class HubFeaturesTests
             File.WriteAllText(Path.Combine(bin, "versionlib-1-7-104-0.bin"), "ok");
             var ready = GameReadiness.Inspect(skyrim, gameDir, backups);
             Assert.Contains(ready, x => x.Tone == "Good" && x.Text.Contains("Address Library"));
+            var ds3 = Games.All.Single(g => g.Name == "Dark Souls III");
+            var souls = GameReadiness.Inspect(ds3, gameDir, backups);
+            Assert.Contains(souls, x => x.Text.Contains("Play starts DS3 offline"));
+            Directory.CreateDirectory(Path.Combine(gameDir, "Game"));
+            File.WriteAllText(Path.Combine(gameDir, "Game", "dinput8.dll"), "");
+            File.WriteAllText(Path.Combine(gameDir, "Game", "DS3CheatMenu.log"), "");
+            Assert.Contains(GameReadiness.Inspect(ds3, gameDir, backups),
+                x => x.Tone == "Wait" && x.Text.Contains("DS3 Cheat Menu"));
         }
         finally { Directory.Delete(dir, true); }
     }

@@ -67,6 +67,60 @@ internal sealed class Connector : IDisposable
         }
 
         var type = g.ModuleType is "g1rslot" or "orfile" ? "native" : g.ModuleType; // G1R / Oblivion Remastered without their mod: the injected module
+        var (moduleDir, bootstrap) = await StartModuleAsync(g, pid, type);
+
+        // LuaBridge (native) and JavaBridge (jni) write bridge.log, SeHost modules <module>.log; the managed modules module.log
+        var log = g.ModuleDll == "LuaBridge.dll" || type.StartsWith("jni|") ? "bridge.log"
+            : type == "native" ? Path.ChangeExtension(g.ModuleDll, ".log") : "module.log";
+        await ConnectPipe(g, pid, Path.Combine(moduleDir, log), began,
+            L.F("The game module didn't answer. See {0} and {1}.", Path.GetFileName(Path.GetDirectoryName(bootstrap)) + "\\bootstrap.log", Path.GetRelativePath(AppDir, Path.Combine(moduleDir, log))));
+    }
+
+    // Play needs DS3's login checks before the title screen, even with Auto-connect off.
+    // Leave the pipe unopened: only Connect may apply remembered cheats or send hotkeys.
+    internal static async Task<bool> PrepareDs3OfflineAsync(DateTime launched)
+    {
+        var ds3 = Games.All.Single(g => g.Name == "Dark Souls III");
+        var elapsed = Stopwatch.StartNew();
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(90))
+        {
+            var games = Process.GetProcessesByName(ds3.ProcessName);
+            try
+            {
+                if (games.Length > 1) return false;
+                if (games.Length == 1)
+                {
+                    var p = games[0];
+                    if (p.StartTime < launched) return false;
+                    if (p.MainWindowHandle != IntPtr.Zero) return await RequestDs3OfflineAsync(ds3, p);
+                }
+            }
+            finally { foreach (var p in games) p.Dispose(); }
+            await Task.Delay(150);
+        }
+        return false;
+    }
+
+    static async Task<bool> RequestDs3OfflineAsync(GameEntry ds3, Process p)
+    {
+        using var ready = new EventWaitHandle(false, EventResetMode.ManualReset,
+            $@"Local\K78.DS3.Play.{p.Id}", out bool created);
+        if (!created) return false;
+        var began = DateTime.Now;
+        var (dir, _) = await StartModuleAsync(ds3, p.Id, ds3.ModuleType);
+        var log = Path.Combine(dir, Path.ChangeExtension(ds3.ModuleDll, ".log"));
+        var elapsed = Stopwatch.StartNew();
+        while (!p.HasExited && elapsed.Elapsed < TimeSpan.FromSeconds(60))
+        {
+            if (ready.WaitOne(0)) return true;
+            if (Logs.Refusal(log, began) is { } why) throw new InvalidOperationException(why);
+            await Task.Delay(500);
+        }
+        return false;
+    }
+
+    static async Task<(string moduleDir, string bootstrap)> StartModuleAsync(GameEntry g, int pid, string type)
+    {
         var (injector, bootstrap) = Inject.Paths(AppDir, Inject.ArchOf(pid));
         var moduleDir = Inject.ModuleDir(AppDir, g.Name, ExePath(pid));
         Inject.WriteConfig(bootstrap, Path.Combine(moduleDir, g.ModuleDll), type, g.Method, Protocol.PipeName(pid));
@@ -80,11 +134,7 @@ internal sealed class Connector : IDisposable
             if (inj.ExitCode != 0 && inj.ExitCode != 2) throw new InvalidOperationException($"Injector: {output.Trim()} (exit {inj.ExitCode})");
         }
 
-        // LuaBridge (native) and JavaBridge (jni) write bridge.log, SeHost modules <module>.log; the managed modules module.log
-        var log = g.ModuleDll == "LuaBridge.dll" || type.StartsWith("jni|") ? "bridge.log"
-            : type == "native" ? Path.ChangeExtension(g.ModuleDll, ".log") : "module.log";
-        await ConnectPipe(g, pid, Path.Combine(moduleDir, log), began,
-            L.F("The game module didn't answer. See {0} and {1}.", Path.GetFileName(Path.GetDirectoryName(bootstrap)) + "\\bootstrap.log", Path.GetRelativePath(AppDir, Path.Combine(moduleDir, log))));
+        return (moduleDir, bootstrap);
     }
 
     internal void AttachSession(PolledSession s, Action<Message> send, Action start)

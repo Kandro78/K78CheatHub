@@ -283,6 +283,9 @@
                 </DrawingBrush>
               </Border.Background>
             </Border>
+            <!-- Keep the animated brush in place when Play regains focus after the game closes. -->
+            <Border x:Name="focusRing" BorderBrush="{StaticResource Focus}" BorderThickness="2"
+                    CornerRadius="18" IsHitTestVisible="False" Visibility="Collapsed"/>
             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
@@ -301,7 +304,7 @@
                 <Setter TargetName="b" Property="Effect"><Setter.Value><DropShadowEffect Color="#EF233C" BlurRadius="16" ShadowDepth="0" Opacity="0.55"/></Setter.Value></Setter>
               </Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.85"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Focus}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="focusRing" Property="Visibility" Value="Visible"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
