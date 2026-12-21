@@ -25,7 +25,9 @@ A few games need something extra (BepInEx 6 for Vampire Survivors, Vampire Crawl
 [*]Run [color=#FF4258]K78CheatHub.exe[/color], pick the game on the left and press [b]Play[/b].[/*]
 [*]Once the game has loaded, the hub connects by itself.[/*]
 [/list]
-Some antivirus programs flag [color=#FF4258]Injector.exe[/color] / [color=#FF4258]Injector64.exe[/color]. Those load the cheat module into the game, as any trainer does. If yours complains, add an exception for the folder.
+K78 Cheat Hub uses [color=#FF4258]Injector.exe[/color] and [color=#FF4258]Injector64.exe[/color] to load game modules into running games. Some antivirus programs flag these files.
+
+If your antivirus blocks a file, leave it blocked and keep protection enabled. Check the release notes for updates. A matching SHA-256 checksum confirms you have the published file. It doesn't establish that the file is safe to run.
 
 [color=#FF4258][b]Internet:[/b][/color] on start the hub asks GitHub once whether a newer version exists and shows a note if so. It sends nothing else and downloads nothing by itself.
 

@@ -17,7 +17,9 @@ It uses the same cheat code as my cheat menu mods, but you don't have to install
 
 Grab the zip from [Releases](../../releases), unpack it anywhere you can write to (not `Program Files`) and run `K78CheatHub.exe`.
 
-Some antivirus programs flag `Injector.exe` / `Injector64.exe`. Those load the cheat module into the game, same as any trainer does. If yours complains, add an exception for the folder.
+K78 Cheat Hub uses `Injector.exe` and `Injector64.exe` to load game modules into running games. Some antivirus programs flag these files.
+
+If your antivirus blocks a file, leave it blocked and keep protection enabled. Check the release notes for updates. A matching SHA-256 checksum confirms you have the published file. It doesn't establish that the file is safe to run.
 
 ## Use
 
