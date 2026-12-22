@@ -14,7 +14,7 @@ public class RealRowsTests
     public void RealPages_DumpCheatTexts()
     {
         // The game's DLLs are compile-time only; load them from the game folder (types only, Unity never starts).
-        const string managed = @"G:\SteamLibrary\steamapps\common\Graveyard Keeper 2\GraveyardKeeper2_Data\Managed";
+        string managed = new[] { @"G:\", @"F:\" }.Select(d => d + @"SteamLibrary\steamapps\common\Graveyard Keeper 2\GraveyardKeeper2_Data\Managed").First(Directory.Exists);
         ResolveEventHandler h = (s, e) =>
         {
             var p = Path.Combine(managed, new AssemblyName(e.Name).Name + ".dll");

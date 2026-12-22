@@ -100,8 +100,8 @@ public class InjectorTests
         finally { target.Kill(); target.WaitForExit(); }
     }
 
-    const string Gk2 = @"G:\SteamLibrary\steamapps\common\Graveyard Keeper 2";
-    const string Gk2Mono = Gk2 + @"\MonoBleedingEdge\EmbedRuntime\mono-2.0-bdwgc.dll";
+    static readonly string Gk2 = (Directory.Exists(@"G:\SteamLibrary\steamapps\common\Graveyard Keeper 2") ? "G" : "F") + @":\SteamLibrary\steamapps\common\Graveyard Keeper 2";
+    static readonly string Gk2Mono = Gk2 + @"\MonoBleedingEdge\EmbedRuntime\mono-2.0-bdwgc.dll";
 
     // Skipped with a message when the game isn't installed.
     sealed class Gk2FactAttribute : FactAttribute

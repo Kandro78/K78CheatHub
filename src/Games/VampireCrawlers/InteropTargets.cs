@@ -15,7 +15,7 @@ namespace TrainerModule
     internal static partial class InteropCheck
     {
         // As the mod's Patches.Apply under TRAINER (kept in step by VC_CheckInterop_CoversCheatsAndPatches): the methods it
-        // patches by name, every overload (it patches all GetCardCostTypeManaCost and CalculateCappedOverkillCoins ones).
+        // patches by name, every overload (of CalculateCappedOverkillCoins it patches only the int one).
         internal static partial IEnumerable<MethodBase> PatchTargets()
         {
             var named = new (Type type, string name)[]
@@ -31,7 +31,6 @@ namespace TrainerModule
                 (typeof(ArcanaModel), "TryApplyArcana_ChainLink"),
                 (typeof(CardModel), "GetCardCostTypeManaCost"),
                 (typeof(RelicConfig), "IsUnlockedAndEnabled"),
-                (typeof(DungeonConfig), "get_AllowBombaInfernale"),
                 (typeof(MetricsManager), "GetLongMetricValue"),
                 (typeof(GlobalConfig.OverkillConfig), "CalculateCappedOverkillCoins"),
             };

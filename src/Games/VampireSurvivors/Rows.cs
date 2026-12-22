@@ -12,7 +12,7 @@ namespace TrainerModule
 {
     // The mod's Menu.cs (tabs Player, Stats, Combat, Items, Spawn, Run, Profile) as app rows, with the mod's labels, hints and
     // steps. Ids are vs.<Cheats field or action>. Dropped: the Controls tab (the app has its own hotkeys), Turn all off (the
-    // app's Reset and Disconnect switch rows off), Block achievements in cheated runs (no achievement guard), the menu's
+    // app's Reset and Disconnect switch rows off), Block achievements in cheated runs and the single achievement unlocks (no achievement cheats), the menu's
     // info labels and search boxes (the app's filter box). Built in the first main-thread tick; building calls no game code.
     internal static class Rows
     {
@@ -109,7 +109,9 @@ namespace TrainerModule
             Field("setLevel", "Set level", "Level", run, new[] { "Set" }, (i, a) => Do("Setting the level", () => Cheats.SetLevel(Whole(a)))).Info.Tip = "Straight to that level, no reward screens.";
             Steps("xpMult", "XP gain", XpSteps, () => Cheats.XpMult, v => Cheats.XpMult = v);
             Toggle("magnetAll", "Pull pickups from anywhere", "XP gems (and other pickups your magnet grabs) fly to you from the whole map.", () => Cheats.MagnetAll, v => Cheats.MagnetAll = v);
-            Buttons("addSlot", "Slots", run, ("+1 weapon slot", "Adding a slot", () => Cheats.AddSlot(false)), ("+1 passive slot", "Adding a slot", () => Cheats.AddSlot(true)));
+            foreach (bool passive in new[] { false, true })
+                Buttons(passive ? "addPassiveSlot" : "addSlot", passive ? "Passive slots" : "Weapon slots", run,
+                    new[] { 1, 10, 100 }.Select(n => ("+" + n, "Adding slots", (Action)(() => Cheats.AddSlot(passive, n)))).ToArray());
 
             group = "Stats";
             List("stats", "This run", "Your current stats. Level-ups and items keep adding on top of what you set.", new[] { "-", "+", "Set" }, stats,
@@ -124,6 +126,72 @@ namespace TrainerModule
                 }).Info.ArgsHint = "Value=v";
             Buttons("saveStats", "Save my stats", stats, ("Save my stats", "Saving the stats", Cheats.SaveStats));
             Buttons("applySavedStats", "Apply my saved stats", stats, ("Apply", "Applying your stats", Cheats.ApplySavedStats));
+
+            // The mod's character editor (Stats > Characters): pick a character, the lists below it follow. Kept in memory (Stubs).
+            group = "Characters";
+            List("characters", "Character", "Pick a character, then change it in the rows below. Used from the next run with it on, until you close the game. Reset puts the game's values back.",
+                new[] { "Reset" }, save,
+                () => CharacterEdits.List().Select(c => c.Type + "\t" + c.Name + (CharacterEdits.Get(c.Type) != null ? "  (edited)" : "")),
+                (verb, key, args) => Do("Resetting the character", () => CharacterEdits.Reset(Character(key)), false));
+
+            // A list for the picked character: its entries' keys are "<character>|<entry>", because a press sends only this list's key.
+            Row CharacterList(string id, string name, string tip, string[] verbs, Func<CharacterType, IEnumerable<(string key, string label)>> entries, Func<int, CharacterType, string, string, string> press)
+            {
+                var r = List(id, name, tip, verbs, save, null, (verb, key, args) =>
+                {
+                    int bar = key.IndexOf('|');
+                    if (bar < 0) throw new ArgumentException("pick a character first");
+                    return press(verb, Character(key.Substring(0, bar)), key.Substring(bar + 1), args);
+                });
+                r.Info.ListParent = "vs.characters";
+                r.Source = parent => parent == null || save() != null ? new string[0]
+                    : entries(Character(parent)).Select(e => parent + "|" + e.key + "\t" + e.label).ToArray();
+                return r;
+            }
+
+            CharacterList("characterWeapon", "Starting weapon", null, new[] { "Set" },
+                type =>
+                {
+                    var current = CharacterEdits.StartingWeapon(Data(type));
+                    return AllWeapons().Select(w => (w.Type.ToString(), w.Name + (w.Type == current ? "  (current)" : "")));
+                },
+                (verb, type, key, args) => Do("Setting the starting weapon", () => CharacterEdits.SetWeapon(type, Item(key)), false));
+            CharacterList("characterAdept", "Adept weapons", "Every weapon, or only the ones you add. An evolution counts as its own weapon: add it too.", new[] { "Add", "Remove" },
+                type =>
+                {
+                    var edit = CharacterEdits.Get(type);
+                    return AllWeapons().Select(w => (w.Type.ToString(), w.Name + (edit != null && edit.AdeptWeapons.Contains(w.Type) ? "  (adept)" : "")))
+                        .Prepend(("all", "All weapons" + (edit != null && edit.Adept ? "  (adept)" : "")));
+                },
+                (verb, type, key, args) => Do("Changing adept", () => { if (key == "all") CharacterEdits.SetAdept(type, verb == 0); else CharacterEdits.SetAdeptWeapon(type, Item(key), verb == 0); }, false));
+            CharacterList("characterArcanas", "Starting arcanas", "On top of the arcanas you pick. Needs the game's Arcanas option on.", new[] { "Add", "Remove" },
+                type =>
+                {
+                    var edit = CharacterEdits.Get(type);
+                    return CharacterEdits.ArcanaList().Select(a => (a.Type.ToString(), a.Name + (edit != null && edit.Arcanas.Contains(a.Type) ? "  (added)" : "")));
+                },
+                (verb, type, key, args) =>
+                {
+                    var arcana = CharacterEdits.ArcanaList().Find(a => a.Type.ToString() == key) ?? throw new InvalidOperationException("the list changed, pick the entry again");
+                    return Do("Changing the starting arcanas", () => CharacterEdits.SetArcana(type, arcana, verb == 0), false);
+                });
+            CharacterList("characterSurvarots", "Survarots", "Draft at the start: 1 = on, 0 = off. Multiplier: how strongly this character's Survarots count, 0 = the game's own value.", new[] { "Set" },
+                type =>
+                {
+                    var edit = CharacterEdits.Get(type);
+                    return new[] { ("draft", "Draft at the start  " + (edit != null && edit.SurvarotDraft ? 1 : 0)), ("mult", "Multiplier  " + CharacterEdits.Format(edit == null ? 0f : edit.SurvarotMult)) };
+                },
+                (verb, type, key, args) =>
+                {
+                    float value = Number(args);
+                    return Do("Changing the Survarots", () => { if (key == "draft") CharacterEdits.SetSurvarotDraft(type, value != 0f); else CharacterEdits.SetSurvarotMult(type, value); }, false);
+                }).Info.ArgsHint = "Value=v";
+            CharacterList("characterStats", "Base stats", null, new[] { "Set" },
+                type => { var d = Data(type); return CharacterEdits.BaseFields.Select((f, i) => (i.ToString(CultureInfo.InvariantCulture), StatLabel(type, "b:", f.Name, f.Get(d)))); },
+                (verb, type, key, args) => { var f = Pick(CharacterEdits.BaseFields, key); float value = Number(args); return Do("Changing " + f.Name, () => CharacterEdits.SetBase(type, f, value), false); }).Info.ArgsHint = "Value=v";
+            CharacterList("characterLevelUp", "Bonus on every level-up", "Added to the stat at each level-up.", new[] { "Set" },
+                type => { var every = Data(type).onEveryLevelUp; return CharacterEdits.LevelFields.Select((f, i) => (i.ToString(CultureInfo.InvariantCulture), StatLabel(type, "l:", f.Name, every == null ? 0f : f.Get(every)))); },
+                (verb, type, key, args) => { var f = Pick(CharacterEdits.LevelFields, key); float value = Number(args); return Do("Changing " + f.Name, () => CharacterEdits.SetLevel(type, f, value), false); }).Info.ArgsHint = "Value=v";
 
             group = "Combat";
             Steps("damageMult", "Damage", DamageSteps, () => Cheats.DamageMult, v => Cheats.DamageMult = v);
@@ -177,13 +245,14 @@ namespace TrainerModule
             Steps("gameSpeed", "Game speed", GameSpeedSteps, () => Cheats.GameSpeed, v => Cheats.GameSpeed = v);
             Steps("timerSpeed", "Stage timer", TimerSteps, () => Cheats.TimerSpeed, v => Cheats.TimerSpeed = v);
             Toggle("freezeTimer", "Freeze stage timer", "The clock stops; the minute's enemies keep coming.", () => Cheats.FreezeTimer, v => Cheats.FreezeTimer = v);
-            Buttons("skipMinute", "Skip 1 minute", run, ("Skip", "Skipping a minute", Cheats.SkipMinute));
+            Buttons("skipMinute", "Skip minutes", run, new[] { 1, 5, 10 }.Select(n => ("+" + n, "Skipping time", (Action)(() => Cheats.SkipMinutes(n)))).ToArray());
             Toggle("bestChests", "Best chests", "Every chest is a five-item chest.", () => Cheats.BestChests, v => Cheats.BestChests = v);
             Toggle("instantChests", "Instant chest opening", "Skips the chest opening animation.", () => Cheats.InstantChests, v => Cheats.InstantChests = v);
             Buttons("spawnChest", "Spawn a treasure chest", run, ("Spawn", "Spawning a chest", Cheats.SpawnChest));
             Buttons("pickArcana", "Pick an arcana", run, ("Open", "Opening the arcana picker", Cheats.PickArcana));
             Buttons("survarotDraft", "Open a Survarot draft", run, ("Open", "Opening a Survarot draft", Cheats.OpenSurvarotDraft));
-            Buttons("addRunGold", "Gold (this run)", run, ("+1,000", "Adding gold", () => Cheats.AddRunGold(1000f)), ("+10,000", "Adding gold", () => Cheats.AddRunGold(10000f)));
+            Buttons("addRunGold", "Gold (this run)", run, ("+1,000", "Adding gold", () => Cheats.AddRunGold(1000f)), ("+10,000", "Adding gold", () => Cheats.AddRunGold(10000f)),
+                ("+100,000", "Adding gold", () => Cheats.AddRunGold(100000f)));
             Steps("goldMult", "Gold gain", GoldSteps, () => Cheats.GoldMult, v => Cheats.GoldMult = v);
             Buttons("goldenEggs", "Golden eggs", run, ("+1", "Lighting a golden egg", () => Cheats.LightGoldenEgg(1)),
                 ("+10", "Lighting golden eggs", () => Cheats.LightGoldenEgg(10)), ("+100", "Lighting golden eggs", () => Cheats.LightGoldenEgg(100)),
@@ -216,6 +285,8 @@ namespace TrainerModule
                 i == 0 ? Do("Unlocking the bestiary", () => Cheats.SetBestiaryKills(-1))
                        : Do("Setting bestiary kills", () => Cheats.SetBestiaryKills(Kills(a)))).Info.Tip =
                 "Unlock gives every enemy you haven't defeated yet 1 kill. Set for all writes the same defeated number into every entry (0 hides them again). Inside an adventure it's that adventure's bestiary.";
+            Buttons("completeAllAdventures", "Complete every adventure", save, ("Complete", "Completing adventures", Cheats.CompleteAllAdventures));
+            rows[rows.Count - 1].Info.Tip = "In the base game's menu, not inside an adventure. Marks every objective of each adventure you own and have started as done, with its rewards, so you can ascend it.";
 
             return rows;
         }
@@ -246,6 +317,26 @@ namespace TrainerModule
         {
             int level = Cheats.GetLevel(e);
             return e.Name + (level > 0 ? "  Lv " + level + "/" + e.MaxLevel : "") + (Cheats.IsOffered(e) ? "  (offered)" : "");
+        }
+
+        static CharacterType Character(string key) =>
+            Enum.TryParse(key, out CharacterType type) ? type : throw new InvalidOperationException("the list changed, pick the character again");
+
+        static VampireSurvivors.Data.Characters.CharacterData Data(CharacterType type) =>
+            CharacterEdits.BaseData(type) ?? throw new InvalidOperationException("This character's data isn't loaded.");
+
+        // The mod's weapon picker: normal and evolved weapons.
+        static IEnumerable<ItemCatalog.Entry> AllWeapons()
+        {
+            if (!ItemCatalog.Ready) ItemCatalog.Rebuild();
+            return ItemCatalog.Get(ItemCatalog.Category.Weapons).Concat(ItemCatalog.Get(ItemCatalog.Category.Evolved));
+        }
+
+        // Name and value, plus the game's own value where it was changed, as the mod's editor rows.
+        static string StatLabel(CharacterType type, string prefix, string name, float value)
+        {
+            float game = CharacterEdits.Original(type, prefix + name, value);
+            return name + "  " + CharacterEdits.Format(value) + (game != value ? "  (game: " + CharacterEdits.Format(game) + ")" : "");
         }
 
         static ItemCatalog.Entry Item(string key)

@@ -16,9 +16,11 @@ public class RowsTests
     static readonly string[] Expected =
     {
         // Player
-        "vs.status", "vs.godMode", "vs.fullHeal", "vs.levelUp", "vs.unlimitedRerolls", "vs.setLevel", "vs.xpMult", "vs.magnetAll", "vs.addSlot",
+        "vs.status", "vs.godMode", "vs.fullHeal", "vs.levelUp", "vs.unlimitedRerolls", "vs.setLevel", "vs.xpMult", "vs.magnetAll", "vs.addSlot", "vs.addPassiveSlot",
         // Stats
         "vs.stats", "vs.saveStats", "vs.applySavedStats",
+        // Stats > Characters (the editor)
+        "vs.characters", "vs.characterWeapon", "vs.characterAdept", "vs.characterArcanas", "vs.characterSurvarots", "vs.characterStats", "vs.characterLevelUp",
         // Combat
         "vs.damageMult", "vs.weaponOpacity", "vs.oneHitKills", "vs.freezeEnemies", "vs.enemySpeedMult", "vs.enemyAmountMult", "vs.spawnBoss",
         "vs.killAllEnemies", "vs.orologion", "vs.vacuum", "vs.floorChicken", "vs.madGroove",
@@ -30,7 +32,7 @@ public class RowsTests
         "vs.gameSpeed", "vs.timerSpeed", "vs.freezeTimer", "vs.skipMinute", "vs.bestChests", "vs.instantChests", "vs.spawnChest", "vs.pickArcana", "vs.survarotDraft",
         "vs.addRunGold", "vs.goldMult", "vs.goldenEggs", "vs.completeAdventure",
         // Profile
-        "vs.profileGold", "vs.lifetimeGold", "vs.unlockAllCharacters", "vs.unlockAllArcanas", "vs.unlockAllStages", "vs.unlockCollection", "vs.relics", "vs.clearAllStages", "vs.bestiary",
+        "vs.profileGold", "vs.lifetimeGold", "vs.unlockAllCharacters", "vs.unlockAllArcanas", "vs.unlockAllStages", "vs.unlockCollection", "vs.relics", "vs.clearAllStages", "vs.bestiary", "vs.completeAllAdventures",
     };
 
     [Fact]

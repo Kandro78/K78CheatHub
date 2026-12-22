@@ -192,7 +192,7 @@
 "Warp & refight": "Aller et réaffronter",
 "Warp only": "Aller seulement",
 "Warp to": "Aller vers",
-"Warps to any of the 25 boss arenas and optionally revives a defeated boss for an immediate rematch.": "Téléporte vers chacune des 25 arènes de boss et ranime en option un boss vaincu pour une revanche immédiate.",
+"Warps to any boss arena and optionally revives a defeated boss for an immediate rematch.": "Téléporte vers n'importe quelle arène de boss et ranime en option un boss vaincu pour une revanche immédiate.",
 "Your animation speed, kept across loads while active.": "Votre vitesse d'animation, conservée après les chargements tant qu'elle est active.",
 "Your character has no collision.": "Votre personnage n'a pas de collision."
 }

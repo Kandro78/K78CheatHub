@@ -84,6 +84,32 @@ public class KcdTests
         finally { lua_close(L); }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Kcd_CureRemovesTestInvincibilityOnlyInKcd1(int game)
+    {
+        var cure = Assert.Single(Chunks(game), c => c.Contains("\nreturn K.cure()"));
+        var L = luaL_newstate();
+        void Run(string code) => CheckLua(L, code, true);
+        try
+        {
+            luaL_openlibs(L);
+            Run("""
+                invincible = '4add60ab-9015-4e56-9f7a-cb19345d6d49'
+                nighthawk = 'fa2ad41e-5701-4fe7-8630-5cee49eb304f'
+                hangover = '7e252c71-5e41-472c-ad32-f223a664faab'
+                removed = {}
+                player = { soul = { RemoveAllBuffsByGuid = function(_, id) removed[id] = true end } }
+                System = { ExecuteCommand = function(s) assert(s:match('^k78ret 1'), s) end }
+                """);
+            Run(cure);
+            Run("assert(removed[hangover] and not removed[nighthawk])");
+            Run(game == 1 ? "assert(removed[invincible])" : "assert(not removed[invincible])");
+        }
+        finally { lua_close(L); }
+    }
+
     [Fact]
     public void Kcd1_WeatherRestoresTheCurrentQuestAndForgetsThePreviousSave()
     {

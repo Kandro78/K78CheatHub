@@ -192,7 +192,7 @@
 "Warp & refight": "이동 및 재전투",
 "Warp only": "이동만",
 "Warp to": "이동",
-"Warps to any of the 25 boss arenas and optionally revives a defeated boss for an immediate rematch.": "25개 보스 아레나 중 원하는 곳으로 이동하며, 격파한 보스를 부활시켜 즉시 재전투할 수 있습니다.",
+"Warps to any boss arena and optionally revives a defeated boss for an immediate rematch.": "원하는 보스 아레나로 이동하며, 격파한 보스를 부활시켜 즉시 재전투할 수 있습니다.",
 "Your animation speed, kept across loads while active.": "내 캐릭터의 애니메이션 속도입니다. 켜져 있는 동안 로딩 후에도 유지됩니다.",
 "Your character has no collision.": "캐릭터의 충돌 판정이 없어집니다."
 }

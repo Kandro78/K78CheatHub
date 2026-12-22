@@ -192,7 +192,7 @@
 "Warp & refight": "移動して再戦",
 "Warp only": "移動のみ",
 "Warp to": "移動",
-"Warps to any of the 25 boss arenas and optionally revives a defeated boss for an immediate rematch.": "全25ボスのエリアへ転送し、撃破済みボスを復活させて即座に再戦することもできます。",
+"Warps to any boss arena and optionally revives a defeated boss for an immediate rematch.": "任意のボスエリアへ転送し、撃破済みボスを復活させて即座に再戦することもできます。",
 "Your animation speed, kept across loads while active.": "自キャラのアニメーション速度を変更します。有効中はロード後も維持されます。",
 "Your character has no collision.": "キャラクターの当たり判定がなくなります。"
 }

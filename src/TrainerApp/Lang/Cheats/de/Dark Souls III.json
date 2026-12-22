@@ -192,7 +192,7 @@
 "Warp & refight": "Hingehen und erneut kämpfen",
 "Warp only": "Nur hingehen",
 "Warp to": "Hingehen",
-"Warps to any of the 25 boss arenas and optionally revives a defeated boss for an immediate rematch.": "Teleportiert in jede der 25 Boss-Arenen und belebt besiegte Bosse auf Wunsch sofort für einen Rückkampf wieder.",
+"Warps to any boss arena and optionally revives a defeated boss for an immediate rematch.": "Teleportiert in jede Boss-Arena und belebt besiegte Bosse auf Wunsch sofort für einen Rückkampf wieder.",
 "Your animation speed, kept across loads while active.": "Deine Animationsgeschwindigkeit; bleibt aktiv auch über Ladevorgänge hinweg erhalten.",
 "Your character has no collision.": "Deine Figur hat keine Kollision."
 }

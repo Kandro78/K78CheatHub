@@ -12,7 +12,10 @@ public class RealRowsTests
     public void RealCatalog_DumpsCheatTexts()
     {
         // The TaleWorlds DLLs are compile-time only; load them from the game folder (types only, the engine never starts).
-        const string bin = @"G:\SteamLibrary\steamapps\common\Mount & Blade II Bannerlord\bin\Win64_Shipping_Client";
+        const string game = @"SteamLibrary\steamapps\common\Mount & Blade II Bannerlord";
+        string root = Environment.GetEnvironmentVariable("GameDir")
+            ?? new[] { @"G:\" + game, @"F:\" + game }.First(dir => File.Exists(Path.Combine(dir, @"bin\Win64_Shipping_Client\Bannerlord.exe")));
+        string bin = Path.Combine(root, @"bin\Win64_Shipping_Client");
         ResolveEventHandler h = (s, e) =>
         {
             var p = Path.Combine(bin, new AssemblyName(e.Name).Name + ".dll");

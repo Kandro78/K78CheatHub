@@ -9,7 +9,7 @@ using static SeModule;
 public class CyberpunkTests
 {
     static string Out => Path.Combine(Root, @"src\Games\Cyberpunk\out\x64");
-    const string GameDir = @"G:\SteamLibrary\steamapps\common\Cyberpunk 2077\bin\x64";
+    static readonly string GameDir = new[] { @"G:\", @"F:\" }.Select(d => d + @"SteamLibrary\steamapps\common\Cyberpunk 2077\bin\x64").FirstOrDefault(Directory.Exists) ?? "";
     const uint FrameHash = 3592689218; // red::GameAppRunningState::OnTick, as adapter.cpp
     const uint RunScriptHash = 588193222; // the script bytecode runner (the five hook cheats), as adapter.cpp
 

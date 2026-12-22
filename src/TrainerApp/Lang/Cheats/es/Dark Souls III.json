@@ -192,7 +192,7 @@
 "Warp & refight": "Ir y volver a luchar",
 "Warp only": "Solo ir",
 "Warp to": "Ir a",
-"Warps to any of the 25 boss arenas and optionally revives a defeated boss for an immediate rematch.": "Te transporta a cualquiera de las 25 arenas de jefe y opcionalmente revive al jefe para una revancha inmediata.",
+"Warps to any boss arena and optionally revives a defeated boss for an immediate rematch.": "Te transporta a cualquier arena de jefe y opcionalmente revive al jefe para una revancha inmediata.",
 "Your animation speed, kept across loads while active.": "Tu velocidad de animación; se mantiene tras pantallas de carga mientras esté activa.",
 "Your character has no collision.": "Tu personaje no tiene colisión."
 }

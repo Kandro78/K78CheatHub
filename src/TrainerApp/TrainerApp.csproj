@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\K78.Product.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -7,7 +8,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>K78CheatHub</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.9.0</Version>
     <HadesModSrc>$(MSBuildThisFileDirectory)..\..\..\Hades CheatMenu\src\</HadesModSrc>
     <Hades2ModDir>$(MSBuildThisFileDirectory)..\..\..\Hades II CheatMenu\</Hades2ModDir>
     <TWW3ModDir>$(MSBuildThisFileDirectory)..\..\..\TWW3 CheatMenu\</TWW3ModDir>
@@ -17,7 +17,7 @@
     <HasTerraria Condition="'$(HasTerraria)' == '' and ('$(RequireAllModules)' == 'true' or (Exists('$(TerrariaDir)\Terraria.exe') and Exists('C:\Windows\Microsoft.NET\assembly\GAC_32\Microsoft.Xna.Framework\v4.0_4.0.0.0__842cf8be1de50553\Microsoft.Xna.Framework.dll')))">true</HasTerraria>
     <HasUnderrail Condition="'$(HasUnderrail)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Underrail Mod Sources\CheatMenu\src'))">true</HasUnderrail>
     <HasBannerlord Condition="'$(HasBannerlord)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Bannerlord CheatMenu\src'))">true</HasBannerlord>
-    <HasGK2 Condition="'$(HasGK2)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)GK2 CheatMenu\src'))">true</HasGK2>
+    <HasGK2 Condition="'$(HasGK2)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)GraveyardKeeper2 CheatMenu\src'))">true</HasGK2>
     <HasMagicraft Condition="'$(HasMagicraft)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Magicraft CheatMenu\src'))">true</HasMagicraft>
     <HasSTS2 Condition="'$(HasSTS2)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)STS2 Mod Sources\CheatMenu\src'))">true</HasSTS2>
     <HasIl2Cpp Condition="'$(HasIl2Cpp)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(MSBuildThisFileDirectory)..\..\lib\il2cpp\Vampire Survivors\interop\VampireSurvivors.Runtime.dll'))">true</HasIl2Cpp>

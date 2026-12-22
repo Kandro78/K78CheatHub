@@ -5,11 +5,13 @@
     <BaseOutputPath>bin64\</BaseOutputPath>
   </PropertyGroup>
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="..\K78.Product.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>Injector64</AssemblyName>
+    <AssemblyTitle>$(Product) Game Module Injector (64-bit)</AssemblyTitle>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>

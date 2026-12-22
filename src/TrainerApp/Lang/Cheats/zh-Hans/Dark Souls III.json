@@ -192,7 +192,7 @@
 "Warp & refight": "传送并再战",
 "Warp only": "仅传送",
 "Warp to": "传送至",
-"Warps to any of the 25 boss arenas and optionally revives a defeated boss for an immediate rematch.": "传送至全部25个首领场地，并可选择立即复活已击败的首领进行再战。",
+"Warps to any boss arena and optionally revives a defeated boss for an immediate rematch.": "传送至任意首领场地，并可选择立即复活已击败的首领进行再战。",
 "Your animation speed, kept across loads while active.": "调整玩家角色的动作速度，开启期间在读档或切换区域后依然保持生效。",
 "Your character has no collision.": "你的角色没有碰撞。"
 }

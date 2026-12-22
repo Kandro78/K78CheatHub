@@ -12,7 +12,9 @@
     <Nullable>annotations</Nullable>
     <NoWarn>$(NoWarn);CS0618;CS0436;CS0108;CS0649;CS8632;CS0169;CS0414;CS0162</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <GameDir>G:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord</GameDir>
+    <SteamGame>SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord</SteamGame>
+    <GameDir Condition="'$(GameDir)' == '' And Exists('G:\$(SteamGame)\bin\Win64_Shipping_Client\Bannerlord.exe')">G:\$(SteamGame)</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">F:\$(SteamGame)</GameDir>
     <GameBin>$(GameDir)\bin\Win64_Shipping_Client</GameBin>
     <ModSrc>..\..\..\..\Bannerlord CheatMenu\src\BannerlordCheatMenu</ModSrc>
     <!-- Same rule as the mod's csproj: game 1.5 added abstract model members -->

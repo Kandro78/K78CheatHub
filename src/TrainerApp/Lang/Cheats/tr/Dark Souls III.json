@@ -192,7 +192,7 @@
 "Warp & refight": "Işınlan ve Yeniden Savaş",
 "Warp only": "Sadece Işınlan",
 "Warp to": "Işınlan",
-"Warps to any of the 25 boss arenas and optionally revives a defeated boss for an immediate rematch.": "25 boss arenasından herhangi birine ışınlar ve isteğe bağlı olarak anında rövanş için bossu diriltir.",
+"Warps to any boss arena and optionally revives a defeated boss for an immediate rematch.": "Herhangi bir boss arenasına ışınlar ve isteğe bağlı olarak anında rövanş için bossu diriltir.",
 "Your animation speed, kept across loads while active.": "Karakterinizin animasyon hızı; etkinken yükleme ekranlarından sonra da korunur.",
 "Your character has no collision.": "Karakterinin çarpışması yoktur."
 }

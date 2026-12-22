@@ -57,7 +57,12 @@ function K.clearHarm()
 end
 function K.cure()
   local s = player.soul
-  if K2 then for _, g in ipairs(CURE_ADD) do pcall(s.AddBuff, s, g) end else pcall(s.SetState, s, 'alcoholism', 0) end
+  if K2 then
+    for _, g in ipairs(CURE_ADD) do pcall(s.AddBuff, s, g) end
+  else
+    pcall(s.SetState, s, 'alcoholism', 0)
+    pcall(s.RemoveAllBuffsByGuid, s, '4add60ab-9015-4e56-9f7a-cb19345d6d49') -- Test Potion: Invincible
+  end
   for _, g in ipairs(CURE_REMOVE) do pcall(s.RemoveAllBuffsByGuid, s, g) end
   K.clearHarm()
   return 'Cured: injuries, bleeding, poison, drunkenness, hangover.'

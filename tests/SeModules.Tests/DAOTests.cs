@@ -13,7 +13,7 @@ public class DAOTests
         ("god", 0, "Player"), ("mana", 0, "Player"), ("speed", 0, "Player"), ("persuade", 0, "Player"), ("gold", 2, "Player"),
         ("xp", 2, "Player"), ("attr", 2, "Player"), ("skill", 2, "Player"), ("talent", 2, "Player"), ("inventory", 2, "Player"),
         ("character", 4, "Player"),
-        ("heal", 2, "Party"), ("injuries", 2, "Party"), ("stacks", 0, "Party"), ("approval", 3, "Party"),
+        ("heal", 2, "Party"), ("injuries", 2, "Party"), ("stacks", 0, "Party"), ("ammo", 0, "Party"), ("approval", 3, "Party"),
         ("killall", 2, "Combat"), ("cooldowns", 0, "Combat"), ("onehit", 0, "Combat"), ("crit", 0, "Combat"), ("miss", 0, "Combat"),
         ("noaggro", 0, "Combat"), ("freeze", 0, "Combat"), ("revealmap", 2, "Combat"),
         ("items", 3, "Items"), ("member", 3, "Abilities"), ("abilities", 3, "Abilities"),

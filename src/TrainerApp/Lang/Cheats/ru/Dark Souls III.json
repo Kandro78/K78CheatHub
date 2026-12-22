@@ -192,7 +192,7 @@
 "Warp & refight": "Перейти и бой заново",
 "Warp only": "Только перейти",
 "Warp to": "К цели",
-"Warps to any of the 25 boss arenas and optionally revives a defeated boss for an immediate rematch.": "Переносит на любую из 25 арен боссов и при желании оживляет побежденного босса для немедленного реванша.",
+"Warps to any boss arena and optionally revives a defeated boss for an immediate rematch.": "Переносит на любую арену босса и при желании оживляет побежденного босса для немедленного реванша.",
 "Your animation speed, kept across loads while active.": "Скорость анимации вашего персонажа; сохраняется после загрузок, пока включена.",
 "Your character has no collision.": "У вашего персонажа нет столкновений."
 }

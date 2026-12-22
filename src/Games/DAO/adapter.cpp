@@ -193,6 +193,7 @@ namespace
             for (auto& l : Run("cm_cmd injuries")) if (l.rfind("injuries ", 0) == 0) return "Removed: " + l.substr(9);
             return std::string("Done."); }, "The injuries resting would heal, from every companion."));
         rows.push_back(Toggle("stacks", "Unlimited potions and ammunition", "Party", 512, "Potions, poultices, grenades, crafting ingredients, arrows and bolts stay at a full stack."));
+        rows.push_back(Toggle("ammo", "Unlimited ammunition only", "Party", 1024, "Only arrows and bolts stay at a full stack. Potions and the rest are used up as normal."));
         se::Row ap;
         ap.id = "dao.approval"; ap.label = "Companion approval"; ap.tab = "Party"; ap.kind = se::List;
         ap.desc = "Each recruited companion's approval (-100 to 100). Max approval also grants the game's approval bonuses.";
