@@ -32,55 +32,79 @@ namespace TrainerModule
                 Stop = () => { if (get()) set(false); },
             });
 
-        // A stepper with a highlight is a setting (index 0 = normal): a pick list of its values, found by stepping once
-        // round the cycle at start. Others step through game state (time, character, teleport target): "<" and ">".
+        // A stepper with a highlight is a setting (its value at start = normal): a pick list of its values, found by
+        // stepping through them at start. Others step through game state (time, character, teleport target): "<" and ">".
         public void SwitchRow(RectTransform col, int row, string labelId, Func<string> value, Action<int> step, Func<bool> highlight = null)
         {
             string name = loc(labelId);
-            var labels = highlight != null && !GameSteppers.Contains(labelId) ? Cycle(value, step) : null;
+            int start = 0;
+            var labels = highlight != null && !GameSteppers.Contains(labelId) ? Cycle(value, step, out start) : null;
             if (labels == null)
             {
                 Add(Arrows(name, new[] { "<", ">" }, value, i => step(i == 0 ? -1 : 1)));
                 Add(InfoRow(name, value));
                 return;
             }
-            int cur = 0;
-            var r = new Row(Kind.Number, name) { ReadValue = () => cur };
+            int cur = start;
+            int At() { int i = labels.IndexOf(value()); return i < 0 ? cur : i; } // a Balance profile or preset moves it too
+            var r = new Row(Kind.Number, name) { ReadValue = () => At() };
             r.Info.Min = 0;
             r.Info.Max = labels.Count - 1;
-            r.Info.Default = 0;
+            r.Info.Default = r.Info.Value = start;
             r.Info.Options = new string[labels.Count];
             for (int i = 0; i < labels.Count; i++) r.Info.Options[i] = Clean(labels[i]).Replace("=", " ") + "=" + i;
             r.Run = (v, a, k) =>
             {
                 int target = Math.Max(0, Math.Min(labels.Count - 1, (int)Math.Round(v)));
-                step(target - cur); // the mod's steps wrap, so any distance works
+                step(target - At()); // wrapping or not, both ways work
                 cur = target;
                 return null;
             };
-            r.Stop = () => r.Run(0, null, null);
+            r.Stop = () => r.Run(start, null, null);
             Add(r);
         }
 
+        // All values of a stepper and the place of the one it started on. Some steppers wrap, some stop at both ends (Balance).
         // shortcut: assumes each step shows a different label (true for the mod's speed, stack and price steppers);
-        // a repeated label would end the cycle early.
-        static List<string> Cycle(Func<string> value, Action<int> step)
+        // a repeated label would end the list early.
+        static List<string> Cycle(Func<string> value, Action<int> step, out int start)
         {
-            int steps = 0;
+            start = 0;
+            int at = 0; // steps away from the start
             try
             {
                 var labels = new List<string> { value() };
-                while (steps < 64)
+                while (at < 64)
                 {
                     step(1);
-                    steps++;
+                    at++;
                     string v = value();
-                    if (v == labels[0]) return labels.Count > 1 ? labels : null;
+                    if (v == labels[labels.Count - 1]) { at--; break; } // the upper end: nothing moved
+                    if (v == labels[0]) return labels;
                     labels.Add(v);
+                }
+                if (at < 64)
+                {
+                    step(-at);
+                    at = 0;
+                    while (at > -64)
+                    {
+                        step(-1);
+                        at--;
+                        string v = value();
+                        if (v == labels[0]) { at++; break; } // the lower end
+                        labels.Insert(0, v);
+                    }
+                    if (at > -64)
+                    {
+                        step(-at);
+                        start = -at;
+                        return labels.Count > 1 ? labels : null;
+                    }
                 }
             }
             catch (Exception e) { Entry.Log("stepper not listed: " + e.Message); }
-            try { if (steps > 0) step(-steps); } catch (Exception) { } // back to where it started
+            try { if (at != 0) step(-at); } catch (Exception) { } // back to where it started
             return null;
         }
 

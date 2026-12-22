@@ -51,7 +51,20 @@ namespace TrainerModule
             try { Cheats.Tick(); }
             catch (Exception e) { LogOnce("tick failed: " + e.Message); } // as Plugin.Update: logged, the game keeps running
             host?.Tick();
+#if HUBTEST
+            // Test build only (-p:HubTest=1, never packaged): Continue in the main menu, as the mod's self-test presses it.
+            if (continued) return;
+            UIMainMenuWindow? menu = null;
+            try { menu = LazyBearTechnology.LazyUI.GetWindow<UIMainMenuWindow>(); } catch { } // not built yet
+            if (menu == null || !menu.IsShown) return;
+            continued = true;
+            Log("hubtest: Continue");
+            menu.OnContinueButtonClicked();
+#endif
         }
+#if HUBTEST
+        static bool continued;
+#endif
 
         // The mod's Loc.Get; an id coming back means the mod has no text for it (logged once).
         static string Label(string id)

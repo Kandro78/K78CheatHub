@@ -175,8 +175,8 @@ static class SeModule
         var psi = new ProcessStartInfo(Find(@"tests\SeTarget\out\" + arch, "SeTarget.exe"))
             { RedirectStandardOutput = true, RedirectStandardInput = true, CreateNoWindow = true, UseShellExecute = false };
         t.Process = Process.Start(psi)!;
-        t.Process.OutputDataReceived += (_, e) => { if (e.Data != null) t.OnLine(e.Data); };
-        t.Process.BeginOutputReadLine();
+        // own thread: BeginOutputReadLine blocks one pool thread per process, and the parallel tests ran the pool dry (10 s without a line)
+        new Thread(() => { try { while (t.Process.StandardOutput.ReadLine() is { } l) t.OnLine(l); } catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { } }) { IsBackground = true }.Start();
         try
         {
             Assert.True(WaitUntil(() => t.Lines().Contains("ready")), "SeTarget: " + string.Join(" | ", t.Lines()));

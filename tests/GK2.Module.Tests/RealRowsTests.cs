@@ -33,6 +33,7 @@ public class RealRowsTests
             var rec = new Recorder(label);
             new Menu(rec).BuildPages(label, () => rec.Add(Entry.ItemRow()));
             Assert.True(rec.Rows.Count > 50, rec.Rows.Count + " rows");
+            Assert.Equal(0, Balance.ChangedCount); // connecting must not change the game
             CheatTexts.Dump("Graveyard Keeper 2", rec.Rows.Select(r => r.Info));
         }
         finally { harmony.UnpatchAll(harmony.Id); AppDomain.CurrentDomain.AssemblyResolve -= h; }

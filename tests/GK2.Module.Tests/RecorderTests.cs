@@ -49,6 +49,29 @@ public class RecorderTests
         Assert.Equal(0, index);
     }
 
+    // The Balance rows stop at both ends instead of wrapping; the hub left every one of them on its lowest value (1.9.1).
+    [Theory, InlineData(0), InlineData(2), InlineData(3)]
+    public void SwitchRow_StepperWithEnds_KeepsItsValue_AndListsAllSteps(int start)
+    {
+        int index = start;
+        string[] labels = { "Free", "x0.5", "Normal", "x2" };
+        var rec = New();
+        rec.SwitchRow(null, 0, "buy_prices", () => labels[index], d => index = Math.Max(0, Math.Min(3, index + d)), () => index != 2);
+        Assert.Equal(start, index);
+        var r = Assert.Single(rec.Rows);
+        Assert.Equal(new[] { "Free=0", "x0.5=1", "Normal=2", "x2=3" }, r.Info.Options);
+        Assert.Equal(start, r.Info.Default);
+        Assert.Equal(start, r.Info.Value); // shown before a save is loaded
+        r.Apply(1, null);
+        Assert.Equal(1, index);
+        index = 3; // a profile or preset moved it
+        Assert.Equal(3, r.Read());
+        r.Apply(0, null);
+        Assert.Equal(0, index);
+        r.Off();
+        Assert.Equal(start, index);
+    }
+
     [Fact]
     public void EachHelper_MapsToItsKind_SwitchRow_GameStepperBecomesArrowsAndInfo()
     {
