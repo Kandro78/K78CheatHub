@@ -163,5 +163,13 @@
 "World": "Dünya",
 "X": "X",
 "Y": "Y",
-"Z": "Z"
+"Z": "Z",
+"Fly hyper speed": "Uçuş: hiper hız",
+"Full bright": "Tam aydınlık",
+"Hero light": "Kahraman ışığı",
+"Hero light radius": "Kahraman ışığı menzili",
+"Flying is five times faster.": "Uçuş beş kat daha hızlıdır.",
+"How far the hero light reaches, in metres.": "Kahraman ışığının metre cinsinden menzili.",
+"Lights everything without shadows, caves too. 0 is off, 10 is brightest.": "Mağaralar dahil her şeyi gölgesiz aydınlatır. 0 kapalı, 10 en parlak.",
+"The hero gives off light without shadows. 0 is off, 10 is brightest.": "Kahraman gölgesiz ışık yayar. 0 kapalı, 10 en parlak."
 }

@@ -9,7 +9,7 @@ namespace TrainerApp;
 // poll hub-in.txt in their own mod folder from the game's tick, run the numbered command on the menu's own rows and answer
 // in hub-out.txt (the number, a status, the menu's message, data lines, END). Rows are the menu's rows at connect, ids
 // "<tab>/<label>" in English. An optional 12th row field is the default option (LotF's x1), put back on leaving.
-public sealed class ORFileSession : PolledSession
+public class ORFileSession : PolledSession
 {
     public const string InName = "hub-in.txt", OutName = "hub-out.txt";
     public const string NoBridge = "The Oblivion Remastered Cheat Menu didn't answer. It needs version 1.1.0 or newer with UE4SS and ConsoleUtils, and a loaded save.";
@@ -39,11 +39,11 @@ public sealed class ORFileSession : PolledSession
     }
 
     List<string> first = new();
-    readonly Dictionary<string, string> kinds = new(); // id -> the mod's row kind
-    readonly HashSet<string> switched = new(); // toggles on and multipliers off Normal that the app set: undone on leaving
+    protected readonly Dictionary<string, string> kinds = new(); // id -> the mod's row kind
+    protected readonly HashSet<string> switched = new(); // toggles on and multipliers off Normal that the app set: undone on leaving
 
     readonly string game;
-    ORFileSession(string dir, int answerMs, int pid, string game) : base(dir, answerMs, pid) { this.game = game; }
+    protected ORFileSession(string dir, int answerMs, int pid, string game) : base(dir, answerMs, pid) { this.game = game; }
 
     public static async Task<ORFileSession> ConnectAsync(string dir, int waitMs = 120000, int answerMs = 5000, int pid = 0, string game = "Oblivion Remastered")
     {
@@ -64,7 +64,7 @@ public sealed class ORFileSession : PolledSession
         }
     }
 
-    public void Start() => StartSession(game, Rows(first, kinds));
+    public virtual void Start() => StartSession(game, Rows(first, kinds));
 
     static double Num(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
 
@@ -90,7 +90,8 @@ public sealed class ORFileSession : PolledSession
                 case "amount": c.Kind = CheatKind.Action; c.Options = opts; break;
                 case "link": c.Kind = CheatKind.List; c.Verbs = f[9].Length > 0 ? f[9].Split('|') : null; break;
                 case "info": c.Kind = CheatKind.Info; c.Tip = f[5]; break;
-                default: c.Kind = CheatKind.Action; break;
+                case "status": c.Kind = CheatKind.Info; break; // its lines come with every answer (BG3)
+                default: c.Kind = CheatKind.Action; c.Verbs = f[9].Length > 0 ? f[9].Split('|') : null; break;
             }
             if (kinds != null) kinds[c.Id] = f[3];
             result.Add(c);
@@ -109,7 +110,7 @@ public sealed class ORFileSession : PolledSession
                 var v = c.Kind == CheatKind.Toggle ? (m.Value != 0 ? 1 : 0) : m.Value;
                 Run($"set\t{id}\t{v.ToString(CultureInfo.InvariantCulture)}", id);
                 bool off = c.Kind == CheatKind.Toggle ? v == 0 : (c.Default == null || v == c.Default);
-                if (c.Kind == CheatKind.Toggle || c.Default != null) { if (off) switched.Remove(id); else switched.Add(id); }
+                if (c.Kind == CheatKind.Toggle || c.Default != null) { if (off) switched.Remove(SwitchKey(id)); else switched.Add(SwitchKey(id)); }
                 break;
             case "action" when c.Kind == CheatKind.List:
                 if (string.IsNullOrEmpty(m.Key)) throw new ArgumentException("pick an entry first");
@@ -130,7 +131,9 @@ public sealed class ORFileSession : PolledSession
         }
     }
 
-    static void Check(string status, string msg)
+    protected virtual string SwitchKey(string id) => id;
+
+    protected static void Check(string status, string msg)
     {
         if (status == "noload") throw new ArgumentException("load a save first");
         if (status != "ok") throw new ArgumentException(msg.Length > 0 ? msg : "the menu refused: " + status);
@@ -140,6 +143,13 @@ public sealed class ORFileSession : PolledSession
     {
         var (status, msg, data) = Ask(command);
         Check(status, msg);
+        var states = States(data);
+        if (states.Count > 0) Reply(new Message { Type = "state", Cheats = states.ToArray() });
+        Reply(new Message { Type = "done", CheatId = id, Text = msg.Length > 0 ? msg : "Done." });
+    }
+
+    protected List<CheatInfo> States(List<string> data)
+    {
         var states = new List<CheatInfo>();
         foreach (var line in data)
         {
@@ -148,8 +158,7 @@ public sealed class ORFileSession : PolledSession
             if (c.Kind == CheatKind.Toggle) states.Add(new CheatInfo { Id = c.Id, Kind = c.Kind, Value = Num(f[2]) != 0 ? 1 : 0 });
             else if (c.Kind == CheatKind.Number) states.Add(new CheatInfo { Id = c.Id, Kind = c.Kind, Value = Num(f[2]), Options = c.Options });
         }
-        if (states.Count > 0) Reply(new Message { Type = "state", Cheats = states.ToArray() });
-        Reply(new Message { Type = "done", CheatId = id, Text = msg.Length > 0 ? msg : "Done." });
+        return states;
     }
 
     public override void Dispose()
@@ -157,17 +166,16 @@ public sealed class ORFileSession : PolledSession
         lock (gate)
         {
             if (closed) return;
-            foreach (var id in switched)
-            {
-                var c = rows[id];
-                var back = c.Kind == CheatKind.Toggle ? 0 : c.Default ?? 1;
-                try { if (Ask($"set\t{id}\t{back.ToString(CultureInfo.InvariantCulture)}", 2000).status == "") break; } catch (IOException) { break; }
-            }
+            foreach (var command in LeaveCommands())
+                try { if (Ask(command, 2000).status == "") break; } catch (IOException) { break; }
             FinishDispose(InName, OutName);
         }
     }
 
-    (string status, string msg, List<string> data) Ask(string command, int ms = 0)
+    protected virtual IEnumerable<string> LeaveCommands() => switched.Select(id =>
+        $"set\t{id}\t{(rows[id].Kind == CheatKind.Toggle ? 0 : rows[id].Default ?? 1).ToString(CultureInfo.InvariantCulture)}");
+
+    protected virtual (string status, string msg, List<string> data) Ask(string command, int ms = 0)
     {
         var n = (++seq).ToString(CultureInfo.InvariantCulture);
         WriteSlot(InName, new UTF8Encoding(false).GetBytes(n + "\n" + command + "\n"));

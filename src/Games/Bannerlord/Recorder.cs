@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using BannerlordCheatMenu;
+using TaleWorlds.CampaignSystem;
 using HarmonyLib;
 using Trainer.Core;
 using Kind = Trainer.Core.CheatKind;
@@ -96,7 +97,7 @@ namespace TrainerModule
         {
             var r = new Row(Kind.Number, e.Name);
             r.Info.Min = 1;
-            r.Info.Max = CustomAmount.Max;
+            r.Info.Max = e.Max;
             r.Info.Default = r.Info.Value = CustomAmount.Parse(e.GetText());
             r.Run = (v, a, k) => { e.SetText(((long)v).ToString(CultureInfo.InvariantCulture)); return null; };
             return r;
@@ -142,9 +143,8 @@ namespace TrainerModule
             {
                 if (e.IsAvailable != null && !e.IsAvailable()) return new string[0];
                 e.Picker.Search = "";
-                shown = Traverse.Create(e.Picker).Method("Choices").GetValue<IList>();
-                var label = Traverse.Create(e.Picker).Field("_label").GetValue<Delegate>();
-                return shown.Cast<object>().Select((c, i) => i + "\t" + label.DynamicInvoke(c)).ToArray();
+                shown = Choices(e.Picker);
+                return shown.Cast<object>().Select((c, i) => i + "\t" + Label(e.Picker, c)).ToArray();
             };
             r.Run = (v, a, k) =>
             {
@@ -152,11 +152,22 @@ namespace TrainerModule
                 if (k == null) throw new ArgumentException("pick an entry first");
                 if (shown == null || !int.TryParse(k, out int i) || i < 0 || i >= shown.Count)
                     throw new InvalidOperationException("the list changed, pick the entry again");
-                Traverse.Create(e.Picker).Field("_selected").SetValue(shown[i]);
-                return e.Name + ": " + Traverse.Create(e.Picker).Field("_label").GetValue<Delegate>().DynamicInvoke(shown[i]);
+                Traverse.Create(e.Picker).Field(ChosenField(e.Picker)).SetValue(shown[i]);
+                return e.Name + ": " + Label(e.Picker, shown[i]);
             };
             return r;
         }
+
+        // BoostPicker is a class of its own in the mod: no Choices() and no label, and null means All.
+        static IList Choices(ICheatPicker p) => p is BoostPicker
+            ? new Hero[] { null }.Concat(CheatActions.ClanMembers()).ToList()
+            : Traverse.Create(p).Method("Choices").GetValue<IList>();
+
+        static object Label(ICheatPicker p, object choice) => p is BoostPicker
+            ? ((Hero)choice)?.Name.ToString() ?? Loc.T("{=bcm_btn_perks_all}All")
+            : Traverse.Create(p).Field("_label").GetValue<Delegate>().DynamicInvoke(choice);
+
+        internal static string ChosenField(ICheatPicker p) => p is BoostPicker ? "_target" : "_selected";
 
         static void Available(CheatEntry e)
         {

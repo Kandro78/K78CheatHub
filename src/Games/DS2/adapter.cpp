@@ -347,11 +347,43 @@ namespace
                 static const uint16_t kQty[5] = { 1, 5, 10, 50, 99 };
                 uint16_t qty = kQty[verb < 0 ? 0 : verb > 4 ? 4 : (int)verb];
                 bool single = false;
-                if (!QueryItemParamFlags(id, &single)) throw se::InputError("the game cannot give that item");
+                int type = -1;
+                uint16_t maxHeld = 0;
+                if (!QueryItemParamFlags(id, &single, &type, &maxHeld)) throw se::InputError("the game cannot give that item");
+                if ((type == 6 || type == 8) && maxHeld && qty > maxHeld) qty = maxHeld; // as DoGiveItems, for the answer
                 if (!DoGiveSingleItem(id, qty, (uint8_t)g_upgrade, true, false)) throw se::InputError("the game gave nothing (you may already hold the most it allows)");
                 return "Given: " + ItemName(id) + (single || qty == 1 ? "" : " x" + std::to_string(qty));
             };
             rows.push_back(it);
+        }
+        {
+            se::Row ga; // the mod's Give All Missing row, one entry per browser category
+            ga.id = "ds2.giveall"; ga.label = "Give all missing"; ga.tab = "Items"; ga.kind = se::List;
+            ga.desc = "One of every item you don't carry yet, by category. Weapons, shields and armor get the Upgrade level above. Saved with the game and can't be undone. Giving all spells can unlock the achievements for learning them.";
+            ga.verbs = { "Give all" };
+            ga.entries = [](const std::string&) {
+                std::vector<se::Entry> out;
+                static uint32_t ids[kMaxListedItems];
+                g_searchQuery[0] = 0;
+                for (int i = -1; i < kItemCatCount; ++i)
+                {
+                    const int cat = i < 0 ? 100 : i; // 100 = All Items
+                    out.push_back({ std::to_string(cat), Utf8(ItemCatLabel(cat)) + "  (" + std::to_string(GatherMissingItems(cat, ids, kMaxListedItems)) + ")" });
+                }
+                return out;
+            };
+            ga.act = [](double, const std::string&, const std::string& key) {
+                NeedGame();
+                const int cat = (int)se::Index(key, 101, "pick a category");
+                static uint32_t ids[kMaxListedItems];
+                g_searchQuery[0] = 0;
+                const int n = GatherMissingItems(cat, ids, kMaxListedItems);
+                if (n == 0) return std::string("You already carry all of them.");
+                const int given = DoGiveAll(ids, n, 1, (uint8_t)g_upgrade);
+                if (given == 0) throw se::InputError("the game gave nothing (you may already hold the most it allows)");
+                return "Given: " + std::to_string(given) + " of " + std::to_string(n) + ".";
+            };
+            rows.push_back(ga);
         }
 
         // ---- Reinforce Weapons ----

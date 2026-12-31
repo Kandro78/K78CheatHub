@@ -163,5 +163,13 @@
 "World": "世界",
 "X": "X",
 "Y": "Y",
-"Z": "Z"
+"Z": "Z",
+"Fly hyper speed": "飞行超高速",
+"Full bright": "全局照亮",
+"Hero light": "英雄光照",
+"Hero light radius": "英雄光照半径",
+"Flying is five times faster.": "飞行速度变为五倍。",
+"How far the hero light reaches, in metres.": "主角光照的范围，单位为米。",
+"Lights everything without shadows, caves too. 0 is off, 10 is brightest.": "无阴影地照亮一切，包括洞穴。0 为关闭，10 最亮。",
+"The hero gives off light without shadows. 0 is off, 10 is brightest.": "主角发出无阴影的光。0 为关闭，10 最亮。"
 }

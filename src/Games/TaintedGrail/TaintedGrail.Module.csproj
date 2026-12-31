@@ -26,7 +26,7 @@
     <Compile Include="*.cs" />
     <Compile Include="..\Common\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\Il2Cpp\*.cs" Link="Shared\%(Filename)%(Extension)" />
-    <Compile Include="$(ModSrc)\Cheats.cs;$(ModSrc)\Patches.cs;$(ModSrc)\ItemCatalog.cs" Link="Mod\%(Filename)%(Extension)" />
+    <Compile Include="$(ModSrc)\Cheats.cs;$(ModSrc)\Patches.cs;$(ModSrc)\ItemCatalog.cs;$(ModSrc)\GearEdits.cs" Link="Mod\%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />

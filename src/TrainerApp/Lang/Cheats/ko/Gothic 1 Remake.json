@@ -163,5 +163,13 @@
 "World": "월드",
 "X": "X",
 "Y": "Y",
-"Z": "Z"
+"Z": "Z",
+"Fly hyper speed": "비행 초고속",
+"Full bright": "전체 밝게",
+"Hero light": "영웅의 빛",
+"Hero light radius": "영웅의 빛 반경",
+"Flying is five times faster.": "비행이 다섯 배 빨라집니다.",
+"How far the hero light reaches, in metres.": "영웅의 빛이 닿는 거리(미터)입니다.",
+"Lights everything without shadows, caves too. 0 is off, 10 is brightest.": "동굴까지 모든 곳을 그림자 없이 밝힙니다. 0은 꺼짐, 10이 가장 밝습니다.",
+"The hero gives off light without shadows. 0 is off, 10 is brightest.": "영웅이 그림자 없는 빛을 냅니다. 0은 꺼짐, 10이 가장 밝습니다."
 }

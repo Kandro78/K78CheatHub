@@ -5,6 +5,8 @@ namespace Trainer.Core
     {
         public string Name { get; }
         public string ProcessName { get; }
+        // Two exes of one game (BG3: Vulkan and DX11) are "a|b" in ProcessName.
+        public string[] ProcessNames => ProcessName.Split('|');
         public int SteamAppId { get; }
         public string ModuleDll { get; }
         public string ModuleType { get; }
@@ -30,12 +32,12 @@ namespace Trainer.Core
         // List order: the title without a leading "The ".
         public string SortTitle => Title.StartsWith("The ", System.StringComparison.OrdinalIgnoreCase) ? Title.Substring(4) : Title;
 
-        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, string[] saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null, string? launchNote = null)
-            : this(name, processName, steamAppId, moduleDll, moduleType, () => saveDirs, injectAfterSeconds, method, exeFilter, title, launchNote) { }
+        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, string[] saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null, string? launchNote = null, string? launchExe = null)
+            : this(name, processName, steamAppId, moduleDll, moduleType, () => saveDirs, injectAfterSeconds, method, exeFilter, title, launchNote, launchExe) { }
 
-        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, System.Func<string[]> saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null, string? launchNote = null)
+        public GameEntry(string name, string processName, int steamAppId, string moduleDll, string moduleType, System.Func<string[]> saveDirs, int injectAfterSeconds = 5, string method = "Start", System.Func<string, bool>? exeFilter = null, string? title = null, string? launchNote = null, string? launchExe = null)
         {
-            this.launchNote = launchNote;
+            this.launchNote = launchNote; LaunchExe = launchExe;
             Name = name; Title = title ?? name; ProcessName = processName; SteamAppId = steamAppId;
             ModuleDll = moduleDll; ModuleType = moduleType; this.saveDirs = saveDirs;
             InjectAfter = System.TimeSpan.FromSeconds(injectAfterSeconds);
@@ -48,6 +50,9 @@ namespace Trainer.Core
         readonly string? launchNote;
         public string? LaunchUri => SteamAppId == 0 || launchNote != null ? null : $"steam://rungameid/{SteamAppId}";
         public string? LaunchNote => launchNote ?? (SteamAppId == 0 ? $"Start {Title} through Ubisoft Connect; the app connects when it runs" : null);
+
+        // An exe under the game folder that Play starts itself, because Steam would start an anti-cheat launcher (Elden Ring).
+        public string? LaunchExe { get; }
 
         // exePath null = the process's path could not be read: only an entry without a filter matches then.
         public bool MatchesExe(string? exePath) => ExeFilter == null || (exePath != null && ExeFilter(exePath));

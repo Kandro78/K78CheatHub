@@ -51,6 +51,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\Games\Gothic1Remake\G1RSlotSession.cs" />
     <Compile Include="..\..\src\Games\OblivionRemastered\ORFileSession.cs" />
+    <Compile Include="..\..\src\Games\BaldursGate3\BG3FileSession.cs" />
     <Compile Include="..\CheatTexts.cs" Link="CheatTexts.cs" />
   </ItemGroup>
 </Project>

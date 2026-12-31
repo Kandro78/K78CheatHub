@@ -44,6 +44,19 @@ function K.add(g, n, stacks)
   if not pcall(function() player.inventory:CreateItem(g, 1, n) end) then player.inventory:AddItem(ItemManager.CreateItem(g, 1, n)) end
   if n > 1 and K.count(g) - before == 1 then for _ = 2, n do pcall(function() player.inventory:CreateItem(g, 1, 1) end) end end
 end
+-- KCD2's washing spots look for the plain soap only and refuse the Ritterseife (soap_kcd), though the wash screen counts
+-- both. The same change and marker as the Cheat Menu's CheatMenu.AllowKnightsSoap, so the two never stack.
+function K.knightsSoap()
+  local spots = K2 and WaterTubeActionTrigger
+  if type(spots) ~= 'table' or type(spots.CanWashWithSoap) ~= 'function' or spots.cheatMenuSoap then return end
+  local vanilla = spots.CanWashWithSoap
+  spots.CanWashWithSoap = function(self, user)
+    if self.Properties.guidSoap ~= '' and user.inventory:FindItem('99733d2b-1e54-40a9-a15b-bb637f1feed5') then return true, nil end
+    return vanilla(self, user)
+  end
+  spots.cheatMenuSoap = true
+end
+pcall(K.knightsSoap)
 -- { guid, amount } entries; items this copy of the game lacks (DLC) are skipped
 function K.bundle(list)
   local added = 0
@@ -67,8 +80,8 @@ function K.cure()
   K.clearHarm()
   return 'Cured: injuries, bleeding, poison, drunkenness, hangover.'
 end
-function K.wash()
-  local a = player.actor
+function K.wash(e)
+  local a = (e or player).actor
   if K2 then a:WashDirtAndBlood(1, 1) else a:WashDirtAndBlood(1) end
   pcall(a.CleanDirt, a, 1)
   return 'Washed off dirt and blood.'
@@ -103,6 +116,7 @@ function K.near(ahead, side)
   return { x = pos.x + ahead * dir.x - side * dir.y, y = pos.y + ahead * dir.y + side * dir.x, z = pos.z + 0.3 }
 end
 function K.restore(e)
+  if not K2 then e.soul:SetState('health', 100) e.soul:SetState('stamina', 1000) return end
   if e.actor and e.actor.Revive then
     local ok, dead = pcall(function() return e.soul:GetState('health') <= 0 end)
     if ok and dead then pcall(e.actor.Revive, e.actor) end
@@ -275,15 +289,22 @@ function K.traders()
   if count == 0 then return 'No trader within 30 m.' end
   return "Traders' money topped up to 5,000 groschen: " .. count .. '.'
 end
--- KCD2: everyone hostile to Henry within 40 m gets the game's big morale hit and its surrender state
+-- everyone hostile to Henry within 40 m gets the game's big morale hit (KCD1: its 20 s "no morale") and its surrender state
 function K.scare()
   local count = 0
   for _, e in pairs(System.GetEntitiesInSphere(player:GetWorldPos(), 40) or {}) do
     if e ~= player and e.soul and e.actor then
-      local ok1, h1 = pcall(AI.Hostile, e.id, player.id)
-      local ok2, h2 = pcall(AI.Hostile, player.id, e.id)
+      local ok1, h1, ok2, h2
+      if K2 then
+        ok1, h1 = pcall(AI.Hostile, e.id, player.id)
+        ok2, h2 = pcall(AI.Hostile, player.id, e.id)
+      elseif e.human then
+        -- AI.Hostile knows nobody in KCD1; disliking Henry alone is not enough, villagers can too: the weapon must be out
+        ok1, h1 = pcall(AI.IsPersonallyHostile, e.id, player.id)
+        ok2, h2 = pcall(function() return e.soul:GetRelationship(player.this.id) < 0 and e.human:IsWeaponDrawn() end)
+      end
       if (ok1 and h1) or (ok2 and h2) then
-        pcall(e.soul.AddBuff, e.soul, '549119f2-d5c9-43f7-ab52-487b0a262d47')
+        pcall(e.soul.AddBuff, e.soul, K2 and '549119f2-d5c9-43f7-ab52-487b0a262d47' or '60e8260f-026a-491e-90c3-b3738aae3c8a')
         pcall(e.soul.AddBuff, e.soul, '5d070c0b-5891-4e1e-83c5-72120a90b015')
         count = count + 1
       end
@@ -291,21 +312,22 @@ function K.scare()
   end
   return 'Enemies scared: ' .. count .. '.'
 end
--- KCD2: the game's animal classes with a soul from its wildlife spawners
+-- the game's animal classes with a soul from its wildlife spawners (KCD1: soul.xml animal_boar, animal_deer; it has no wolf)
 local ANIMALS = { deer = { 'RoeDeerBuck', '6aba275d-cb17-4d5f-b46d-c9c2ca954aba' }, stag = { 'RedDeerStag', 'e6ff4f52-9e77-4b81-9e6d-aef3c4aeb627' },
  boar = { 'Boar', '9988bac0-35be-4e4c-b1af-2fc16c4168c2' }, wolf = { 'Wolf', 'f9418bb6-2f37-48f9-bae9-5a382aaa3533' } }
+if not K2 then ANIMALS = { stag = { 'RedDeer', '4edc5ad5-51be-0cd2-be9d-6ead0aabcf88' }, boar = { 'Boar', '4ba0a861-869f-30e3-941b-aa3872f1c6a3' } } end
 function K.animals(kind, count)
   local a, spawned = ANIMALS[kind], 0
   for i = 1, count do
     K78_SPAWNS = (K78_SPAWNS or 0) + 1
     local ok, e = pcall(System.SpawnEntity, { class = a[1], name = 'K78Spawn_' .. kind .. '_' .. K78_SPAWNS,
-      position = K.near(10, (i - (count + 1) / 2) * 2.5), properties = { guidSharedSoulId = a[2] } })
+      position = K.near(10, (i - (count + 1) / 2) * 2.5), properties = { [K2 and 'guidSharedSoulId' or 'sharedSoulGuid'] = a[2] } })
     if ok and e then spawned = spawned + 1 end
   end
   if spawned == 0 then error('the game spawned nothing') end
   return spawned .. ' spawned ahead of you.'
 end
--- KCD2: the person the camera looks at, within 8 m
+-- the person the camera looks at, within 8 m
 function K.front()
   local pos = player:GetWorldPos()
   local okD, dir = pcall(System.GetViewCameraDir)
@@ -314,7 +336,8 @@ function K.front()
   if dl < 0.01 then return nil end
   local best, bestD
   for _, e in pairs(System.GetEntitiesInSphere(pos, 8) or {}) do
-    if e ~= player and e.soul and e.actor then
+    local okH, health = pcall(function() return e.soul:GetState('health') end) -- e:IsDead() misses a freshly killed one
+    if e ~= player and e.soul and e.actor and e.human and not (okH and tonumber(health) and health <= 0) then -- never a horse or a corpse lying closer
       local p = e:GetWorldPos()
       local dx, dy = p.x - pos.x, p.y - pos.y
       local d = math.sqrt(dx * dx + dy * dy)
@@ -329,7 +352,7 @@ function K.person(what)
   local name = tostring(e:GetName())
   if what == 'heal' then
     pcall(e.soul.AddBuff, e.soul, 'bd22f98a-e61f-4d83-b39c-79d1d85b6b91') -- remove_unconsciousness
-    e.soul:SetState('health', 100)
+    e.soul:SetState('health', 1000) -- stops at the maximum (soldiers have 300)
     pcall(e.soul.SetState, e.soul, 'stamina', 1000)
     return 'Healed ' .. name .. '.'
   elseif what == 'knockout' then
@@ -369,22 +392,50 @@ function K.removePerks(list)
   end
   return n
 end
--- KCD2: the barber's styles (barber_option.xml, in its ui_order), applied as the barber does
+-- the barber's styles, applied as the barber does (KCD2: barber_option.xml in its ui_order; KCD1: BarberUtils.lua, so_barber.xml)
 local HAIRS = { 'm_hair_henry', 'm_hair_barber_11', 'm_hair_barber_16', 'm_hair_barber_07', 'm_hair_barber_13', 'm_hair_barber_14',
  'm_hair_barber_08', 'm_hair_barber_02', 'm_hair_barber_12', 'm_hair_barber_05', 'm_hair_barber_10', 'm_hair_barber_15',
  'm_hair_barber_03', 'm_hair_barber_01', 'm_hair_barber_06', 'm_hair_barber_04', 'm_hair_barber_09' }
 local BEARDS = { 'm_beard_00', 'm_beard_18', 'm_beard_17', 'UC_beard_barber_02', 'UC_beard_barber_03', 'm_beard_13', 'UC_beard_barber_07',
  'UC_beard_barber_06', 'm_beard_16', 'UC_beard_barber_04', 'UC_beard_barber_01', 'UC_beard_barber_08', 'm_beard_04', 'UC_beard_barber_05' }
 function K.style(hair)
-  local list = hair and HAIRS or BEARDS
+  local list = K2 and (hair and HAIRS or BEARDS) or hair and BarberUtils.hairGUIDs or BarberUtils.beardGUIDs
   K78_STYLE = K78_STYLE or {}
   local i = (K78_STYLE[hair and 1 or 2] or 0) % #list + 1
   K78_STYLE[hair and 1 or 2] = i
   local b = Barber:Create(player.soul)
   if hair then b:TryHair(list[i]) else b:TryBeard(list[i]) end
-  b:Commit()
+  if K2 then b:Commit() end
   Barber:Destroy(b)
   return string.format(hair and 'Hairstyle %d of %d.' or 'Beard %d of %d.', i, #list)
+end
+-- KCD1: as the game's quests (step 0) and its debug scripts (every single step) do; the ids are recipe.xml's
+function K.recipes()
+  local ids = { 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 41, 42, 43, 45, 47, 48 }
+  for _, id in ipairs(ids) do for step = 0, 9 do RPG.UnlockRecipe(player.id, id, step) end end
+  return 'Recipes learned: ' .. #ids .. '.'
+end
+-- KCD1: all of them, unasked: GetItemOwner says "Henry" too for a stolen item whose owner is gone
+function K.unsteal()
+  for _, id in pairs(player.inventory:GetInventoryTable() or {}) do ItemManager.SetItemOwner(id, player.this.id, false) end
+  return 'Everything you carry is yours now.'
+end
+-- KCD1: Henry's trunks all share one inventory (Scripts.pak final/sa_land.xml); no other two do
+function K.trunk()
+  local count, best = {}, nil
+  for _, class in ipairs({ 'Stash', 'AnimStash' }) do
+    for _, e in pairs(System.GetEntitiesByClass(class) or {}) do
+      local ok, inv = pcall(e.GetInventory, e)
+      if ok and inv then
+        local k = tostring(inv)
+        count[k] = (count[k] or 0) + 1
+        if count[k] > 1 and (not best or count[k] > count[tostring(best.inv)]) then best = { id = e.id, inv = inv } end
+      end
+    end
+  end
+  if not best then return 'Henry has no trunk yet.' end
+  player.actor:OpenInventory(best.id, E_IM_Store, best.inv, '')
+  return "Henry's trunk is open."
 end
 -- 0 Auto, 1 Rain, 2 Clear. KCD1 quests change the rain override themselves.
 function K.weather(v)
@@ -476,4 +527,55 @@ function K.unlock()
   e:Unlock()
   return 'Unlocked.'
 end
+)lua";
+
+// KCD2: the items other mods add, one "guid|name" per line, for "Give item". A short version of the Cheat Menu's tab "Mods"
+// (cheat_menu.lua, CheatMenu.LoadModItems): the same rows, no stats. Runs after GAME_ITEM_TABLES (data.inl).
+static const char* const LIB_MODITEMS = R"lua(
+local DIR = 'Libs/Tables/item/'
+local function Read(path) local ok, s = pcall(System.LoadTextFile, path) return ok and type(s) == 'string' and s or '' end
+local function Files(dir) local ok, f = pcall(System.ScanDirectory, dir, SCANDIR_FILES) return ok and type(f) == 'table' and f or {} end
+local mods, known, rows, want, text = {}, {}, {}, {}, {}
+for _, f in ipairs(Files('Libs/Tables/item')) do
+  f = string.lower(f)
+  if string.find(f, '^item__.+%.xml$') and not OWN[f] then mods[#mods + 1] = f end
+end
+if #mods == 0 then return '' end
+table.sort(mods)
+-- a mod's row with one of the game's ids only changes that item, which is in the list already
+for f in pairs(OWN) do for id in string.gmatch(Read(DIR .. f), ' Id="([^"]+)"') do known[string.lower(id)] = true end end
+for _, f in ipairs(mods) do
+  for attrs in string.gmatch((string.gsub(Read(DIR .. f), '<!%-%-.-%-%->', '')), '<[%w_]+%s([^>]*)>') do
+    local a = {}
+    for k, _, v in string.gmatch(attrs, "([%w_]+)%s*=%s*([\"'])(.-)%2") do a[k] = v end
+    local id = string.lower(a.Id or '')
+    if id ~= '' and not known[id] and (a.UIName or '') ~= '' and a.IsQuestItem ~= 'true' then
+      known[id], want[string.lower(a.UIName)] = true, true
+      rows[#rows + 1] = a
+    end
+  end
+end
+for _, f in ipairs(#rows > 0 and Files('Localization') or {}) do
+  local patch = string.find(f, '__', 1, true)
+  if patch or string.lower(f) == 'text_ui_items.xml' then
+    for row in string.gmatch(Read('Localization/' .. f), '<Row>(.-)</Row>') do
+      local c = {}
+      for cell in string.gmatch(row, '<Cell>([^<]*)</Cell>') do c[#c + 1] = cell end
+      local key = string.lower(c[1] or '')
+      if want[key] and (patch or not text[key]) then text[key] = c[3] or c[2] end
+    end
+  end
+end
+local count = {}
+for _, a in ipairs(rows) do
+  local name = text[string.lower(a.UIName)] or a.Name or a.UIName
+  name = string.gsub(string.gsub(name, '&apos;', "'"), '&quot;', '"')
+  name = string.gsub(name, '^%s+', '')   -- some texts start with a line break
+  a.shown = string.gsub(string.gsub(name, '&amp;', '&'), '[|\r\n]', ' ')
+  count[a.shown] = (count[a.shown] or 0) + 1
+end
+for i, a in ipairs(rows) do   -- many mods give all colours of a piece one name
+  rows[i] = a.Id .. '|' .. a.shown .. (count[a.shown] > 1 and a.Name and ' [' .. a.Name .. ']' or '')
+end
+return table.concat(rows, '\n')
 )lua";

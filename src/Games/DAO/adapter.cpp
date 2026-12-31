@@ -237,7 +237,7 @@ namespace
             for (size_t i = 0; i < g_items.size(); ++i)
             {
                 const ItemInfo& x = g_items[i];
-                out.push_back({ std::to_string(i), x.name + "  (" + (x.category == 6 ? "Gift: " + x.group : x.group) + ")" });
+                out.push_back({ std::to_string(i), x.name + "  (" + (x.category == 6 ? (x.prank ? "Prank gift: " : "Gift: ") + x.group : x.group) + ")" });
             }
             return out;
         };

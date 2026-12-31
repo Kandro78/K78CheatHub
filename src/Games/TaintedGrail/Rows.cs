@@ -28,6 +28,7 @@ namespace TrainerModule
         static readonly float[] CritDmgSteps = { 1f, 1.5f, 2f, 3f, 5f, 10f };
         static readonly float[] AtkSpdSteps = { 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 5f };
         static readonly float[] WealthMultSteps = { 1f, 2f, 3f, 5f, 10f };
+        static readonly float[] ClockSpeedSteps = { 0.05f, 0.1f, 0.25f, 0.5f, 1f, 1.5f, 2f, 3f, 4f };
         static readonly float[] GameSpeedSteps = { 0.25f, 0.5f, 1f, 1.5f, 2f, 3f, 4f };
 
         public static IReadOnlyList<ICheat> All()
@@ -104,7 +105,9 @@ namespace TrainerModule
                 ("Restore Now", () => { Cheats.FullRestore(); return "Restored Health, Stamina, Mana, and Wyrd Power."; }));
             Buttons("cleanse", "Clear Negative Statuses", "Removes active debuffs, curses, poison, bleed, burn, drunk, and corruption buildups.",
                 ("Cleanse", () => $"Cleared {Cheats.ClearNegativeStatuses()} negative statuses/buildups."));
-            Toggle("zeroWeight", "No Encumbrance", "Adds +100,000 carry limit and removes armor weight penalties.", () => Cheats.ZeroWeight, v => Cheats.ZeroWeight = v);
+            Toggle("zeroWeight", "No Encumbrance", "Removes the penalties for carrying too much. Armor keeps its normal weight class.", () => Cheats.ZeroWeight, v => Cheats.ZeroWeight = v);
+            Steps("armorClass", "Armor Counts As", "Weight class of everything you wear. Sets its bonuses, penalties and the armor skill you train.", new[] { 0f, 1f, 2f, 3f }, 0f, "", "", () => Cheats.ArmorClass, v => Cheats.ArmorClass = v);
+            rows[^1].Info.Options = new[] { "Normal=0", "Light=1", "Medium=2", "Heavy=3" };
             Steps("extraCarry", "Extra Carry Capacity", "Adds extra carry weight limit on top of your normal capacity.", CarrySteps, 0f, "+", "", () => Cheats.ExtraCarryWeight, v => Cheats.ExtraCarryWeight = v);
             Steps("moveSpeed", "Movement Speed Multiplier", "Multiplies walking and running speed.", MoveSteps, 1f, "x", "", () => Cheats.MoveSpeedMult, v => Cheats.MoveSpeedMult = v);
             Steps("sprintSpeed", "Sprint Speed Multiplier", "Multiplies sprint speed.", MoveSteps, 1f, "x", "", () => Cheats.SprintSpeedMult, v => Cheats.SprintSpeedMult = v);
@@ -229,8 +232,24 @@ namespace TrainerModule
                 ("+1 Lv", () => $"Upgraded {Cheats.UpgradeEquippedGear(1)} equipped items."),
                 ("+5 Lv", () => $"Upgraded {Cheats.UpgradeEquippedGear(5)} equipped items."),
                 ("Lighten +1", () => $"Reduced weight on {Cheats.ReduceEquippedGearWeight(1)} equipped items."));
+            Toggle("useGearEdits", "Use Gear Edits", "Switches all gear edits on or off. The values stay saved.", () => Cheats.UseGearEdits, v => Cheats.UseGearEdits = v);
+            List("editGear", "Edit Gear", "Change the stats of the gear you wear. Applies to every copy you carry, in all saves.",
+                new[] { "Set", "Original", "Reset Item" },
+                GearEntries,
+                (verb, key, args) =>
+                {
+                    int bar = key.IndexOf('|');
+                    var item = GearEdits.Editable().FirstOrDefault(i => bar > 0 && i.Template.GUID == key.Substring(0, bar)) ?? throw new ArgumentException("equip this item first");
+                    if (verb == 2) { GearEdits.ResetItem(item); return $"{item.DisplayName}: all values back to the original."; }
+                    var stat = GearEdits.StatsFor(item).First(s => s.Id == key.Substring(bar + 1));
+                    GearEdits.Set(item, stat, verb == 0 ? Number(args) : GearEdits.OriginalShown(item, stat));
+                    return $"{item.DisplayName}, {stat.Label()}: {GearValue(stat, GearEdits.Shown(item, stat))}" + (Cheats.UseGearEdits ? "" : ". Switch on Use Gear Edits to apply it.");
+                }, argsHint: "Value=v");
+            Buttons("resetGearEdits", "Reset All Gear Edits", "Also covers edited items you are not wearing right now.",
+                ("Reset All", () => { int n = GearEdits.ItemCount; GearEdits.ResetAll(); return $"Reset {n} edited items."; }));
             Toggle("autoLockpick", "Instant Auto-Lockpick & Dig", "Skips the lockpicking minigame and opens locks immediately.", () => Cheats.AutoLockpick, v => Cheats.AutoLockpick = v);
-            Toggle("unbreakPicks", "Unbreakable Lockpicks & 3x Sweet-Spot", "Lockpicks take zero damage and have triple tolerance.", () => Cheats.UnbreakableLockpicks, v => Cheats.UnbreakableLockpicks = v);
+            Toggle("unbreakPicks", "Unbreakable Lockpicks", "Lockpicks never take damage. Lockpicking difficulty stays the same.", () => Cheats.UnbreakableLockpicks, v => Cheats.UnbreakableLockpicks = v);
+            Toggle("wideSweetSpot", "3x Lockpick Sweet-Spot", "Triples the tolerance in the lockpicking minigame, so locks are easier to open.", () => Cheats.WideSweetSpot, v => Cheats.WideSweetSpot = v);
 
             // ---- 5. Item Browser ----
             group = "Item Browser";
@@ -272,6 +291,8 @@ namespace TrainerModule
                 ("+3h", () => { Cheats.SkipHours(3); return $"Time: {Cheats.GetCurrentTimeString()}"; }),
                 ("+6h", () => { Cheats.SkipHours(6); return $"Time: {Cheats.GetCurrentTimeString()}"; }));
             Toggle("freezeTime", "Freeze Time of Day", "Pauses the day-night cycle at the current hour.", () => Cheats.FreezeTimeOfDay, v => Cheats.FreezeTimeOfDay = v);
+            Steps("daySpeed", "Day Speed", "How fast the clock runs during the day (x0.5 = days last twice as long).", ClockSpeedSteps, 1f, "x", "", () => Cheats.DaySpeed, v => Cheats.DaySpeed = v);
+            Steps("nightSpeed", "Night Speed", "How fast the clock runs at night (x2 = nights are over in half the time).", ClockSpeedSteps, 1f, "x", "", () => Cheats.NightSpeed, v => Cheats.NightSpeed = v);
             Buttons("weather", "Weather & Precipitation", "Cycle to the next weather preset or toggle rain and snow.",
                 ("Next Preset", () => { Cheats.NextWeatherPreset(); return "Switched weather preset."; }),
                 ("Toggle Rain/Clear", () => Cheats.TogglePrecipitation() ? "Precipitation resumed." : "Precipitation stopped."));
@@ -385,6 +406,13 @@ namespace TrainerModule
             return PointPools().Select((p, i) => $"{i}\t{p.name}: {h?.Stat(p.stat)?.BaseInt ?? 0}");
         }
 
+        static string GearValue(GearStat stat, float v) => string.Format(CultureInfo.InvariantCulture, stat.Fmt, v);
+
+        static IEnumerable<string> GearEntries() =>
+            GearEdits.Editable().SelectMany(i => GearEdits.StatsFor(i).Select(s =>
+                $"{i.Template.GUID}|{s.Id}\t{i.DisplayName}, {s.Label()}: {GearValue(s, GearEdits.Shown(i, s))}"
+                + (GearEdits.Has(i, s) ? $" (original {GearValue(s, GearEdits.OriginalShown(i, s))})" : "")));
+
         static IEnumerable<string> AttributeEntries()
         {
             var h = Cheats.HeroNow;
@@ -453,6 +481,9 @@ namespace TrainerModule
         static string Arg(string args) =>
             (args ?? "").Split(';').Select(p => p.Split('=')).Where(p => p.Length == 2 && p[0].Trim() == "v").Select(p => p[1].Trim()).FirstOrDefault()
             ?? throw new ArgumentException("type a value first");
+
+        internal static float Number(string args) =>
+            float.TryParse(Arg(args).Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out float n) && float.IsFinite(n) ? n : throw new FormatException("not a number");
 
         static int Whole(string args) =>
             int.TryParse(Arg(args), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : throw new FormatException("not a whole number");

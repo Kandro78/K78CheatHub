@@ -3,10 +3,9 @@
 param([string]$Msgs = "$PSScriptRoot\save-rows.txt")
 $ErrorActionPreference = 'Stop'
 $sp = $PSScriptRoot
-$lock = 'G:\Modding stuff\testing\game.lock'
-foreach ($w in 1..80) { if (-not (Test-Path $lock) -and -not (Get-Process G1R-Win64-Shipping -EA SilentlyContinue)) { break }; Start-Sleep 15 }
-if ((Test-Path $lock) -or (Get-Process G1R-Win64-Shipping -EA SilentlyContinue)) { "busy: $(Get-Content $lock -EA SilentlyContinue)"; return }
-New-Item $lock -Value "Gothic 1 Remake hub-module-save-rows $(Get-Date -Format s)" | Out-Null
+. 'G:\Modding stuff\tools\selftest-common.ps1'
+try { Enter-GameLock 'Gothic1Remake' 120 -Visible } catch { "busy: $_"; return }
+if (Get-Process G1R-Win64-Shipping -EA SilentlyContinue) { Exit-GameLock; 'busy: the game is already running'; return }
 "open windows: $((Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle } | ForEach-Object ProcessName | Sort-Object -Unique) -join ', ')"
 . 'G:\Modding stuff\Gothic 1 Remake\Gothic-1-Remake-Cheatmenu\tools\selftest\g1r-bot.ps1'
 $saved = "$env:LOCALAPPDATA\G1R\Saved"
@@ -41,5 +40,5 @@ finally {
     "Mods.ini restored: $((Get-FileHash "$saved\Mods.ini").Hash -eq (Get-FileHash "$bk\Mods.ini").Hash)"
     Get-ChildItem "$bk\SaveGames" -File | ForEach-Object { $d = "$saved\SaveGames\$($_.Name)"; if ((Test-Path $d) -and ((Get-FileHash $d).Hash -ne (Get-FileHash $_.FullName).Hash)) { Copy-Item $_.FullName $d -Force; "restored $($_.Name)" } }
     Get-ChildItem "$saved\SaveGames" -File | Where-Object { -not (Test-Path "$bk\SaveGames\$($_.Name)") } | ForEach-Object { "NEW save file (left in place): $($_.Name)" }
-    Remove-Item $lock -Force; 'lock removed'
+    Exit-GameLock; 'lock removed'
 }

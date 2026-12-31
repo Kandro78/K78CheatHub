@@ -31,6 +31,37 @@ public class HubFeaturesTests
     }
 
     [Fact]
+    public void SharedTheme_StaleWindowCannotUndoThemeOrOverwriteGamesOnThemeEdit()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "obj_theme_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "settings.json");
+            var first = new Settings();
+            first.SaveShared(path);
+            var second = Settings.Load(path);
+            first.For("Hades").AutoConnect = false;
+            first.SoundCues = false;
+            first.SaveShared(path);
+            second.SaveShared(path, s => { s.Theme = "Violet"; s.EffectsPaused = true; });
+            Assert.False(Settings.Load(path).SoundCues);
+            Assert.False(Settings.Load(path).For("Hades").AutoConnect);
+            Assert.True(first.SaveShared(path));
+            Assert.True(first.EffectsPaused);
+            Assert.Equal("Violet", Settings.Load(path).Theme);
+            first.SaveShared(path, s => s.FavoriteThemes = new() { "Venom" });
+            second.SaveShared(path, s => s.ThemeMode = "random");
+            Assert.Equal(new[] { "Venom" }, second.FavoriteThemes);
+            Assert.Equal("random", Settings.Load(path).ThemeMode);
+            File.WriteAllText(path, "{");
+            Assert.Throws<IOException>(() => first.SaveShared(path, s => s.Theme = "Abyss"));
+            Assert.Equal("{", File.ReadAllText(path));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void Settings_PinnedAndSoundCues_PersistAndDefaultCleanly()
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "obj_hubfeat_" + Guid.NewGuid().ToString("N"));
@@ -41,14 +72,21 @@ public class HubFeaturesTests
             File.WriteAllText(p, "{\"Games\":{\"Hades\":{\"AutoConnect\":true}}}");
             var loaded = Settings.Load(p);
             Assert.True(loaded.SoundCues);
+            Assert.Null(loaded.Theme);
             Assert.Empty(loaded.For("Hades").Pinned);
 
             loaded.SoundCues = false;
+            loaded.Theme = "Abyss";
+            loaded.ThemeMode = "random";
+            loaded.FavoriteThemes = new() { "Venom", "Blood Moon" };
             loaded.For("Hades").Pinned.Add("z.god");
             loaded.Save(p);
 
             var again = Settings.Load(p);
             Assert.False(again.SoundCues);
+            Assert.Equal("Abyss", again.Theme);
+            Assert.Equal("random", again.ThemeMode);
+            Assert.Equal(new[] { "Venom", "Blood Moon" }, again.FavoriteThemes);
             Assert.Equal(new[] { "z.god" }, again.For("Hades").Pinned);
         }
         finally { Directory.Delete(dir, true); }
@@ -242,14 +280,33 @@ public class HubFeaturesTests
             File.WriteAllText(Path.Combine(bin, "versionlib-1-7-104-0.bin"), "ok");
             var ready = GameReadiness.Inspect(skyrim, gameDir, backups);
             Assert.Contains(ready, x => x.Tone == "Good" && x.Text.Contains("Address Library"));
+            var er = Games.All.Single(g => g.Name == "Elden Ring");
+            Assert.DoesNotContain(GameReadiness.Inspect(er, gameDir, backups), x => x.Tone == "Wait");
+            var erDir = Path.Combine(dir, "EldenRing");
+            Directory.CreateDirectory(Path.Combine(erDir, "Game"));
+            File.WriteAllText(Path.Combine(erDir, "Game", "dinput8.dll"), "");
+            File.WriteAllText(Path.Combine(erDir, "Game", "ERCheatMenu.log"), "");
+            Assert.Contains(GameReadiness.Inspect(er, erDir, backups), x => x.Tone == "Wait" && x.Text.Contains("Elden Ring Cheat Menu"));
             var ds3 = Games.All.Single(g => g.Name == "Dark Souls III");
             var souls = GameReadiness.Inspect(ds3, gameDir, backups);
-            Assert.Contains(souls, x => x.Text.Contains("Play starts DS3 offline"));
+            Assert.Contains(souls, x => x.Text.Contains("Play starts the game offline"));
             Directory.CreateDirectory(Path.Combine(gameDir, "Game"));
             File.WriteAllText(Path.Combine(gameDir, "Game", "dinput8.dll"), "");
             File.WriteAllText(Path.Combine(gameDir, "Game", "DS3CheatMenu.log"), "");
             Assert.Contains(GameReadiness.Inspect(ds3, gameDir, backups),
                 x => x.Tone == "Wait" && x.Text.Contains("DS3 Cheat Menu"));
+            var sekiro = Games.All.Single(g => g.Name == "Sekiro");
+            Assert.DoesNotContain(GameReadiness.Inspect(sekiro, gameDir, backups), x => x.Tone == "Wait");
+            File.WriteAllText(Path.Combine(gameDir, "dinput8.dll"), "");
+            File.WriteAllText(Path.Combine(gameDir, "SekiroCheatMenu.log"), "");
+            Assert.Contains(GameReadiness.Inspect(sekiro, gameDir, backups),
+                x => x.Tone == "Wait" && x.Text.Contains("Sekiro Cheat Menu"));
+            var ds1 = Games.All.Single(g => g.Name == "Dark Souls Remastered");
+            Assert.True(Connector.StartsOffline(ds1));
+            Assert.DoesNotContain(GameReadiness.Inspect(ds1, gameDir, backups), x => x.Tone == "Wait"); // another game's dinput8.dll
+            File.WriteAllText(Path.Combine(gameDir, "DS1CheatMenu.log"), "");
+            Assert.Contains(GameReadiness.Inspect(ds1, gameDir, backups),
+                x => x.Tone == "Wait" && x.Text.Contains("DS1 Cheat Menu"));
         }
         finally { Directory.Delete(dir, true); }
     }

@@ -163,5 +163,13 @@
 "World": "Mundo",
 "X": "X",
 "Y": "Y",
-"Z": "Z"
+"Z": "Z",
+"Fly hyper speed": "Voo: hipervelocidade",
+"Full bright": "Iluminar tudo",
+"Hero light": "Luz do herói",
+"Hero light radius": "Raio da luz",
+"Flying is five times faster.": "O voo fica cinco vezes mais rápido.",
+"How far the hero light reaches, in metres.": "Até onde a luz do herói alcança, em metros.",
+"Lights everything without shadows, caves too. 0 is off, 10 is brightest.": "Ilumina tudo sem sombras, inclusive cavernas. 0 é desligado, 10 é o mais claro.",
+"The hero gives off light without shadows. 0 is off, 10 is brightest.": "O herói emite luz sem sombras. 0 é desligado, 10 é o mais claro."
 }

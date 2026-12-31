@@ -68,10 +68,25 @@ internal static class GameReadiness
                     if (File.Exists(Path.Combine(gameDir, "bin_ship", "dinput8.dll")))
                         lines.Add(("Wait", L.T("Move bin_ship\\dinput8.dll (DAO Cheat Menu) out while using the hub.")));
                     break;
+                case "Elden Ring":
+                    if (File.Exists(Path.Combine(gameDir, "Game", "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "Game", "ERCheatMenu.log")))
+                        lines.Add(("Wait", L.T("Game\\dinput8.dll is a mod: the hub does not start while the Elden Ring Cheat Menu is loaded.")));
+                    lines.Add(("Dim", L.T("Use this Play button: it starts the game offline, without Easy Anti-Cheat. Steam's Play does not.")));
+                    break;
                 case "Dark Souls III":
                     if (File.Exists(Path.Combine(gameDir, "Game", "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "Game", "DS3CheatMenu.log")))
                         lines.Add(("Wait", L.T("Game\\dinput8.dll is a mod: the hub does not start while the DS3 Cheat Menu is loaded.")));
-                    lines.Add(("Dim", L.T("Play starts DS3 offline. Check for Offline on the title screen.")));
+                    lines.Add(("Dim", L.T("Play starts the game offline. Check for Offline on the title screen.")));
+                    break;
+                case "Sekiro":
+                    if (File.Exists(Path.Combine(gameDir, "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "SekiroCheatMenu.log")))
+                        lines.Add(("Wait", L.T("dinput8.dll is a mod: the hub does not start while the Sekiro Cheat Menu is loaded.")));
+                    lines.Add(("Dim", L.T("Play starts the game offline. Check for Offline on the title screen.")));
+                    break;
+                case "Dark Souls Remastered":
+                    if (File.Exists(Path.Combine(gameDir, "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "DS1CheatMenu.log")))
+                        lines.Add(("Wait", L.T("dinput8.dll is a mod: the hub does not start while the DS1 Cheat Menu is loaded.")));
+                    lines.Add(("Dim", L.T("Play starts the game offline. Check for Offline on the title screen.")));
                     break;
                 case "Dark Souls II":
                     if (File.Exists(Path.Combine(gameDir, "Game", "dinput8.dll")) && File.Exists(Path.Combine(gameDir, "Game", "DS2CheatMenu.ini")))
@@ -97,6 +112,11 @@ internal static class GameReadiness
                     lines.Add(ORFileSession.ModEnabled(binDir)
                         ? ("Good", L.T("UE4SS + ORCheatMenu enabled: the hub will drive the mod."))
                         : ("Good", L.T("Ready without UE4SS or a mod (load a save before using cheats).")));
+                    break;
+                case BG3FileSession.BG3Game:
+                    lines.Add(BG3FileSession.ModInstalled(gameDir)
+                        ? ("Good", L.T("Script Extender and BG3 Cheat Menu found: the hub will drive the mod (1.1.0 or newer)."))
+                        : ("Wait", L.T("Install Norbyte's Script Extender and the BG3 Cheat Menu 1.1.0 or newer; the hub drives that mod.")));
                     break;
                 case "Lords of the Fallen":
                     lines.Add(ORFileSession.ModEnabled(Path.Combine(gameDir, "LOTF2", "Binaries", "Win64"), folder: ORFileSession.LotFFolder)

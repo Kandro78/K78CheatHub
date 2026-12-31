@@ -11,6 +11,7 @@ namespace TaintedGrailCheatMenu
         internal static readonly ConfigEntry<string> FavoritesConfig = new ConfigEntry<string>("");
         internal static readonly ConfigEntry<string> RecentConfig = new ConfigEntry<string>("");
         internal static readonly ConfigEntry<string> WaypointsConfig = new ConfigEntry<string>("");
+        internal static readonly ConfigEntry<string> GearEditsConfig = new ConfigEntry<string>("");
 
         // In BepInEx\config, not the plugin folder: the hub's "Remove plugin" deletes that folder.
         static string PositionsPath => Path.Combine(BepInEx.Paths.ConfigPath, "K78CheatHub.TaintedGrail.positions.txt");
@@ -33,6 +34,21 @@ namespace TaintedGrailCheatMenu
             catch (Exception) { }
         }
 
+        static string GearEditsPath => Path.Combine(BepInEx.Paths.ConfigPath, "K78CheatHub.TaintedGrail.gearedits.txt");
+
+        internal static void LoadSavedGearEdits()
+        {
+            try { if (File.Exists(GearEditsPath)) GearEditsConfig.Value = File.ReadAllText(GearEditsPath).Trim(); }
+            catch (Exception e) { Logger.LogWarning("Gear edits not loaded: " + e.Message); }
+            GearEdits.Load();
+        }
+
+        internal static void PersistGearEdits()
+        {
+            try { File.WriteAllText(GearEditsPath, GearEditsConfig.Value ?? ""); }
+            catch (Exception e) { Logger.LogWarning("Gear edits not saved: " + e.Message); }
+        }
+
         internal static void SaveToggleStates() { }
     }
 
@@ -45,6 +61,8 @@ namespace TaintedGrailCheatMenu
     internal static class Loc
     {
         internal static string ActiveCode => "en";
+        internal static string T(string key, string text) => text;
+        internal static string Vanilla(string id, string text) => text;
         internal static string Armor => "Armor";
         internal static string BaseDamage => "Damage";
         internal static string Weight => "Weight";

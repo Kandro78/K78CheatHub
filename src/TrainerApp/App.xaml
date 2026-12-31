@@ -4,47 +4,33 @@
              xmlns:local="clr-namespace:TrainerApp"
              StartupUri="MainWindow.xaml">
   <Application.Resources>
-    <!-- Colour tokens: red noir with a blue second accent. Red marks what is on (switches, on-rows, counts) and the one
+    <!-- Theme colors with a separate blue action accent. The primary color marks what is on (switches, on-rows, counts) and the one
          primary button; blue marks action buttons, keyboard focus and text selection. Neutrals are near-black zinc. -->
-    <SolidColorBrush x:Key="Bg" Color="#000000"/>
+    <SolidColorBrush x:Key="Bg" Color="{Binding Base, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="Particle" Color="{Binding Particle, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="Dust" Color="{Binding Dust, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="SwitchKnob" Color="{Binding SwitchKnob, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <local:SteamIcon x:Key="SteamIcon"/>
     <!-- Backdrop layers (MainWindow), as the reference: blood-black fading to black downwards, a soft red haze in the
          middle and two layers of stars drifting up at different speeds (parallax). -->
     <LinearGradientBrush x:Key="Fade" StartPoint="0,0" EndPoint="0,1">
-      <GradientStop Color="#1A0505" Offset="0"/>
-      <GradientStop Color="#000000" Offset="1"/>
+      <GradientStop Color="{Binding Sky, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0"/>
+      <GradientStop Color="{Binding Base, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="1"/>
     </LinearGradientBrush>
     <RadialGradientBrush x:Key="Glow" Center="0.55,0.42" GradientOrigin="0.55,0.42" RadiusX="0.55" RadiusY="0.5">
-      <GradientStop Color="#1FDC2626" Offset="0.0"/>
-      <GradientStop Color="#0DDC2626" Offset="0.5"/>
-      <GradientStop Color="#00DC2626" Offset="1"/>
+      <GradientStop Color="{Binding Halo, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0.0"/>
+      <GradientStop Color="{Binding Haze, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0.5"/>
+      <GradientStop Color="{Binding Clear, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="1"/>
     </RadialGradientBrush>
-    <DrawingBrush x:Key="StarsBig" TileMode="Tile" Viewport="0,0,700,700" ViewportUnits="Absolute" Viewbox="0,0,700,700" ViewboxUnits="Absolute">
-      <DrawingBrush.Drawing>
-        <DrawingGroup>
-          <GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,700,700"/></GeometryDrawing.Geometry></GeometryDrawing>
-          <GeometryDrawing Brush="#B3FFFFFF"><GeometryDrawing.Geometry><GeometryGroup><EllipseGeometry Center="62,228" RadiusX="1" RadiusY="1"/><EllipseGeometry Center="395,117" RadiusX="1" RadiusY="1"/><EllipseGeometry Center="228,445" RadiusX="1" RadiusY="1"/><EllipseGeometry Center="550,150" RadiusX="1" RadiusY="1"/><EllipseGeometry Center="100,600" RadiusX="1" RadiusY="1"/><EllipseGeometry Center="650,550" RadiusX="1" RadiusY="1"/><EllipseGeometry Center="300,350" RadiusX="1" RadiusY="1"/><EllipseGeometry Center="480,640" RadiusX="1" RadiusY="1"/></GeometryGroup></GeometryDrawing.Geometry></GeometryDrawing>
-        </DrawingGroup>
-      </DrawingBrush.Drawing>
-    </DrawingBrush>
-    <DrawingBrush x:Key="Stars" TileMode="Tile" Viewport="0,0,560,560" ViewportUnits="Absolute" Viewbox="0,0,560,560" ViewboxUnits="Absolute">
-      <DrawingBrush.Drawing>
-        <DrawingGroup>
-          <GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,560,560"/></GeometryDrawing.Geometry></GeometryDrawing>
-          <GeometryDrawing Brush="#80FFFFFF"><GeometryDrawing.Geometry><GeometryGroup><EllipseGeometry Center="196,102" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="311,267" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="441,38" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="154,414" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="197,486" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="391,13" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="245,182" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="359,438" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="349,420" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="194,182" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="373,377" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="59,214" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="107,203" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="151,481" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="302,153" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="541,267" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="175,516" RadiusX="0.7" RadiusY="0.7"/><EllipseGeometry Center="403,88" RadiusX="0.7" RadiusY="0.7"/></GeometryGroup></GeometryDrawing.Geometry></GeometryDrawing>
-          <GeometryDrawing Brush="#B3FFFFFF"><GeometryDrawing.Geometry><GeometryGroup><EllipseGeometry Center="523,5" RadiusX="1.1" RadiusY="1.1"/><EllipseGeometry Center="117,473" RadiusX="1.1" RadiusY="1.1"/><EllipseGeometry Center="377,237" RadiusX="1.1" RadiusY="1.1"/><EllipseGeometry Center="446,91" RadiusX="1.1" RadiusY="1.1"/><EllipseGeometry Center="425,422" RadiusX="1.1" RadiusY="1.1"/></GeometryGroup></GeometryDrawing.Geometry></GeometryDrawing>
-        </DrawingGroup>
-      </DrawingBrush.Drawing>
-    </DrawingBrush>
     <!-- Glass surfaces: translucent black with a white/10 hairline, as the reference's nav pill and cards. -->
-    <SolidColorBrush x:Key="Glass" Color="#B3070708"/>
-    <SolidColorBrush x:Key="GlassDeep" Color="#A6000000"/>
+    <SolidColorBrush x:Key="Glass" Color="{Binding Panel, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="GlassDeep" Color="{Binding Deep, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <SolidColorBrush x:Key="GlassLine" Color="#1CFFFFFF"/>
     <SolidColorBrush x:Key="Chip" Color="#0DFFFFFF"/>
     <!-- Cards as the reference's feature cards (zinc-900/50 to black), near-opaque: stars must not land in text. -->
     <LinearGradientBrush x:Key="Card" StartPoint="0,0" EndPoint="0,1">
-      <GradientStop Color="#F20D0D0E" Offset="0"/>
-      <GradientStop Color="#F2000000" Offset="1"/>
+      <GradientStop Color="{Binding CardTop, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0"/>
+      <GradientStop Color="{Binding CardBottom, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="1"/>
     </LinearGradientBrush>
     <SolidColorBrush x:Key="CardLine" Color="#1AFFFFFF"/>
     <!-- Headline text: white fading to white/40 downwards (the reference's h1). -->
@@ -53,51 +39,54 @@
       <GradientStop Color="#FFFFFFFF" Offset="0.5"/>
       <GradientStop Color="#66FFFFFF" Offset="1"/>
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="Divider" Color="#1C1C21"/>
-    <SolidColorBrush x:Key="RowHover" Color="#121215"/>
-    <SolidColorBrush x:Key="RowOn" Color="#1E0A0F"/>
-    <SolidColorBrush x:Key="RowOnHover" Color="#271015"/>
+    <SolidColorBrush x:Key="Divider" Color="{Binding Divider, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="RowHover" Color="{Binding Hover, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="RowOn" Color="{Binding Enabled, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="RowOnHover" Color="{Binding EnabledHover, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <!-- Cheat row hover as the reference's feature cards: grey on the left warming to red on the right. -->
     <LinearGradientBrush x:Key="RowHoverGlow" StartPoint="0,0.5" EndPoint="1,0.5">
-      <GradientStop Color="#121215" Offset="0"/>
-      <GradientStop Color="#2A0D13" Offset="1"/>
+      <GradientStop Color="{Binding Hover, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0"/>
+      <GradientStop Color="{Binding HoverEnd, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="RowOnHoverGlow" StartPoint="0,0.5" EndPoint="1,0.5">
-      <GradientStop Color="#1E0A0F" Offset="0"/>
-      <GradientStop Color="#3A0F18" Offset="1"/>
+      <GradientStop Color="{Binding Enabled, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0"/>
+      <GradientStop Color="{Binding EnabledEnd, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="1"/>
     </LinearGradientBrush>
-    <!-- Hover tint of plain buttons (Action overrides both with blue). -->
-    <SolidColorBrush x:Key="BtnHoverFill" Color="#1FEF233C"/>
-    <SolidColorBrush x:Key="BtnHoverLine" Color="#99EF233C"/>
+    <!-- Hover tint of plain buttons (Action overrides both with its own palette). -->
+    <SolidColorBrush x:Key="BtnHoverFill" Color="{Binding Tint, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="BtnHoverLine" Color="{Binding Outline, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <SolidColorBrush x:Key="Field" Color="#0AFFFFFF"/>
-    <SolidColorBrush x:Key="Control" Color="#18181B"/>
-    <SolidColorBrush x:Key="ControlLine" Color="#27272A"/> <!-- zinc-800, the reference's secondary button edge -->
+    <SolidColorBrush x:Key="Control" Color="{Binding Control, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="ControlLine" Color="{Binding Edge, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/> <!-- zinc-800, the reference's secondary button edge -->
     <SolidColorBrush x:Key="ControlFg" Color="#D4D4D8"/>
-    <SolidColorBrush x:Key="Hover" Color="#27272A"/>
+    <SolidColorBrush x:Key="Hover" Color="{Binding Edge, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <SolidColorBrush x:Key="Line" Color="#1FFFFFFF"/>
-    <SolidColorBrush x:Key="Track" Color="#2A2A31"/>
+    <SolidColorBrush x:Key="Track" Color="{Binding Track, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <SolidColorBrush x:Key="Knob" Color="#D4D4D8"/>
-    <SolidColorBrush x:Key="Selected" Color="#3A0E16"/>
-    <SolidColorBrush x:Key="Badge" Color="#FFB3BD"/>
-    <SolidColorBrush x:Key="ActionBg" Color="#0D1830"/>
-    <SolidColorBrush x:Key="ActionLine" Color="#1F3A6B"/>
-    <SolidColorBrush x:Key="ActionFg" Color="#A8C7FF"/>
-    <SolidColorBrush x:Key="Focus" Color="#4C8DFF"/>
-    <SolidColorBrush x:Key="Fg" Color="#F4F4F5"/>
+    <SolidColorBrush x:Key="Selected" Color="{Binding Selected, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="SelectionText" Color="{Binding SelectionText, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="PlayIcon" Color="{Binding PlayIcon, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="Marker" Color="{Binding Marker, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="Badge" Color="{Binding Badge, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="ActionBg" Color="{Binding ActionBg, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="ActionLine" Color="{Binding ActionLine, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="ActionFg" Color="{Binding ActionFg, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="Focus" Color="{Binding Focus, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="Fg" Color="{Binding Text, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <SolidColorBrush x:Key="Soft" Color="#A1A1AA"/>
     <SolidColorBrush x:Key="Dim" Color="#8B8B94"/>
-    <SolidColorBrush x:Key="Accent" Color="#EF233C"/>
-    <SolidColorBrush x:Key="AccentHover" Color="#FF4258"/>
+    <SolidColorBrush x:Key="Accent" Color="{Binding Accent, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="AccentHover" Color="{Binding Bright, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="Good" Color="#6FD08C"/>
-    <SolidColorBrush x:Key="GoodBg" Color="#0E1F15"/>
-    <SolidColorBrush x:Key="GoodLine" Color="#24452F"/>
-    <SolidColorBrush x:Key="GoodFg" Color="#D5F2DF"/>
-    <SolidColorBrush x:Key="Wait" Color="#E0AF68"/>
-    <SolidColorBrush x:Key="Bad" Color="#FF6B7A"/>
-    <SolidColorBrush x:Key="BadBg" Color="#2A0D12"/>
-    <SolidColorBrush x:Key="BadLine" Color="#52202A"/>
-    <SolidColorBrush x:Key="BadFg" Color="#FFD6DB"/>
+    <SolidColorBrush x:Key="Good" Color="{Binding Good, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="GoodBg" Color="{Binding GoodBg, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="GoodLine" Color="{Binding GoodLine, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="GoodFg" Color="{Binding GoodFg, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="Wait" Color="{Binding Wait, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="Bad" Color="{Binding Bad, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="BadBg" Color="{Binding BadBg, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="BadLine" Color="{Binding BadLine, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+    <SolidColorBrush x:Key="BadFg" Color="{Binding BadFg, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
     <FontFamily x:Key="UiFont">pack://application:,,,/Fonts/#Inter</FontFamily>
     <FontFamily x:Key="HeadFont">pack://application:,,,/Fonts/#Manrope</FontFamily>
     <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>
@@ -121,7 +110,7 @@
       <ControlTemplate.Triggers>
         <Trigger Property="IsChecked" Value="True">
           <Setter TargetName="track" Property="Background" Value="{StaticResource Accent}"/>
-          <Setter TargetName="knob" Property="Fill" Value="{StaticResource OnAccent}"/>
+          <Setter TargetName="knob" Property="Fill" Value="{StaticResource SwitchKnob}"/>
           <Trigger.EnterActions>
             <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="slide" Storyboard.TargetProperty="X" To="16" Duration="0:0:0.14"/></Storyboard></BeginStoryboard>
           </Trigger.EnterActions>
@@ -164,7 +153,7 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="track" Property="Background" Value="{StaticResource Accent}"/>
-                <Setter TargetName="knob" Property="Fill" Value="{StaticResource OnAccent}"/>
+                <Setter TargetName="knob" Property="Fill" Value="{StaticResource SwitchKnob}"/>
                 <Trigger.EnterActions>
                   <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="slide" Storyboard.TargetProperty="X" To="16" Duration="0:0:0.14"/></Storyboard></BeginStoryboard>
                 </Trigger.EnterActions>
@@ -194,7 +183,7 @@
             <Grid>
               <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                       BorderThickness="1" CornerRadius="{StaticResource R}"/>
-              <!-- Hover as the reference's secondary pills: a tinted edge and fill fading in (red; Action's own blue). -->
+              <!-- Hover as the reference's secondary pills: a tinted edge and fill fading in for this theme. -->
               <Border x:Name="hl" Opacity="0" BorderThickness="1" CornerRadius="{StaticResource R}" IsHitTestVisible="False"
                       Background="{DynamicResource BtnHoverFill}" BorderBrush="{DynamicResource BtnHoverLine}"/>
               <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -222,8 +211,8 @@
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="MinWidth" Value="76"/>
       <Style.Resources>
-        <SolidColorBrush x:Key="BtnHoverFill" Color="#262F5FBF"/>
-        <SolidColorBrush x:Key="BtnHoverLine" Color="#994C8DFF"/>
+        <SolidColorBrush x:Key="BtnHoverFill" Color="{Binding ActionHover, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
+        <SolidColorBrush x:Key="BtnHoverLine" Color="{Binding ActionOutline, Source={x:Static local:Themes.Colors}, Mode=OneWay}"/>
       </Style.Resources>
     </Style>
 
@@ -254,9 +243,9 @@
               <Border.Background>
                 <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
                   <LinearGradientBrush.RelativeTransform><RotateTransform CenterX="0.5" CenterY="0.5" Angle="30"/></LinearGradientBrush.RelativeTransform>
-                  <GradientStop Color="#050506" Offset="0"/>
-                  <GradientStop Color="#050506" Offset="0.4"/>
-                  <GradientStop Color="#4A0D16" Offset="1"/>
+                  <GradientStop Color="{Binding Button, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0"/>
+                  <GradientStop Color="{Binding Button, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0.4"/>
+                  <GradientStop Color="{Binding ButtonEnd, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="1"/>
                 </LinearGradientBrush>
               </Border.Background>
               <Border.BorderBrush>
@@ -264,11 +253,11 @@
                   <LinearGradientBrush.RelativeTransform><RotateTransform CenterX="0.5" CenterY="0.5" Angle="30"/></LinearGradientBrush.RelativeTransform>
                   <GradientStop Color="#1AFFFFFF" Offset="0"/>
                   <GradientStop Color="#1AFFFFFF" Offset="0.55"/>
-                  <GradientStop Color="#CCEF233C" Offset="0.78"/>
-                  <GradientStop Color="#FF4258" Offset="1"/>
+                  <GradientStop Color="{Binding Rim, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="0.78"/>
+                  <GradientStop Color="{Binding Bright, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Offset="1"/>
                 </LinearGradientBrush>
               </Border.BorderBrush>
-              <Border.Effect><DropShadowEffect Color="#EF233C" BlurRadius="14" ShadowDepth="0" Opacity="0.25"/></Border.Effect>
+              <Border.Effect><DropShadowEffect Color="{Binding Accent, Source={x:Static local:Themes.Colors}, Mode=OneWay}" BlurRadius="14" ShadowDepth="0" Opacity="0.25"/></Border.Effect>
             </Border>
             <!-- The reference's faint dot texture inside the pill (white dots on a 4 px grid, 10%). -->
             <Border Margin="2" CornerRadius="16" Opacity="0.1" IsHitTestVisible="False">
@@ -289,9 +278,9 @@
             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
-              <DataTrigger Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True">
+              <DataTrigger Binding="{Binding MotionEnabled, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Value="True">
                 <DataTrigger.EnterActions>
-                  <BeginStoryboard>
+                  <BeginStoryboard Name="PlayPulse">
                     <Storyboard RepeatBehavior="Forever">
                       <!-- Through the Border's property paths: template brushes are frozen, a path animation clones them. -->
                       <DoubleAnimation Storyboard.TargetName="b" Storyboard.TargetProperty="(Border.BorderBrush).(Brush.RelativeTransform).(RotateTransform.Angle)" From="30" To="390" Duration="0:0:2.5"/>
@@ -299,9 +288,10 @@
                     </Storyboard>
                   </BeginStoryboard>
                 </DataTrigger.EnterActions>
+              <DataTrigger.ExitActions><RemoveStoryboard BeginStoryboardName="PlayPulse"/></DataTrigger.ExitActions>
               </DataTrigger>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="b" Property="Effect"><Setter.Value><DropShadowEffect Color="#EF233C" BlurRadius="16" ShadowDepth="0" Opacity="0.55"/></Setter.Value></Setter>
+                <Setter TargetName="b" Property="Effect"><Setter.Value><DropShadowEffect Color="{Binding Accent, Source={x:Static local:Themes.Colors}, Mode=OneWay}" BlurRadius="16" ShadowDepth="0" Opacity="0.55"/></Setter.Value></Setter>
               </Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.85"/></Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="focusRing" Property="Visibility" Value="Visible"/></Trigger>
@@ -487,7 +477,7 @@
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="b" Property="Background" Value="{StaticResource RowHover}"/>
-                <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+                <Setter Property="Foreground" Value="{StaticResource SelectionText}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>

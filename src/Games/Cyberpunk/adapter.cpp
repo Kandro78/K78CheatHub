@@ -654,13 +654,13 @@ namespace
     constexpr uint32_t RUN_SCRIPT_HASH = 588193222;
     using RunScript_t = bool (*)(CBaseFunction*, RED4ext::CStackFrame*, void*, RED4ext::rtti::IType*);
     RunScript_t runScript = nullptr;
-    std::atomic<bool> hDmg5{ false }, hHalf{ false }, hOneHit{ false }, hXp2{ false }, hCraft{ false };
+    std::atomic<bool> hDmg5{ false }, hHalf{ false }, hOneHit{ false }, hXp2{ false }, hCraft{ false }, hGod{ false };
 
     struct
     {
         bool ready = false;
         CBaseFunction *modify = nullptr, *addXp = nullptr, *craft = nullptr, *upgrade = nullptr, *damaged = nullptr;
-        CBaseFunction *getInstigator = nullptr, *getValues = nullptr, *setValues = nullptr;
+        CBaseFunction *addFlag = nullptr, *getInstigator = nullptr, *getValues = nullptr, *setValues = nullptr;
         RED4ext::CProperty *attackData = nullptr, *target = nullptr, *computed = nullptr, *evtHit = nullptr, *total = nullptr;
         CClass *hitEvent = nullptr, *damageEvent = nullptr, *player = nullptr;
         uint32_t xpAmount = 0, xpReason = 0;
@@ -672,7 +672,7 @@ namespace
 
     void HookStop(const char* why)
     {
-        hDmg5 = hHalf = hOneHit = hXp2 = hCraft = false;
+        hDmg5 = hHalf = hOneHit = hXp2 = hCraft = hGod = false;
         {
             std::lock_guard<std::mutex> g(hookMutex);
             if (hookError.empty()) hookError = why;
@@ -683,7 +683,7 @@ namespace
 
     void HookNote(int which, const std::string& text) // the first three uses of each cheat, for the log
     {
-        static std::atomic<int> shown[5];
+        static std::atomic<int> shown[6];
         if (shown[which]++ < 3) se::Log(text);
     }
 
@@ -722,6 +722,14 @@ namespace
                 Obj data = *H.attackData->GetValuePtr<Obj>(arg.instance), computed = *H.computed->GetValuePtr<Obj>(arg.instance);
                 Obj target = H.target->GetValuePtr<WObj>(arg.instance)->Lock();
                 if (!computed || !target) return;
+                // Second Heart sets an Immortal override that hides our Invulnerable god mode: stop the hit itself too
+                if (hGod && data && IsPlayer(target))
+                {
+                    int64_t flag = Enum("hitFlag", "DealNoDamage");
+                    Call(data.instance, H.addFlag, { &flag, (void*)&SOURCE });
+                    HookNote(5, "god mode: hit stopped");
+                    return;
+                }
                 float mult = 1;
                 if (IsPlayer(target)) { if (hHalf) mult = 0.5f; }
                 else if (hDmg5 && data && IsPlayer(Call(data.instance, H.getInstigator).obj())) mult = 5;
@@ -762,7 +770,7 @@ namespace
 
     bool RunScriptHook(CBaseFunction* f, RED4ext::CStackFrame* frame, void* result, RED4ext::rtti::IType* type)
     {
-        bool mine = f == H.modify ? hDmg5 || hHalf : f == H.damaged ? hOneHit.load() : f == H.addXp ? hXp2.load()
+        bool mine = f == H.modify ? hDmg5 || hHalf || hGod : f == H.damaged ? hOneHit.load() : f == H.addXp ? hXp2.load()
                   : (f == H.craft || f == H.upgrade) && hCraft;
         if (!mine) return runScript(f, frame, result, type);
         Obj arg;
@@ -809,6 +817,7 @@ namespace
         H.computed = prop(H.hitEvent, "attackComputed");
         H.evtHit = prop(H.damageEvent, "hitEvent");
         H.total = prop(H.damageEvent, "totalDamageReceived");
+        H.addFlag = Fn(Class("AttackData"), "AddFlag", 2);
         H.getInstigator = Fn(Class("AttackData"), "GetInstigator", 0);
         H.getValues = Fn(Class("gameAttackComputed"), "GetAttackValues", 0);
         H.setValues = Fn(Class("gameAttackComputed"), "SetAttackValues", 1);
@@ -843,7 +852,13 @@ namespace
             add(std::move(r));
         };
         // Player
-        add(Toggle("god", "God mode", "Player", "You take no damage.", God));
+        add(Toggle("god", "God mode", "Player", "You take no damage.", [](bool on) {
+            God(on);
+            hGod = false;
+            if (!on) return;
+            try { PrepareHooks(); hGod = true; } // without the hook, god mode still works unless Second Heart is installed
+            catch (const std::exception& e) { se::Log(std::string("god mode without the hit hook: ") + e.what()); }
+        }));
         add(Toggle("stamina", "Unlimited stamina", "Player", "Stamina stays full.", [](bool) {}, [] { TopUpPool(P(), "Stamina"); }));
         add(Toggle("ram", "Unlimited RAM", "Player", "RAM stays full, so quickhacks cost nothing.", [](bool) {}, [] { TopUpPool(P(), "Memory"); }));
         add(Action("heal", "Refill health", "Player", "Sets your health to full.", [] {

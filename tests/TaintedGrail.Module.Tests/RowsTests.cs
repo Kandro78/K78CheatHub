@@ -13,7 +13,7 @@ public class RowsTests
     {
         // Player
         "tg.status", "tg.godMode", "tg.infStamina", "tg.infMana", "tg.infWyrdPower", "tg.wyrdSafe", "tg.noFall", "tg.infOxygen",
-        "tg.fullRestore", "tg.cleanse", "tg.zeroWeight", "tg.extraCarry", "tg.moveSpeed", "tg.sprintSpeed", "tg.jumpHeight", "tg.noClip",
+        "tg.fullRestore", "tg.cleanse", "tg.zeroWeight", "tg.armorClass", "tg.extraCarry", "tg.moveSpeed", "tg.sprintSpeed", "tg.jumpHeight", "tg.noClip",
         // Character
         "tg.levelUp", "tg.addXp", "tg.xpMult", "tg.profMult", "tg.points", "tg.attributes", "tg.refundAttr",
         "tg.proficiencies", "tg.maxProfs", "tg.upgradeAnywhere", "tg.unlockGameplayTalents", "tg.unlockWyrdFragments",
@@ -23,11 +23,11 @@ public class RowsTests
         "tg.infAmmo", "tg.infConsumables", "tg.extraSummons", "tg.invisibility", "tg.silentStealth", "tg.calmEnemies", "tg.killHostiles",
         // Items
         "tg.addWealth", "tg.wealthMult", "tg.addCobweb", "tg.quickSupplies", "tg.collectLoot", "tg.openStash",
-        "tg.freeCrafting", "tg.learnRecipes", "tg.upgradeGear", "tg.autoLockpick", "tg.unbreakPicks",
+        "tg.freeCrafting", "tg.learnRecipes", "tg.upgradeGear", "tg.useGearEdits", "tg.editGear", "tg.resetGearEdits", "tg.autoLockpick", "tg.unbreakPicks", "tg.wideSweetSpot",
         // Item Browser
         "tg.showQuestItems", "tg.catalog",
         // World
-        "tg.timePresets", "tg.skipTime", "tg.freezeTime", "tg.weather", "tg.gameSpeed", "tg.fastTravelAnywhere",
+        "tg.timePresets", "tg.skipTime", "tg.freezeTime", "tg.daySpeed", "tg.nightSpeed", "tg.weather", "tg.gameSpeed", "tg.fastTravelAnywhere",
         "tg.revealFog", "tg.discoverLocations", "tg.saveAnywhere", "tg.quickSave", "tg.blinkForward", "tg.callMount", "tg.waypoints",
         // Quests
         "tg.disableCrime", "tg.instantTheft", "tg.clearBounties", "tg.factions", "tg.activeQuests",
@@ -39,6 +39,15 @@ public class RowsTests
         var rows = Rows.All().ToArray();
         Assert.Equal(Expected, rows.Select(r => r.Info.Id).ToArray());
         CheatTexts.Dump("Tainted Grail", rows.Select(r => r.Info));
+    }
+
+    [Fact]
+    public void TG_Number_TakesDotAndComma()
+    {
+        Assert.Equal(1.5f, Rows.Number("v=1.5"));
+        Assert.Equal(1.5f, Rows.Number("v=1,5"));
+        Assert.Throws<FormatException>(() => Rows.Number("v=NaN"));
+        Assert.Throws<FormatException>(() => Rows.Number("v=abc"));
     }
 
     [Fact]

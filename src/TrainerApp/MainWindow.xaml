@@ -4,47 +4,21 @@
         Title="K78 Cheat Hub" Width="760" Height="720" MinWidth="560" MinHeight="400"
         Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource UiFont}" FontSize="13">
   <Grid>
-    <!-- Backdrop (red noir): a red glow and stars drifting slowly upwards as in the reference (~6.5 px/s, one 560 px
-         tile in 86 s), at 20 fps since the window sits beside a running game; still when "Animation effects" is off. -->
+    <!-- Theme artwork stays behind the controls. -->
     <Rectangle IsHitTestVisible="False" Fill="{StaticResource Fade}"/>
     <Rectangle IsHitTestVisible="False" Fill="{StaticResource Glow}"/>
-    <!-- Bigger, nearer stars drift faster than the small ones (the reference's two layers, 50 s and 80 s). -->
-    <Rectangle IsHitTestVisible="False" Fill="{StaticResource StarsBig}">
-      <Rectangle.Style>
-        <Style TargetType="Rectangle">
+    <local:SeaBackdrop x:Name="Sea"/>
+    <DockPanel x:Name="AppContent">
+      <DockPanel.Resources>
+        <!-- Windows paints disabled list boxes white behind the theme picker. -->
+        <Style TargetType="ListBox">
           <Style.Triggers>
-            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True">
-              <DataTrigger.EnterActions>
-                <BeginStoryboard>
-                  <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="20">
-                    <RectAnimation Storyboard.TargetProperty="(Shape.Fill).(TileBrush.Viewport)" From="0,0,700,700" To="0,-700,700,700" Duration="0:1:7"/>
-                  </Storyboard>
-                </BeginStoryboard>
-              </DataTrigger.EnterActions>
-            </DataTrigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.08"/>
+            </Trigger>
           </Style.Triggers>
         </Style>
-      </Rectangle.Style>
-    </Rectangle>
-    <Rectangle IsHitTestVisible="False" Fill="{StaticResource Stars}">
-      <Rectangle.Style>
-        <Style TargetType="Rectangle">
-          <Style.Triggers>
-            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True">
-              <DataTrigger.EnterActions>
-                <BeginStoryboard>
-                  <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="20">
-                    <RectAnimation Storyboard.TargetProperty="(Shape.Fill).(TileBrush.Viewport)" From="0,0,560,560" To="0,-560,560,560" Duration="0:1:26"/>
-                  </Storyboard>
-                </BeginStoryboard>
-              </DataTrigger.EnterActions>
-            </DataTrigger>
-          </Style.Triggers>
-        </Style>
-      </Rectangle.Style>
-    </Rectangle>
-
-    <DockPanel>
+      </DockPanel.Resources>
       <!-- Game list; hidden while there is only one game -->
       <Border x:Name="GameListPanel" DockPanel.Dock="Left" Width="240" Background="{StaticResource Glass}"
               BorderBrush="{StaticResource GlassLine}" BorderThickness="0,0,1,0" Padding="12,16,12,10">
@@ -63,6 +37,8 @@
                   ToolTip="For a bug report: zips this game's hub logs into the hub's logs folder and shows the file. The logs hold folder paths from this PC."/>
           <Button DockPanel.Dock="Bottom" Content="Open backups" Margin="0,8,0,0" Click="Backups_Click"
                   ToolTip="Open this game's save backups folder (or back up its saves now if none exist yet)."/>
+          <Button x:Name="ThemeList" Click="OpenThemes" DockPanel.Dock="Bottom" Margin="0,8,0,0"
+                    AutomationProperties.Name="Theme" ToolTip="Theme"/>
           <!-- The hub's own texts (L.cs); the list is filled in the window's constructor. -->
           <ComboBox x:Name="LangList" DockPanel.Dock="Bottom" Margin="0,10,0,0"
                     ToolTip="Language of the hub's own texts. The cheat names come from each game's module. The translations are AI-written; corrections are welcome on GitHub."/>
@@ -107,7 +83,7 @@
               <Button x:Name="ConnectButton" Content="Connect" Height="36" Margin="0,0,8,0" Click="Connect_Click"/>
               <Button x:Name="PlayButton" Style="{StaticResource Primary}" Click="Play_Click">
                 <StackPanel Orientation="Horizontal">
-                  <Path Data="M0,0 L9,5.5 L0,11 Z" Fill="{StaticResource OnAccent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <Path Data="M0,0 L9,5.5 L0,11 Z" Fill="{StaticResource PlayIcon}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <TextBlock Text="Play"/>
                 </StackPanel>
               </Button>
@@ -127,9 +103,9 @@
                       <Style TargetType="Ellipse">
                         <Setter Property="Opacity" Value="0"/>
                         <Style.Triggers>
-                          <DataTrigger Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True">
+                          <DataTrigger Binding="{Binding MotionEnabled, Source={x:Static local:Themes.Colors}, Mode=OneWay}" Value="True">
                             <DataTrigger.EnterActions>
-                              <BeginStoryboard>
+                              <BeginStoryboard Name="StatusPulse">
                                 <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="30">
                                   <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.75" To="0" Duration="0:0:1"/>
                                   <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1" To="2.2" Duration="0:0:1"/>
@@ -137,6 +113,7 @@
                                 </Storyboard>
                               </BeginStoryboard>
                             </DataTrigger.EnterActions>
+                          <DataTrigger.ExitActions><RemoveStoryboard BeginStoryboardName="StatusPulse"/></DataTrigger.ExitActions>
                           </DataTrigger>
                         </Style.Triggers>
                       </Style>
@@ -215,5 +192,32 @@
         </Grid>
       </Grid>
     </DockPanel>
+    <Grid x:Name="ThemeOverlay" Visibility="Collapsed" Background="#BC04040A" KeyboardNavigation.TabNavigation="Cycle">
+      <Border MaxWidth="720" MaxHeight="610" Margin="12" Padding="16" CornerRadius="16" Background="{StaticResource Bg}" BorderBrush="{StaticResource Marker}" BorderThickness="1">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" Height="82" ClipToBounds="True">
+            <Grid Width="450" Height="150" HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False">
+              <Grid.OpacityMask><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="Transparent" Offset=".22"/><GradientStop Color="White" Offset=".61"/><GradientStop Color="White" Offset=".75"/><GradientStop Color="Transparent" Offset=".96"/></LinearGradientBrush></Grid.OpacityMask>
+              <Image Source="Images/cthulhu.png" Opacity=".43"/>
+              <Rectangle Fill="{StaticResource BtnHoverFill}"/>
+              <Canvas>
+                <Ellipse Canvas.Left="286" Canvas.Top="59" Width="12" Height="6" Fill="{StaticResource Marker}" Opacity=".8"><Ellipse.Effect><BlurEffect Radius="5"/></Ellipse.Effect></Ellipse>
+                <Ellipse Canvas.Left="311" Canvas.Top="59" Width="12" Height="6" Fill="{StaticResource Marker}" Opacity=".8"><Ellipse.Effect><BlurEffect Radius="5"/></Ellipse.Effect></Ellipse>
+              </Canvas>
+            </Grid>
+            <local:SeaBackdrop x:Name="SeaPreview"/>
+            <TextBlock Text="Theme" VerticalAlignment="Center" FontSize="23" FontWeight="Bold"/>
+            <Button Content="Done" x:Name="ThemeDone" Click="CloseThemes" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+          <DockPanel DockPanel.Dock="Top" Margin="0,10">
+            <Button x:Name="ThemeFav" Click="FilterThemes" DockPanel.Dock="Right" Margin="12,0,0,0"/>
+            <ComboBox x:Name="ThemeModes" AutomationProperties.Name="Theme"/>
+          </DockPanel>
+          <Button x:Name="EffectsToggle" DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="0,0,0,8" Click="ToggleEffects"/>
+          <TextBlock x:Name="ModeHint" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Soft}" Margin="2,0,0,8"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto"><UniformGrid x:Name="PaletteGrid" Columns="4"/></ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
   </Grid>
 </Window>

@@ -34,12 +34,12 @@ static class MagicCard
         // Sparks and ripples stay inside the rounded card.
         root.SizeChanged += (_, _) => fx.Clip = new RectangleGeometry(new Rect(root.RenderSize), 16, 16);
 
-        var fill = new SolidColorBrush(glow); fill.Freeze();
+        var fill = new SolidColorBrush(glow);
         var sparks = new List<Ellipse>();
         var spawn = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         spawn.Tick += (_, _) =>
         {
-            if (sparks.Count >= Sparks) { spawn.Stop(); return; }
+            if (!Themes.Colors.MotionEnabled || sparks.Count >= Sparks) { spawn.Stop(); return; }
             sparks.Add(Spark(fx, fill, root.ActualWidth, root.ActualHeight));
         };
 
@@ -50,10 +50,17 @@ static class MagicCard
         };
         root.MouseEnter += (_, e) =>
         {
+            var current = ((SolidColorBrush)root.FindResource("Accent")).Color;
+            if (glow != current)
+            {
+                glow = fill.Color = current;
+                spotlight.Background = spot = Light(current, 0.15, 0.8);
+                rim.BorderBrush = edge = Light(current, 0.8, 0.4);
+            }
             var p = e.GetPosition(root);
             spot.Center = spot.GradientOrigin = edge.Center = edge.GradientOrigin = p;
             Fade(spotlight, 1); Fade(rim, 1);
-            if (SystemParameters.ClientAreaAnimation) spawn.Start();
+            if (Themes.Colors.MotionEnabled) spawn.Start();
         };
         root.MouseLeave += (_, _) =>
         {
@@ -62,7 +69,7 @@ static class MagicCard
             foreach (var s in sparks) Vanish(fx, s);
             sparks.Clear();
         };
-        root.PreviewMouseLeftButtonDown += (_, e) => { if (SystemParameters.ClientAreaAnimation) Ripple(fx, glow, e.GetPosition(root)); };
+        root.PreviewMouseLeftButtonDown += (_, e) => { if (Themes.Colors.MotionEnabled) Ripple(fx, glow, e.GetPosition(root)); };
         return root;
     }
 

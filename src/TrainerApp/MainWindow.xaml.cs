@@ -32,7 +32,7 @@ public partial class MainWindow : Window
     string statusTone = "Dim";
     bool toastError;
     int connectedPid, attemptedPid;
-    bool connecting, updating, offlineView, launchingDs3;
+    bool connecting, updating, offlineView, launchingOffline;
     bool summoned;
     IntPtr prevForeground;
     StackPanel? pinnedRowsPanel;
@@ -79,8 +79,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         L.Use(settings.Language);
+        Themes.Apply(ResolveTheme());
         InitializeComponent();
         L.Apply(this);
+        InitThemePicker();
         mapPanel = new MapPanel(
             w => { if (conn != null && shownGame == connGame && gameRunningLive) conn.Send(new Message { Type = "map", Value = w }); },
             (w, key) => { if (conn != null && shownGame == connGame && gameRunningLive) conn.Send(new Message { Type = "map-tp", Value = w, Key = key }); });
@@ -291,7 +293,7 @@ public partial class MainWindow : Window
     static Process? Find(GameEntry g)
     {
         Process? found = null;
-        foreach (var p in Process.GetProcessesByName(g.ProcessName))
+        foreach (var p in g.ProcessNames.SelectMany(Process.GetProcessesByName))
             if (found == null && (g.ExeFilter == null || g.MatchesExe(ExePath(p)))) found = p; else p.Dispose();
         return found;
     }
@@ -317,7 +319,7 @@ public partial class MainWindow : Window
     static bool DeniedByName(GameEntry g)
     {
         if (g.ExeFilter == null) return false;
-        var ps = Process.GetProcessesByName(g.ProcessName);
+        var ps = g.ProcessNames.SelectMany(Process.GetProcessesByName).ToArray();
         try { return ps.Any(Denied); } finally { foreach (var p in ps) p.Dispose(); }
     }
 
@@ -346,7 +348,7 @@ public partial class MainWindow : Window
             }
             Disconnect(); // the connected game exited (G1R's slot route has no pipe to notice it)
         }
-        if (connecting || launchingDs3) { Fast(false); return; }
+        if (connecting || launchingOffline) { Fast(false); return; }
         using var p = Running();
         if (p == null)
         {
@@ -375,7 +377,7 @@ public partial class MainWindow : Window
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pr in Process.GetProcesses()) using (pr) names.Add(pr.ProcessName);
-        var now = Games.All.Where(g => names.Contains(g.ProcessName) && IsRunning(g)).Select(g => g.Name).ToHashSet();
+        var now = Games.All.Where(g => g.ProcessNames.Any(names.Contains) && IsRunning(g)).Select(g => g.Name).ToHashSet();
         var started = Games.All.FirstOrDefault(g => g != game && now.Contains(g.Name) && !wasRunning.Contains(g.Name));
         wasRunning = now;
         return started;
@@ -455,7 +457,7 @@ public partial class MainWindow : Window
         StatusPing.Visibility = tone == "Good" ? Visibility.Visible : Visibility.Collapsed;
         ConnectButton.Content = L.T(conn == null ? "Connect" : "Disconnect");
         PlayButton.Style = (Style)FindResource(idle ? "Primary" : typeof(Button));
-        ConnectButton.IsEnabled = !connecting && (!launchingDs3 || conn != null);
+        ConnectButton.IsEnabled = !connecting && (!launchingOffline || conn != null);
         PushRemoteSnapshot();
     }
 
@@ -466,6 +468,16 @@ public partial class MainWindow : Window
     {
         var target = game; // backup is asynchronous and the selection may change
         if (target.LaunchUri == null) { Note(target.LaunchNote!); return; }
+        ProcessStartInfo? direct = null;
+        if (target.LaunchExe != null)
+        {
+            if (IsRunning(target)) return; // Steam would only bring it to the front; this would start it twice
+            var exe = Path.Combine(SteamGameDir() ?? "", target.LaunchExe);
+            if (!File.Exists(exe)) { Note(L.T("Couldn't find the game folder through Steam.")); return; }
+            if (Process.GetProcessesByName("steam").Length == 0) { Note(L.T("Start Steam first, then press Play.")); return; }
+            direct = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+            direct.Environment["SteamAppId"] = target.SteamAppId.ToString(CultureInfo.InvariantCulture); // else the game asks Steam to start it again, with the anti-cheat
+        }
         // A running game holds the plugin's DLLs and save files: back up saves and update any BepInEx plugin BEFORE launch.
         using var running = Running();
         if (running == null)
@@ -487,29 +499,29 @@ public partial class MainWindow : Window
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note(L.T("Save backup failed:") + " " + ex.Message); }
             finally { PlayButton.IsEnabled = true; }
         }
-        var launch = new ProcessStartInfo(target.LaunchUri) { UseShellExecute = true };
-        if (target.Name != "Dark Souls III" || running != null || IsRunning(target))
+        var launch = direct ?? new ProcessStartInfo(target.LaunchUri) { UseShellExecute = true };
+        if (!Connector.StartsOffline(target) || running != null || IsRunning(target))
         {
             start(launch);
             return;
         }
 
         // Reserve this startup for Play before the watcher can initiate a normal connection.
-        launchingDs3 = true;
+        launchingOffline = true;
         PlayButton.IsEnabled = false;
-        if (conn == null) SetStatus(L.T("Starting DS3 offline..."), "Wait");
+        if (conn == null) SetStatus(L.T("Starting the game offline..."), "Wait");
         bool confirmed = false;
         try
         {
             var launched = DateTime.Now;
             start(launch);
-            confirmed = await Connector.PrepareDs3OfflineAsync(launched);
+            confirmed = await Connector.PrepareOfflineAsync(target, launched);
             if (!confirmed)
-                Note(L.T("DS3 offline mode was not confirmed. Check the title screen before playing."));
+                Note(L.T("Offline mode was not confirmed. Check the title screen before playing."));
         }
         catch (Exception ex)
         {
-            Note(L.T("DS3 offline mode was not confirmed. Check the title screen before playing.") + " " + ex.Message);
+            Note(L.T("Offline mode was not confirmed. Check the title screen before playing.") + " " + ex.Message);
         }
         finally
         {
@@ -519,7 +531,7 @@ public partial class MainWindow : Window
                 using var failed = Find(target);
                 if (failed != null) attemptedPid = failed.Id;
             }
-            launchingDs3 = false;
+            launchingOffline = false;
             PlayButton.IsEnabled = true;
             ConnectButton.IsEnabled = !connecting;
             Watch(tick: false);
@@ -532,7 +544,7 @@ public partial class MainWindow : Window
         if (conn != null) { Disconnect(); return; }
         using var p = Running();
         if (p == null) { Note(DeniedByName(game) ? AdminText : L.T("Start the game first.")); return; }
-        if (conn != null || connecting || launchingDs3) return;
+        if (conn != null || connecting || launchingOffline) return;
         if (Denied(p)) { Note(AdminText); return; }
         if (!Ready(p, TimeSpan.FromSeconds(5))) { Note(L.T("The game is still starting; try again once its window is up.")); return; }
         _ = Connect(p.Id);
@@ -576,7 +588,7 @@ public partial class MainWindow : Window
 
     void Save()
     {
-        try { settings.Save(SettingsPath); }
+        try { if (settings.SaveShared(SettingsPath)) RefreshTheme(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note(L.T("Settings not saved:") + " " + ex.Message); }
     }
 
@@ -723,7 +735,7 @@ public partial class MainWindow : Window
     {
         var head = NewRowGrid(new Thickness(14, 0, 18, 10));
         var title = new DockPanel();
-        var tick = new System.Windows.Shapes.Rectangle { Width = 3, Height = 12, RadiusX = 1.5, RadiusY = 1.5, Fill = (Brush)FindResource("Accent"), Margin = new Thickness(0, 0, 9, 0) };
+        var tick = new System.Windows.Shapes.Rectangle { Width = 3, Height = 12, RadiusX = 1.5, RadiusY = 1.5, Fill = (Brush)FindResource("Marker"), Margin = new Thickness(0, 0, 9, 0) };
         DockPanel.SetDock(tick, Dock.Left);
         var name = new TextBlock { Text = Tracked(label), Style = (Style)FindResource("GroupHead"), Foreground = (Brush)FindResource("Soft"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(name, Dock.Left);
@@ -890,7 +902,7 @@ public partial class MainWindow : Window
     {
         if (btn == null) return;
         btn.Content = pinned ? "\u2605" : "\u2606";
-        btn.Foreground = (Brush)FindResource(pinned ? "Accent" : "Dim");
+        btn.Foreground = (Brush)FindResource(pinned ? "Marker" : "Dim");
         btn.Opacity = pinned ? 1.0 : 0.65;
     }
 

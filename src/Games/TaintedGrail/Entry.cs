@@ -29,6 +29,7 @@ namespace TrainerModule
         public void ApplyPatches()
         {
             Plugin.LoadSavedWaypoints();
+            Plugin.LoadSavedGearEdits();
             TaintedGrailCheatMenu.Patches.Apply(new Harmony("kandro78.taintedgrail.trainer"));
         }
 

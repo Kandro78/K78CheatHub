@@ -94,7 +94,42 @@ public class G1RTests
         Assert.False(File.Exists(Path.Combine(d.Path, G1RSlotSession.InName)));
     }
 
-    // A command while the game is paused times out: the session reports itself lost, and leaving still switches off.
+    // The game stops answering while it is paused or loads. As long as it runs, the connection and its switches stay; the
+    // command is withdrawn (it must not run by itself later), its switch goes back and the window can send meanwhile.
+    [Fact]
+    public async Task G1R_PausedGame_KeepsTheSession()
+    {
+        using var d = new TempDir();
+        using var game = new FakeBridge(d.Path);
+        var got = new BlockingCollection<Message>();
+        using var s = await G1RSlotSession.ConnectAsync(d.Path, 5000, 500, Environment.ProcessId);
+        bool lost = false;
+        s.Received += got.Add;
+        s.Disconnected += () => lost = true;
+        s.Start();
+        Take(got); Take(got); // hello, paused
+        game.Paused = true;
+        s.Send(new Message { Type = "set", CheatId = "g1r|0|0|god", Value = 1 });
+        await Task.Delay(100);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        s.Send(new Message { Type = "action", CheatId = "g1r|0|1|speed", Value = 1 });
+        Assert.True(watch.ElapsedMilliseconds < 200, "Send waited for the game");
+        var back = Take(got);
+        Assert.Equal("state", back.Type);
+        Assert.Equal(0, back.Cheats!.Single().Value);
+        Assert.Equal("error", Take(got).Type);
+        Assert.Equal("error", Take(got).Type);
+        game.Paused = false;
+        await Task.Delay(300);
+        Assert.False(game.God);
+        Assert.False(lost);
+
+        s.Send(new Message { Type = "set", CheatId = "g1r|0|0|god", Value = 1 });
+        Assert.Equal("state", Take(got).Type);
+        Assert.Equal("God mode: ON", Take(got).Text);
+    }
+
+    // No answer and no game (pid 0): the session reports itself lost, and leaving still switches off.
     [Fact]
     public async Task G1R_LostSession_DisposeStillSwitchesOff()
     {
@@ -119,6 +154,27 @@ public class G1RTests
         s.Dispose();
         Assert.False(game.God);
         Assert.False(File.Exists(Path.Combine(d.Path, G1RSlotSession.InName)));
+    }
+
+    // The game can't write its answer while someone reads the file, and an answer lost that way drops the connection and
+    // with it every switch (seen 2026-12-30: Fly went off in mid-air). So the file stays free until it changes.
+    [Fact]
+    public async Task G1R_WaitingForTheAnswer_LeavesTheFileFree()
+    {
+        using var d = new TempDir();
+        using var game = new FakeBridge(d.Path);
+        var s = await G1RSlotSession.ConnectAsync(d.Path, 5000, 3000);
+        s.Start();
+        game.Paused = true;
+        s.Send(new Message { Type = "action", CheatId = "g1r|0|2|heal" });
+        var path = Path.Combine(d.Path, G1RSlotSession.OutName);
+        int refused = 0;
+        for (var until = DateTime.UtcNow.AddSeconds(2); DateTime.UtcNow < until;)
+            try { using var f = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None); }
+            catch (IOException) { refused++; }
+        game.Paused = false;
+        s.Dispose();
+        Assert.Equal(0, refused);
     }
 
     [Fact]

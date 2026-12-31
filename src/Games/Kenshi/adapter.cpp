@@ -220,7 +220,7 @@ namespace
 
         const char* C = "Selected character";
         r.Act("maxSkills", "Max skills (selected)", C, { "Max" }, PERMANENT);
-        r.List("skills", "Edit skills (selected)", C, { "+10", "-10" }, PERMANENT);
+        r.List("skills", "Edit skills (selected)", C, { "-100", "-10", "-1", "+1", "+10", "+100" }, PERMANENT); // order: the mod's SKILL_STEPS
         r.Act("renameCharacter", "Rename character", C, { "Rename" }, PERMANENT, "Name=name");
         r.Act("renameSquad", "Rename squad", C, { "Rename" }, PERMANENT, "Name=name");
         r.Act("noHungerSelected", "No hunger: toggle selected", C, { "Toggle" });

@@ -73,6 +73,11 @@ def main():
     assert sum(1 for i in items2 if i[1] == "") == 0
     out.append("static const KItem ITEMS_KCD2[] = {\n" + "".join(f"    {{ {cstr(g)}, {cstr(n)}, {cstr(c)} }},\n" for g, n, c in items2) + "};\n")
 
+    # KCD2's own item tables, as Lua table fields: any other item__*.xml belongs to a mod (LIB_MODITEMS)
+    own = re.findall(r'"(item[\w]*\.xml)"', block(K2, "CheatMenu.GAME_ITEM_TABLES = {"))
+    assert "item.xml" in own and len(own) > 5, own
+    out.append("static const char* const GAME_ITEM_TABLES = " + cstr("local OWN = { " + ", ".join(f"['{f}'] = true" for f in own) + " }") + ";\n")
+
     # KCD1 items: guids and names by index, tabs as index lists
     g1 = re.findall(GUID, block(K1ITEMS, "\tguids = {"))
     n1 = re.findall(r'^\t\t"((?:[^"\\]|\\.)*)",$', block(K1NAMES, "\tnames = {"), re.M)

@@ -5,7 +5,7 @@ se::Row ProbeRow()
 {
     se::Row r;
     r.id = "cp.probe"; r.label = "Probe the script hooks"; r.tab = "Debug"; r.kind = se::Action;
-    r.verbs = { "XP and crafting", "Burn NPCs and yourself" };
+    r.verbs = { "XP and crafting", "Burn NPCs and yourself", "Second Heart on, read health, hit yourself" };
     r.act = [](double verb, const std::string&, const std::string&) -> std::string {
       try {
         auto m = P();
@@ -54,6 +54,40 @@ se::Row ProbeRow()
             Val up = Method(craft, "GetItemFinalUpgradeCost", { &wd });
             out += "; upgrade cost " + std::to_string(((RED4ext::CRTTIArrayType*)up.type)->GetLength(up.p));
             return out;
+        }
+        if (verb == 2)
+        {
+            Mod("probeheart", m.stats, "HasSecondHeart", "Additive", 1.f, true);
+            int64_t pool = Enum("gamedataStatPoolType", "Health"), inv = Enum("gameGodModeType", "Invulnerable");
+            bool perc = true;
+            float hp = Get<float>(Method(Sys("GetStatPoolsSystem"), "GetStatPoolValue", { &m.stats, &pool, &perc }));
+            bool god = Get<bool>(Method(Sys("GetGodModeSystem"), "HasGodMode", { &m.eid, &inv }));
+            // the hit the game queues when a car hits V, as in the mod's self-test (burning stops hurting after a while)
+            Obj record;
+            {
+                auto tdb = RED4ext::TweakDB::Get();
+                std::shared_lock<RED4ext::SharedSpinLock> _(tdb->mutex01);
+                if (auto r = tdb->recordsByID.Get(TweakDBID("Attacks.CarHitPlayer"))) record = *r;
+            }
+            if (!record) return "no Attacks.CarHitPlayer record";
+            auto create = Fn(Class("IAttack"), "Create", 1);
+            Val ctx = Param(create, 0);
+            auto cc = Class("AttackInitContext");
+            Set<Obj>(cc, ctx.p, "record", record);
+            Set<WObj>(cc, ctx.p, "instigator", m.weak);
+            Set<WObj>(cc, ctx.p, "source", m.weak);
+            Obj attack = Call(nullptr, create, { ctx.p }).obj(), hit = New("gameHitEvent"), data = New("AttackData");
+            if (!attack) return "no attack";
+            int64_t friendly = Enum("hitFlag", "FriendlyFire"), self = Enum("hitFlag", "CanDamageSelf");
+            Method(data, "SetAttackDefinition", { &attack });
+            Method(data, "AddFlag", { &friendly, (void*)&SOURCE });
+            Method(data, "AddFlag", { &self, (void*)&SOURCE });
+            Method(data, "SetSource", { (void*)&m.weak });
+            Method(data, "SetInstigator", { (void*)&m.weak });
+            Set<Obj>(hit.instance->GetType(), hit.instance, "attackData", data);
+            Set<WObj>(hit.instance->GetType(), hit.instance, "target", m.weak);
+            Method(Sys("GetDamageSystem"), "QueueHitEvent", { &hit, (void*)&m.weak });
+            return "health before this hit " + std::to_string(hp) + "%, Invulnerable " + (god ? "yes" : "no");
         }
         // damage: burning on up to three characters near you, credited to you, and on yourself
         auto se = Sys("GetStatusEffectSystem");

@@ -18,7 +18,7 @@ public class DS3Tests
         ("vigor", 1, "Stats"), ("attunement", 1, "Stats"), ("endurance", 1, "Stats"), ("vitality", 1, "Stats"), ("strength", 1, "Stats"),
         ("dexterity", 1, "Stats"), ("intelligence", 1, "Stats"), ("faith", 1, "Stats"), ("luck", 1, "Stats"),
 
-        ("possess", 0, "Enemies and Bosses"), ("onehit", 0, "Enemies and Bosses"), ("freeze", 0, "Enemies and Bosses"),
+        ("possess", 0, "Enemies and Bosses"), ("attacks", 3, "Enemies and Bosses"), ("onehit", 0, "Enemies and Bosses"), ("noenemies", 0, "Enemies and Bosses"), ("freeze", 0, "Enemies and Bosses"),
         ("noenemyatk", 0, "Enemies and Bosses"), ("noenemymove", 0, "Enemies and Bosses"), ("immortalenemies", 0, "Enemies and Bosses"),
         ("invisible", 0, "Enemies and Bosses"), ("enemyffa", 0, "Enemies and Bosses"), ("enemyspeed", 1, "Enemies and Bosses"),
         ("killnearby", 2, "Enemies and Bosses"), ("enemies", 3, "Enemies and Bosses"),

@@ -44,6 +44,13 @@ internal sealed class Connector : IDisposable
             return;
         }
 
+        if (g.Name == BG3FileSession.BG3Game)
+        {
+            var s = await BG3FileSession.ConnectAsync(BG3FileSession.BridgeDir, pid: pid);
+            AttachSession(s, s.Send, s.Start);
+            return;
+        }
+
         if (g.ModuleType == "orfile" && ExePath(pid) is { } orExe)
         {
             var folder = ORFileSession.Folder(g.Name);
@@ -76,15 +83,16 @@ internal sealed class Connector : IDisposable
             L.F("The game module didn't answer. See {0} and {1}.", Path.GetFileName(Path.GetDirectoryName(bootstrap)) + "\\bootstrap.log", Path.GetRelativePath(AppDir, Path.Combine(moduleDir, log))));
     }
 
-    // Play needs DS3's login checks before the title screen, even with Auto-connect off.
+    // Play needs the login checks of these games before the title screen, even with Auto-connect off.
     // Leave the pipe unopened: only Connect may apply remembered cheats or send hotkeys.
-    internal static async Task<bool> PrepareDs3OfflineAsync(DateTime launched)
+    internal static bool StartsOffline(GameEntry g) => g.Name is "Dark Souls III" or "Sekiro" or "Dark Souls Remastered";
+
+    internal static async Task<bool> PrepareOfflineAsync(GameEntry g, DateTime launched)
     {
-        var ds3 = Games.All.Single(g => g.Name == "Dark Souls III");
         var elapsed = Stopwatch.StartNew();
         while (elapsed.Elapsed < TimeSpan.FromSeconds(90))
         {
-            var games = Process.GetProcessesByName(ds3.ProcessName);
+            var games = Process.GetProcessesByName(g.ProcessName);
             try
             {
                 if (games.Length > 1) return false;
@@ -92,7 +100,7 @@ internal sealed class Connector : IDisposable
                 {
                     var p = games[0];
                     if (p.StartTime < launched) return false;
-                    if (p.MainWindowHandle != IntPtr.Zero) return await RequestDs3OfflineAsync(ds3, p);
+                    if (p.MainWindowHandle != IntPtr.Zero) return await RequestOfflineAsync(g, p);
                 }
             }
             finally { foreach (var p in games) p.Dispose(); }
@@ -101,14 +109,14 @@ internal sealed class Connector : IDisposable
         return false;
     }
 
-    static async Task<bool> RequestDs3OfflineAsync(GameEntry ds3, Process p)
+    static async Task<bool> RequestOfflineAsync(GameEntry g, Process p)
     {
         using var ready = new EventWaitHandle(false, EventResetMode.ManualReset,
-            $@"Local\K78.DS3.Play.{p.Id}", out bool created);
+            $@"Local\K78.{g.ModuleDll.Split('.')[0]}.Play.{p.Id}", out bool created);
         if (!created) return false;
         var began = DateTime.Now;
-        var (dir, _) = await StartModuleAsync(ds3, p.Id, ds3.ModuleType);
-        var log = Path.Combine(dir, Path.ChangeExtension(ds3.ModuleDll, ".log"));
+        var (dir, _) = await StartModuleAsync(g, p.Id, g.ModuleType);
+        var log = Path.Combine(dir, Path.ChangeExtension(g.ModuleDll, ".log"));
         var elapsed = Stopwatch.StartNew();
         while (!p.HasExited && elapsed.Elapsed < TimeSpan.FromSeconds(60))
         {

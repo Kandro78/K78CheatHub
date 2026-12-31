@@ -14,9 +14,16 @@
     <IsaacModDir>$(MSBuildThisFileDirectory)..\..\..\cheatmenu\</IsaacModDir>
     <PZModDir>$(MSBuildThisFileDirectory)..\..\..\Project Zomboid CheatMenu\mod\PZCheatMenu\42\media\lua\client\PZCheatMenu\</PZModDir>
     <ModRoot>$(MSBuildThisFileDirectory)..\..\..\</ModRoot>
+    <!-- Games no longer installed here can't be compiled against: their module comes finished from lib\prebuilt\<game> (the
+         files of the last release that built it). tools\export-hub-public.ps1 stops when their code has changed since. -->
+    <Prebuilt>$(MSBuildThisFileDirectory)..\..\lib\prebuilt\</Prebuilt>
+    <HasTerraria Condition="'$(HasTerraria)' == '' and Exists('$(Prebuilt)Terraria')">false</HasTerraria>
     <HasTerraria Condition="'$(HasTerraria)' == '' and ('$(RequireAllModules)' == 'true' or (Exists('$(TerrariaDir)\Terraria.exe') and Exists('C:\Windows\Microsoft.NET\assembly\GAC_32\Microsoft.Xna.Framework\v4.0_4.0.0.0__842cf8be1de50553\Microsoft.Xna.Framework.dll')))">true</HasTerraria>
     <HasUnderrail Condition="'$(HasUnderrail)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Underrail Mod Sources\CheatMenu\src'))">true</HasUnderrail>
     <HasBannerlord Condition="'$(HasBannerlord)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Bannerlord CheatMenu\src'))">true</HasBannerlord>
+    <HasGK2 Condition="'$(HasGK2)' == '' and Exists('$(Prebuilt)Graveyard Keeper 2')">false</HasGK2>
+    <HasMagicraft Condition="'$(HasMagicraft)' == '' and Exists('$(Prebuilt)Magicraft')">false</HasMagicraft>
+    <HasSTS2 Condition="'$(HasSTS2)' == '' and Exists('$(Prebuilt)Slay the Spire 2')">false</HasSTS2>
     <HasGK2 Condition="'$(HasGK2)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)GraveyardKeeper2 CheatMenu\src'))">true</HasGK2>
     <HasMagicraft Condition="'$(HasMagicraft)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Magicraft CheatMenu\src'))">true</HasMagicraft>
     <HasSTS2 Condition="'$(HasSTS2)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)STS2 Mod Sources\CheatMenu\src'))">true</HasSTS2>
@@ -33,8 +40,11 @@
     <HasFO4 Condition="'$(HasFO4)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)FO4 Mod Sources\CheatMenu'))">true</HasFO4>
     <HasKenshi Condition="'$(HasKenshi)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Kenshi Mod Sources\CheatMenu'))">true</HasKenshi>
     <HasSettlers4 Condition="'$(HasSettlers4)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Settlers4 Mod Sources\CheatMenu'))">true</HasSettlers4>
+    <HasER Condition="'$(HasER)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)EldenRing CheatMenu\CheatMenu\pages.h'))">true</HasER>
     <HasDS3 Condition="'$(HasDS3)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)DS3 CheatMenu\CheatMenu\CheatMenu.cpp'))">true</HasDS3>
     <HasDS2 Condition="'$(HasDS2)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)DS2 CheatMenu\src\dllmain.cpp'))">true</HasDS2>
+    <HasSekiro Condition="'$(HasSekiro)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)Sekiro CheatMenu\src\CheatMenu.cpp'))">true</HasSekiro>
+    <HasDS1 Condition="'$(HasDS1)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)DS1 CheatMenu\src\dllmain.cpp'))">true</HasDS1>
     <HasDAO Condition="'$(HasDAO)' == '' and ('$(RequireAllModules)' == 'true' or Exists('$(ModRoot)DAO CheatMenu\modbase\build\cm_cmd_ncs.h'))">true</HasDAO>
   </PropertyGroup>
   <!-- Release ships its own .NET 8, so players need no runtime install (Debug stays small and quick). Set here, not
@@ -114,8 +124,11 @@
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\OR\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\DAO\build.cmd&quot;" Condition="'$(HasDAO)' == 'true'" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Cyberpunk\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\ER\build.cmd&quot;" Condition="'$(HasER)' == 'true'" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\DS3\build.cmd&quot;" Condition="'$(HasDS3)' == 'true'" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\DS2\build.cmd&quot;" Condition="'$(HasDS2)' == 'true'" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\Sekiro\build.cmd&quot;" Condition="'$(HasSekiro)' == 'true'" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\Games\DS1\build.cmd&quot;" Condition="'$(HasDS1)' == 'true'" />
   </Target>
 
   <!-- IL2CPP games (bepinex route): games\<Game>\ holds only the module and Trainer.Core. The hub copies them into the player's
@@ -147,6 +160,10 @@
       <MagicraftModuleFiles Include="..\Games\Magicraft\bin\$(Configuration)\net48\*.dll" />
       <STS2ModuleFiles Include="..\Games\STS2\bin\$(Configuration)\net9.0\STS2.Module.dll;..\Games\STS2\bin\$(Configuration)\net9.0\STS2.Module.runtimeconfig.json;..\Games\STS2\bin\$(Configuration)\net9.0\Trainer.Core.dll" />
     </ItemGroup>
+    <ItemGroup>
+      <PrebuiltFiles Include="$(Prebuilt)**\*.dll;$(Prebuilt)**\*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PrebuiltFiles)" DestinationFolder="$(OutDir)games\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(InjectorFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(Injector64Files)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Bootstrap\out\x86\Bootstrap.dll" DestinationFolder="$(OutDir)x86" SkipUnchangedFiles="true" />
@@ -212,8 +229,11 @@
     <Copy SourceFiles="..\Games\G1R\out\x64\G1R.Module.dll" DestinationFolder="$(OutDir)games\Gothic 1 Remake" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\OR\out\x64\OR.Module.dll" DestinationFolder="$(OutDir)games\Oblivion Remastered" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\Games\Cyberpunk\out\x64\Cyberpunk.Module.dll" DestinationFolder="$(OutDir)games\Cyberpunk 2077" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\Games\ER\out\x64\ER.Module.dll" DestinationFolder="$(OutDir)games\Elden Ring" SkipUnchangedFiles="true" Condition="'$(HasER)' == 'true'" />
     <Copy SourceFiles="..\Games\DS3\out\x64\DS3.Module.dll" DestinationFolder="$(OutDir)games\Dark Souls III" SkipUnchangedFiles="true" Condition="'$(HasDS3)' == 'true'" />
     <Copy SourceFiles="..\Games\DS2\out\x64\DS2.Module.dll" DestinationFolder="$(OutDir)games\Dark Souls II" SkipUnchangedFiles="true" Condition="'$(HasDS2)' == 'true'" />
+    <Copy SourceFiles="..\Games\Sekiro\out\x64\Sekiro.Module.dll" DestinationFolder="$(OutDir)games\Sekiro" SkipUnchangedFiles="true" Condition="'$(HasSekiro)' == 'true'" />
+    <Copy SourceFiles="..\Games\DS1\out\x64\DS1.Module.dll" DestinationFolder="$(OutDir)games\Dark Souls Remastered" SkipUnchangedFiles="true" Condition="'$(HasDS1)' == 'true'" />
     <!-- Modules kept for older game builds: kept-modules\<Game>\old\<exe PE stamp, 8 hex>[ label]\ goes into games\ as it is
          (Inject.ModuleDir picks one by the running exe's stamp). Binaries, not in git; older ones are in the release zips. -->
     <ItemGroup><KeptModule Include="$(MSBuildThisFileDirectory)..\..\kept-modules\**\*" /></ItemGroup>
@@ -222,5 +242,6 @@
   <ItemGroup>
     <Compile Include="..\Games\Gothic1Remake\G1RSlotSession.cs" />
     <Compile Include="..\Games\OblivionRemastered\ORFileSession.cs" />
+    <Compile Include="..\Games\BaldursGate3\BG3FileSession.cs" />
   </ItemGroup>
 </Project>

@@ -104,8 +104,9 @@ public sealed class G1RSlotSession : PolledSession
         switch (m.Type)
         {
             case "set" when p.Length == 4:
+                if (m.Value != 0) switchedOn.Add(id); // before the answer: without one the game may still have done it
                 Run($"set {p[1]} {p[2]} {p[3]} {(m.Value != 0 ? 1 : 0)}", id, p[1]);
-                if (m.Value != 0) switchedOn.Add(id); else switchedOn.Remove(id);
+                if (m.Value == 0) switchedOn.Remove(id);
                 break;
             case "action" when p.Length == 4:
                 int dir = rows.TryGetValue(id, out var c) && c.Verbs != null ? (m.Value == 0 ? -1 : 1) : 0;
@@ -174,18 +175,25 @@ public sealed class G1RSlotSession : PolledSession
     (string status, List<string> data) Ask(string command, int ms = 0)
     {
         var n = (++seq).ToString(CultureInfo.InvariantCulture);
+        var answer = Path.Combine(dir, OutName);
+        var seen = File.GetLastWriteTimeUtc(answer);
         WriteSlot(InName, Slot(header, new[] { n, command }));
         var until = DateTime.UtcNow.AddMilliseconds(ms > 0 ? ms : answerMs);
         while (DateTime.UtcNow < until)
         {
             Thread.Sleep(100);
+            // The game can't write while the file is open here, and a lost answer ends the session: open it only once it changed.
+            if (File.GetLastWriteTimeUtc(answer) == seen) continue;
             List<string>? lines;
-            try { lines = Read(File.ReadAllBytes(Path.Combine(dir, OutName))); }
+            try { lines = Read(File.ReadAllBytes(answer)); }
             catch (IOException) { continue; }
             if (lines is { Count: >= 2 } && lines[0] == n) return (lines[1], lines.Skip(2).ToList());
         }
         if (ms > 0) return ("", new());
-        throw new IOException("no answer");
+        if (!GameRuns()) throw new IOException("no answer");
+        // Paused or loading, the mod's timers stand still. Take the command back, or it runs by itself once the game goes on.
+        WriteSlot(InName, Slot(header, new[] { (++seq).ToString(CultureInfo.InvariantCulture), "none" }));
+        throw new ArgumentException(GamePaused);
     }
 
     // The engine part of a slot header (GVAS magic, versions, custom versions) up to the class name, taken from a slot the

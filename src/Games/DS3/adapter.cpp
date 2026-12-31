@@ -65,13 +65,14 @@ namespace
             if (!InGame()) return;
             if (!*g_boolToggles[idx]) {
                 *g_boolToggles[idx] = true;
-                if (idx == 2) Reapply();
+                if (idx >= 2) Reapply(); // Enemies Brawl, No Enemies
             }
         };
         r.off = [idx] {
             if (*g_boolToggles[idx]) {
                 *g_boolToggles[idx] = false;
                 if (idx == 2) RestoreBrawlTeams();
+                if (idx == 3) ShowEnemies();
             }
         };
         return r;
@@ -215,7 +216,7 @@ namespace
             ::Row* mr = ModRow(g_world, nw, L"Control Target");
             se::Row r;
             r.id = "ds3.possess"; r.label = Utf8(mr->name); r.tab = "Enemies and Bosses"; r.kind = se::Toggle;
-            r.desc = "Possesses your locked-on or nearest enemy/boss through the engine's character control. Turn off to return to your character.";
+            r.desc = "Possesses your locked-on or nearest enemy/boss through the engine's character control. Left and right click (with or without Shift) and the keys 1 to 7 attack. Turn off to return to your character.";
             static bool s_possessArmed;
             r.run = [](double) {
                 if (!InGame() || s_possessArmed) return;
@@ -226,7 +227,31 @@ namespace
             r.off = [] { s_possessArmed = false; ReleaseControl(); };
             rows.push_back(r);
         }
+        {
+            se::Row at;
+            at.id = "ds3.attacks"; at.label = "Attacks"; at.tab = "Enemies and Bosses"; at.kind = se::List;
+            at.desc = "Every attack of the enemy you control, by its animation number. Perform plays it and puts it on the middle mouse button. Some are weapon buffs, for example 3021 on the Lothric Knight with a sword.";
+            at.verbs = { "Perform" };
+            at.entries = [](const std::string&) {
+                std::vector<se::Entry> out;
+                uint8_t* chr = InGame() ? ControlledChr() : nullptr;
+                if (!chr) return out;
+                auto list = AttackList(chr);
+                if (list.empty()) for (int n = 3000; n <= 3050; ++n) list.push_back(n); // no list of its own: same range as the mod's row
+                for (int n : list) out.push_back({ std::to_string(n), std::to_string(n) });
+                return out;
+            };
+            at.act = [](double, const std::string&, const std::string& key) {
+                int n = (int)se::Index(key, 4000, "pick an attack");
+                if (!InGame() || !ControlledChr()) throw se::InputError("switch on Control Target first");
+                if (!RequestAttack(n)) throw se::InputError("this enemy does not have that attack");
+                g_attack = n;
+                return "Attack " + std::to_string(n) + ".";
+            };
+            rows.push_back(at);
+        }
         rows.push_back(Toggle(ModRow(g_world, nw, L"One-Hit Kills"), "onehit", "Enemies and Bosses", "Every hit kills (the game's debug switch)."));
+        rows.push_back(BoolToggle(ModRow(g_world, nw, L"No Enemies"), "noenemies", "Enemies and Bosses", "Regular enemies vanish from the world. Bosses, invaders and NPCs stay. Turn off to bring them back."));
         rows.push_back(Toggle(ModRow(g_world, nw, L"Freeze Enemies"), "freeze", "Enemies and Bosses", "Enemies stop acting (the game's debug switch for enemy AI)."));
         rows.push_back(Toggle(ModRow(g_world, nw, L"No Enemy Attack"), "noenemyatk", "Enemies and Bosses", "Enemies track and move normally without starting attack animations."));
         rows.push_back(Toggle(ModRow(g_world, nw, L"No Enemy Move"), "noenemymove", "Enemies and Bosses", "Enemies can attack in place without moving."));
@@ -375,7 +400,7 @@ namespace
         menuRow("levelup",       L"Level Up",            "The Fire Keeper Level Up menu, anywhere.");
         menuRow("attune",        L"Attune Magic",        "The bonfire Attune Magic menu, anywhere.");
         menuRow("allotestus",    L"Allot Estus",         "Andre's Allot Estus menu, anywhere.");
-        menuRow("burnshard",     L"Burn Bone Shard",     "The Firelink Shrine Burn Undead Bone Shard menu, anywhere.");
+        menuRow("burnshard",     L"Alter Appearance",    "The game's Alter Appearance screen, anywhere.");
         menuRow("storage",       L"Storage Box",         "The bonfire Organize Storage Box menu, anywhere.");
         menuRow("transposition", L"Begin Transposition", "Ludleth's Soul Transposition menu with all boss soul transpositions, anywhere.");
         menuRow("sell",          L"Sell Item",           "The merchant Sell Item screen, anywhere.");
@@ -619,7 +644,7 @@ se::Game DS3Make()
         if (se::Connected() && !g_online && s == "Running") {
             PinTick();
             static int f;
-            if (++f % 10 == 0) { Reapply(); if (g_fogBoss) PassFog(); }
+            if (++f % 10 == 0) { Reapply(f % 30 == 0); if (g_fogBoss) PassFog(); }
         }
     } } };
     return g;

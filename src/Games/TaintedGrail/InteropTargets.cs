@@ -29,6 +29,10 @@ namespace TrainerModule
                 (typeof(ItemUtils), nameof(ItemUtils.DropHeroSimilarItems)),
                 (typeof(Item), nameof(Item.DecrementQuantityWithoutNotification)),
                 (typeof(Item), nameof(Item.ChangeQuantity)),
+                (typeof(Awaken.TG.Main.Heroes.Stats.Observers.ProficiencyEventListener), "ArmorWeightScoreChangeCallback"),
+                (typeof(ArmorWeight), "CalculateArmorWeight"),
+                (typeof(ArmorWeight), "CalculateCurrentEquipmentWeight"),
+                (typeof(HeroTweaks), "RefreshEncumbrance"),
                 (typeof(CrimeUtils), nameof(CrimeUtils.TryCommitCrime)),
                 (typeof(Hero), nameof(Hero.OnWyrdNightRepellerChanged)),
             };

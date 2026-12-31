@@ -62,6 +62,7 @@ namespace TrainerModule
             CheatPickers.ResetAll();
             CheatActions.ClearEscapedPrisoners();
             CheatMissionBehavior.ClearKeptGear();
+            CheatActions.OnCampaignLoaded();
             // Not saved with the campaign, so a save never depends on the trainer
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(ListenerOwner, CheatActions.GrowChildren);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(ListenerOwner, CheatActions.TopUpTavernWanderers);
@@ -69,6 +70,8 @@ namespace TrainerModule
             CampaignEvents.CrimeRatingChanged.AddNonSerializedListener(ListenerOwner, CheatActions.OnCrimeRatingChanged);
             CampaignEvents.HeroRelationChanged.AddNonSerializedListener(ListenerOwner, CheatActions.OnHeroRelationChanged);
             CampaignEvents.ConversationEnded.AddNonSerializedListener(ListenerOwner, CheatActions.OnConversationEnded);
+            CampaignEvents.OnGameLoadFinishedEvent.AddNonSerializedListener(ListenerOwner, StoryCompanions.OnGameLoadFinished);
+            CampaignEvents.OnBeforeSaveEvent.AddNonSerializedListener(ListenerOwner, CheatActions.OnBeforeSave);
             CampaignEvents.OnCollectLootsItemsEvent.AddNonSerializedListener(ListenerOwner, CheatMissionBehavior.OnCollectLoot);
             // Last, so a model that fails to wrap can't keep the listeners above from being added
             int wrapped = ModelWrap.EnsureOnTop(Campaign.Current.Models, CheatModels.Wrappers());

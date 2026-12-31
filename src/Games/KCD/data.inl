@@ -963,7 +963,6 @@ static const KItem ITEMS_KCD2[] = {
     { "dc8fb35d-90e6-4cfa-9c1a-a462e43b8c6f", "Thief's hood", "HeadArmor" },
     { "7b2fb402-c0ab-44d3-aaaa-fe1ab228e29a", "Tournament kettle hat", "HeadArmor" },
     { "d042de87-36fa-4cbb-b24b-e707011d0242", "Tournament padded coif", "HeadArmor" },
-    { "7d394b2f-ff88-4f95-8bb1-c593c6305500", "Unicorn chanfron", "HeadArmor" },
     { "cf9ec8c3-71aa-48f8-98b3-6dab11b25c9e", "Vagrant's hat", "HeadArmor" },
     { "1a2ed049-20e8-4f2d-b84f-6bc22fdbc180", "Vagrant's hat", "HeadArmor" },
     { "6c236047-0990-474c-8b5b-81f7b7886e64", "Vagrant's hat", "HeadArmor" },
@@ -2717,6 +2716,7 @@ static const KItem ITEMS_KCD2[] = {
     { "fc9ea950-6d10-4353-9197-ea2a437fdca0", "Tyrolian chanfron", "HorseEquipment" },
     { "a7863748-175b-4ff5-bcc1-77a914fe1068", "Tyrolian chanfron", "HorseEquipment" },
     { "32432cd2-9f55-4107-984a-091755410155", "Tyrolian chanfron", "HorseEquipment" },
+    { "7d394b2f-ff88-4f95-8bb1-c593c6305500", "Unicorn chanfron", "HorseEquipment" },
     { "bfc06521-05ed-44cb-a022-88be09a2dca7", "Warhorse tournament caparison", "HorseEquipment" },
     { "132977d7-bfe2-466d-ba43-f7328beb8f86", "Wielun breeching", "HorseEquipment" },
     { "14b87250-c51b-43bc-b8af-abaa7e192102", "Wielun breeching", "HorseEquipment" },
@@ -3467,6 +3467,7 @@ static const KItem ITEMS_KCD2[] = {
     { "d196f253-90c6-49bf-a510-499378def6d3", "Zdenyek's key", "Keys" },
     { "3a813885-1e00-4576-a62e-322edbcc0525", "Zinek's forged key", "Keys" },
 };
+static const char* const GAME_ITEM_TABLES = "local OWN = { ['item.xml'] = true, ['item__alchemy.xml'] = true, ['item__autotests.xml'] = true, ['item__aux.xml'] = true, ['item__deprecated.xml'] = true, ['item__dlc.xml'] = true, ['item__horse.xml'] = true, ['item__reward.xml'] = true, ['item__rewards.xml'] = true, ['item__system.xml'] = true, ['item__test.xml'] = true, ['item__unique.xml'] = true }";
 static const KItem ITEMS_KCD1[] = {
     { "ecae9bde-4b59-4ce2-8d3b-e718eb0f4c45", "Adam's bow", "Weapons" },
     { "7fc2317f-6237-4423-82d2-8c809f651e85", "Ash hunting bow", "Weapons" },

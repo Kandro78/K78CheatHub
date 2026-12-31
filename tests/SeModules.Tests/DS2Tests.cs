@@ -22,7 +22,7 @@ public class DS2Tests
         ("onehit", 0, "Combat & World"), ("damage", 1, "Combat & World"), ("freeze", 0, "Combat & World"), ("poison", 0, "Combat & World"),
         ("respawn", 0, "Combat & World"), ("invisible", 0, "Combat & World"), ("killnearby", 2, "Combat & World"),
         ("warplast", 2, "Bonfire Travel"), ("unlockbonfires", 2, "Bonfire Travel"), ("undobonfires", 2, "Bonfire Travel"), ("bonfires", 3, "Bonfire Travel"),
-        ("packs", 2, "Items"), ("upgrade", 1, "Items"), ("items", 3, "Items"),
+        ("packs", 2, "Items"), ("upgrade", 1, "Items"), ("items", 3, "Items"), ("giveall", 3, "Items"),
         ("weapons", 3, "Reinforce Weapons"), ("reinforceall", 2, "Reinforce Weapons"),
     };
 

@@ -15,6 +15,13 @@ public class GamesTests
     }
 
     [Fact]
+    public void Games_EldenRing_StartsItsOwnExe() // Steam's Play starts Easy Anti-Cheat
+    {
+        Assert.Equal(@"Game\eldenring.exe", Assert.Single(Games.All, e => e.LaunchExe != null).LaunchExe);
+        Assert.Equal(1245620, Games.All.Single(e => e.Name == "Elden Ring").SteamAppId);
+    }
+
+    [Fact]
     public void Games_PZEntry_UsesJniRoute()
     {
         var g = Assert.Single(Games.All, e => e.ProcessName == "ProjectZomboid64");

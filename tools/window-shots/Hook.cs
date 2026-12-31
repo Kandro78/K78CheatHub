@@ -52,10 +52,52 @@ static class Shots
         Application.Current.Shutdown();
     }
 
-    // game | on/off | language of the cheat rows | width | height [| width to build at first, then resize to width]
+    static void CheckPicker(string original)
+    {
+        var grid = (UniformGrid)w.FindName("PaletteGrid");
+        var mode = (ComboBox)w.FindName("ThemeModes");
+        Button At(int i,int j) => (Button)((Grid)grid.Children[i]).Children[j];
+        void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void CheckAt(int month, int day, int hour, string expected)
+        {
+            var name = (string)Call("ResolveThemeAt",new DateTime(2027,month,day,hour,0,0));
+            if (name != expected) throw new Exception(name + " != " + expected);
+        }
+        if (grid.Children.Count != 17) throw new Exception("Missing palettes");
+        for (int i=0;i<grid.Children.Count;i++)
+        {
+            var item = At(i,0);
+            Click(item);
+            CheckAt(1,1,1,(string)item.Content);
+        }
+        Click(At(4,2));
+        Click((Button)w.FindName("ThemeFav"));
+        if (grid.Children.Count != 1) throw new Exception("Favorite filter");
+        mode.SelectedIndex=1;
+        CheckAt(5,1,12,"Venom");
+        mode.SelectedIndex=2;
+        CheckAt(4,1,6,"Frost");
+        CheckAt(4,1,19,"Ember");
+        Call("SelectTheme","Sakura");
+        mode.SelectedIndex=3;
+        CheckAt(10,31,9,"Halloween");
+        CheckAt(12,24,1,"Christmas");
+        CheckAt(1,1,7,"New Year");
+        CheckAt(2,7,9,"Sakura");
+        Click(At(0,2));
+        Click((Button)w.FindName("ThemeFav"));
+        Call("SelectTheme",original);
+    }
+
+    // game | on/off | language of the cheat rows | width | height [| initial width [| theme]]
     static void Shot(string[] p)
     {
         Language(p[2]);
+        if (p.Length > 6)
+        {
+            Call("SelectTheme", p[6]);
+            Idle();
+        }
         (w.Width, w.Height) = (double.Parse(p.Length > 5 ? p[5] : p[3]), double.Parse(p[4]));
         var game = games.Items.Cast<GameEntry>().First(g => g.Name == p[0]);
         games.SelectedItem = game;
@@ -73,13 +115,21 @@ static class Shots
         else Call("SetStatus", "Not running.", "Dim", true);
         Idle();
         if (p.Length > 5) { w.Width = double.Parse(p[3]); Idle(); } // rows re-fit to the new width without a rebuild (FitRows)
+        if (p.Length > 7)
+        {
+            Call("OpenThemes",w,new RoutedEventArgs());
+            if (p[7] == "test") CheckPicker(p[6]);
+            Idle();
+        }
         // WPF draws the client area. The window dimensions also include the title bar and frame.
         var area = (FrameworkElement)w.Content;
         var picture = new RenderTargetBitmap((int)(area.ActualWidth * 1.5), (int)(area.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
         picture.Render(w);
+        if (p.Length > 7) Call("CloseThemes",w,new RoutedEventArgs());
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
-        using (var f = File.Create(Path.Combine(Out, $"{p[0]} {p[1]} {p[2]} {p[3]}x{p[4]}{(p.Length > 5 ? " from " + p[5] : "")}.png"))) png.Save(f);
+        var theme = p.Length > 6 ? " " + p[6] : "";
+        using (var f = File.Create(Path.Combine(Out, $"{p[0]} {p[1]} {p[2]} {p[3]}x{p[4]}{(p.Length > 5 ? " from " + p[5] : "")}{theme}.png"))) png.Save(f);
         conn.SetValue(w, null);
     }
 

@@ -163,5 +163,13 @@
 "World": "ワールド",
 "X": "X",
 "Y": "Y",
-"Z": "Z"
+"Z": "Z",
+"Fly hyper speed": "飛行：超高速",
+"Full bright": "全体を明るく",
+"Hero light": "ヒーローの光",
+"Hero light radius": "ヒーローの光の範囲",
+"Flying is five times faster.": "飛行が5倍速くなります。",
+"How far the hero light reaches, in metres.": "主人公の光が届く距離（メートル）。",
+"Lights everything without shadows, caves too. 0 is off, 10 is brightest.": "洞窟も含め、すべてを影なしで照らします。0はオフ、10が最も明るくなります。",
+"The hero gives off light without shadows. 0 is off, 10 is brightest.": "主人公が影のない光を放ちます。0はオフ、10が最も明るくなります。"
 }

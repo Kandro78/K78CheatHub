@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using Trainer.Core;
 
@@ -15,6 +16,7 @@ public abstract class PolledSession : IDisposable
     protected readonly object gate = new();
     protected readonly Dictionary<string, CheatInfo> rows = new();
     readonly int pid;
+    readonly object queue = new(); // not gate: the window must not wait while a command waits for the game
     Task tail = Task.CompletedTask;
     protected long seq = DateTime.UtcNow.Ticks / 10_000; // never repeats a number an earlier run left in the file
     protected bool closed, lost;
@@ -29,17 +31,22 @@ public abstract class PolledSession : IDisposable
         this.pid = pid;
     }
 
-    protected void StartSession(string game, CheatInfo[] cheats)
+    protected void StartSession(string game, CheatInfo[] cheats, string state = "Running")
+    {
+        Hello(game, cheats, state);
+        if (pid > 0) keyTimer = new Timer(_ => PollKeys(), null, 50, 50);
+    }
+
+    protected void Hello(string game, CheatInfo[] cheats, string state)
     {
         foreach (var c in cheats) rows[c.Id] = c;
         Reply(new Message { Type = "hello", Game = game, Version = "Cheat Menu bridge", Cheats = cheats });
-        Reply(new Message { Type = "paused", Text = "Running" });
-        if (pid > 0) keyTimer = new Timer(_ => PollKeys(), null, 50, 50);
+        Reply(new Message { Type = "paused", Text = state });
     }
 
     public void Send(Message m)
     {
-        lock (gate) tail = tail.ContinueWith(_ => Dispatch(m), TaskScheduler.Default);
+        lock (queue) tail = tail.ContinueWith(_ => Dispatch(m), TaskScheduler.Default);
     }
 
     void Dispatch(Message m)
@@ -58,7 +65,12 @@ public abstract class PolledSession : IDisposable
                 Handle(m);
             }
         }
-        catch (ArgumentException e) { Reply(new Message { Type = "error", CheatId = m.CheatId, Text = e.Message }); }
+        catch (ArgumentException e)
+        {
+            // the window has flipped the switch already
+            if (m.Type == "set" && rows.TryGetValue(m.CheatId ?? "", out var c) && c.Kind == CheatKind.Toggle) Reply(new Message { Type = "state", Cheats = new[] { c } });
+            Reply(new Message { Type = "error", CheatId = m.CheatId, Text = e.Message });
+        }
         catch (IOException) { Lost(); }
     }
 
@@ -67,7 +79,8 @@ public abstract class PolledSession : IDisposable
     void PollKeys()
     {
         List<Message>? fire = null;
-        lock (gate)
+        if (!Monitor.TryEnter(gate)) return; // a command waits for the game: the 50 ms ticks must not pile up
+        try
         {
             if (closed || lost || hotkeys.Count == 0) return;
             bool fg = Win32Key.Foreground(pid);
@@ -79,6 +92,7 @@ public abstract class PolledSession : IDisposable
                 else if (c.Kind == CheatKind.Action) (fire ??= new()).Add(new Message { Type = "action", CheatId = id, Value = 0 });
             }
         }
+        finally { Monitor.Exit(gate); }
         if (fire != null) foreach (var m in fire) Send(m);
     }
 
@@ -98,6 +112,15 @@ public abstract class PolledSession : IDisposable
             foreach (var s in m.Cheats)
                 if (rows.TryGetValue(s.Id, out var c)) c.Value = s.Value;
         Received?.Invoke(m);
+    }
+
+    protected static string GamePaused => L.T("The game is paused or loading. Nothing was changed, try again once it runs.");
+
+    protected bool GameRuns()
+    {
+        if (pid <= 0) return false;
+        try { using var p = Process.GetProcessById(pid); return !p.HasExited; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; }
     }
 
     protected void Lost()

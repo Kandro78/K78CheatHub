@@ -103,6 +103,12 @@ static class Games
         new("Dragon Age Origins", "DAOrigins", 47810, "DAO.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BioWare", "Dragon Age", "Characters") },
             injectAfterSeconds: 10, method: "trainer_start", title: "Dragon Age: Origins"),
+        // eldenring.exe 2.7.2.0 (Japanese edition: 2.7.2.1) = App Ver. 1.17.2 (x64): the Elden Ring Cheat Menu's own cheats (pages.h with TRAINER) on the main menu's
+        // tick; refused while the mod or Easy Anti-Cheat is loaded. Steam's Play starts start_protected_game.exe (Easy Anti-Cheat), so
+        // Play starts the game's exe itself; the game then says so and stays offline.
+        new("Elden Ring", "eldenring", 1245620, "ER.Module.dll", "native",
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EldenRing") },
+            injectAfterSeconds: 10, method: "trainer_start", launchExe: @"Game\eldenring.exe"),
         // Play starts the 1.15.2/1.15.0 module at the first window for offline login. This delay is for the regular
         // connection only. A standalone Cheat Menu is refused. DS3's own online flag disables cheats for the session.
         new("Dark Souls III", "DarkSoulsIII", 374320, "DS3.Module.dll", "native",
@@ -114,6 +120,16 @@ static class Games
         new("Dark Souls II", "DarkSoulsII", 335300, "DS2.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarkSoulsII") },
             injectAfterSeconds: 10, method: "trainer_start", title: "Dark Souls II: Scholar of the First Sin"),
+        // sekiro.exe 1.06 (x64): the Sekiro Cheat Menu's own cheats (CheatMenu.cpp with TRAINER) on the game's input step. Play starts
+        // the game offline as for Dark Souls III; cheats only run while it is offline. Refused while the mod is loaded.
+        new("Sekiro", "sekiro", 814380, "Sekiro.Module.dll", "native",
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sekiro") },
+            injectAfterSeconds: 10, method: "trainer_start", title: "Sekiro: Shadows Die Twice"),
+        // DarkSoulsRemastered.exe 1.3.1.0 = Steam build 10943698 (x64): the DS1 Cheat Menu's own cheats (its src with TRAINER) on the main
+        // loop's SteamAPI_RunCallbacks. The game goes online by itself: Play keeps it offline from the start, Connect if it is not online yet.
+        new("Dark Souls Remastered", "DarkSoulsRemastered", 570940, "DS1.Module.dll", "native",
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "NBGI", "DARK SOULS REMASTERED") },
+            injectAfterSeconds: 10, method: "trainer_start", title: "Dark Souls: Remastered"),
         // No injection (update 1.1 quits on injected code, and THQ's policy bans it): the app drives the G1R Cheat Menu mod
         // (2.8.0+) through two save slots it polls (G1RSlotSession). Route "g1rslot". Without the mod enabled (Mods.ini) the
         // app injects G1R.Module.dll instead (native, the game's own Marvin commands; outside THQ's modding policy).
@@ -132,6 +148,10 @@ static class Games
         new("Lords of the Fallen", "LOTF2-Win64-Shipping", 1501750, "", "orfile",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LOTF2", "Saved", "SaveGames") },
             injectAfterSeconds: 20, launchNote: "Start Lords of the Fallen without Easy Anti-Cheat (the Disable EAC mod's launcher) with UE4SS and the Cheat Menu installed; the app connects when it runs"),
+        // Only through its Cheat Menu (Script Extender Lua, 1.1.0+): two text files in the Script Extender's folder
+        // (BG3FileSession, no module). bg3 is the Vulkan exe, bg3_dx11 the DX11 one; Steam's Play opens Larian's launcher.
+        new("Baldurs Gate 3", "bg3|bg3_dx11", 1086940, "", "orfile", new[] { BG3FileSession.SaveDir },
+            injectAfterSeconds: 20, title: "Baldur's Gate 3"),
         // x86, Ubisoft Connect (no Steam id: attach-only). Needs Settlers United's S4ModApi 2.3.2 loaded; refuses with the CheatMenu .asi or in a network game.
         new("The Settlers 4", "S4_Main", 0, "Settlers4.Module.dll", "native",
             new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "TheSettlers4", "Save") }, injectAfterSeconds: 30, method: "trainer_start", title: "The Settlers IV: History Edition"),

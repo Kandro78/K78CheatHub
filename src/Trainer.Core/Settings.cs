@@ -46,6 +46,10 @@ namespace Trainer.Core
         [DataMember] public double[]? Window;
         // The hub's language code (TrainerApp L.cs); null = the Windows display language.
         [DataMember] public string? Language;
+        [DataMember] public bool EffectsPaused;
+        [DataMember] public string? Theme;
+        [DataMember] public string? ThemeMode;
+        [DataMember] public List<string>? FavoriteThemes;
         // Short two-tone chime when a toggle turns on or off (clicks, hotkeys, phone remote).
         [DataMember] public bool SoundCues = true;
 
@@ -65,21 +69,65 @@ namespace Trainer.Core
             return g;
         }
 
+        // A live sync must never treat an unreadable file as an empty profile.
+        public static Settings ReadShared(string path)
+        {
+            try
+            {
+                using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                return (Settings?)Serializer.ReadObject(f) ?? throw new IOException("Empty settings.");
+            }
+            catch (SerializationException ex) { throw new IOException("Invalid settings.", ex); }
+        }
+
         public static Settings Load(string path)
         {
             if (!File.Exists(path)) return new Settings();
             try
             {
-                using var f = File.OpenRead(path);
-                return (Settings?)Serializer.ReadObject(f) ?? new Settings();
+                return ReadShared(path);
             }
             catch (Exception e) when (e is SerializationException or IOException or UnauthorizedAccessException)
             {
-                // Keep the broken or unreadable file; the next save overwrites settings.json. An unreadable file must not
+                // Keep the broken or unreadable file. An unreadable file must not
                 // crash the app at start (before any window can show the error).
                 try { File.Copy(path, path + ".bad", true); } catch (Exception c) when (c is IOException or UnauthorizedAccessException) { }
                 return new Settings();
             }
+        }
+
+        public bool ImportTheme(Settings other)
+        {
+            if (Theme == other.Theme && ThemeMode == other.ThemeMode && EffectsPaused == other.EffectsPaused
+                && (FavoriteThemes ?? new List<string>()).SequenceEqual(other.FavoriteThemes ?? new List<string>())) return false;
+            Theme = other.Theme;
+            ThemeMode = other.ThemeMode;
+            EffectsPaused = other.EffectsPaused;
+            FavoriteThemes = other.FavoriteThemes?.ToList();
+            return true;
+        }
+
+        // Serialize read/modify/replace so a second window cannot restore its stale palette on close.
+        public bool SaveShared(string path, Action<Settings>? changeTheme = null)
+        {
+            using var gate = new System.Threading.Mutex(false, @"Local\K78CheatHub.Settings");
+            try { if (!gate.WaitOne(1000)) throw new IOException("Settings busy."); }
+            catch (System.Threading.AbandonedMutexException) { /* We now own the mutex. */ }
+            try
+            {
+                var latest = File.Exists(path) ? ReadShared(path) : this;
+                if (changeTheme != null)
+                {
+                    changeTheme(latest);
+                    latest.Save(path);
+                    ImportTheme(latest);
+                    return true;
+                }
+                bool changed = ImportTheme(latest);
+                Save(path);
+                return changed;
+            }
+            finally { gate.ReleaseMutex(); }
         }
 
         public void Save(string path)

@@ -958,6 +958,10 @@ namespace
         fly.desc = "The game's own Fly command: free movement through the air, toggled on each press.";
         fly.act = [](double, const std::string&, const std::string&) { Must(Command("FlyCommand", {})); return std::string("Fly toggled"); };
         rows.push_back(fly);
+        rows.push_back(Toggle("g1r.hyper", "Fly hyper speed", "Player", "Flying is five times faster.", 100,
+            [] { HyperTick(true); }, [] { if (InGame()) HyperTick(false); g_fastHero = nullptr; }));
+        rows.push_back(LightRow("g1r.light", "Hero light", "Player", "The hero gives off light without shadows. 0 is off, 10 is brightest.", &g_light, 0, 10, 0));
+        rows.push_back(LightRow("g1r.lightradius", "Hero light radius", "Player", "How far the hero light reaches, in metres.", &g_lightRadius, 5, 50, 15));
 
         se::Row lock;
         lock.id = "g1r.openlock"; lock.label = "Open the lock in front of you"; lock.tab = "World"; lock.kind = se::Action; lock.verbs = { "Open" };
@@ -1056,16 +1060,16 @@ namespace
         rows.push_back(heal);
 
         auto heroTime = [](double v) {
-            Params p(Function(Class("GothicCharacter"), "SetCustomTimeDilation"));
-            p.at<float>(0) = (float)v;
-            p.call(Hero());
+            g_heroSpeed = v;
+            UObject* hero = Hero();
+            HeroTime(hero, v * (g_fastHero == hero ? 5 : 1));
         };
         se::Row speed;
         speed.id = "g1r.herospeed"; speed.label = "Hero speed"; speed.tab = "Player"; speed.kind = se::Number; speed.min = 1; speed.max = 3; speed.def = 1;
         speed.options = { "1x=1", "1.5x=1.5", "2x=2", "3x=3" };
         speed.desc = "The hero's own time: walking, climbing and attacks all run faster.";
         speed.run = heroTime;
-        speed.off = [heroTime] { if (InGame()) heroTime(1); };
+        speed.off = [heroTime] { g_heroSpeed = 1; if (InGame()) heroTime(1); };
         rows.push_back(speed);
 
         rows.push_back(Stat("g1r.strength", "Strength", "AttributeSet_Strength", "Strength", 1000, 1));
@@ -1121,9 +1125,17 @@ namespace
         gs.run = dilate;
         gs.off = [dilate] { if (InGame()) dilate(1); };
         rows.push_back(gs);
+        rows.push_back(LightRow("g1r.bright", "Full bright", "World", "Lights everything without shadows, caves too. 0 is off, 10 is brightest.", &g_bright, 0, 10, 0));
         MoreRows(rows);
         RestRows(rows);
         return rows;
+    }
+
+    // While a save loads the state can still say Running for a moment, without a hero or a clock ("load a save first"); a
+    // step that throws is dropped for the whole session with its rows, so it waits instead (seen 2026-12-31, lights).
+    std::function<void(const std::string&)> Waits(void (*step)(const std::string&))
+    {
+        return [step](const std::string& state) { try { step(state); } catch (const se::InputError&) {} };
     }
 
     // SeHost hooks this; the ProcessEvent detour below calls it from the game thread.
@@ -1176,7 +1188,8 @@ se::Game G1RMake()
     g.version = [] { return std::string("build of 2026-11-21"); };
     g.state = State;
     g.rows = MakeRows();
-    g.frame = { { "day speed", { "g1r.dayspeed", "g1r.freezetime" }, DayTick }, { "marker teleport", { "g1r.markers" }, GroundTick } };
+    g.frame = { { "day speed", { "g1r.dayspeed", "g1r.freezetime" }, Waits(DayTick) }, { "marker teleport", { "g1r.markers" }, Waits(GroundTick) },
+        { "lights", { "g1r.light", "g1r.lightradius", "g1r.bright" }, Waits(LightTick) } };
     return g;
 }
 

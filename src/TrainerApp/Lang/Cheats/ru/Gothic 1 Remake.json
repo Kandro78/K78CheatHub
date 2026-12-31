@@ -163,5 +163,13 @@
 "World": "Мир",
 "X": "X",
 "Y": "Y",
-"Z": "Z"
+"Z": "Z",
+"Fly hyper speed": "Полёт: гиперскорость",
+"Full bright": "Осветить всё",
+"Hero light": "Свет героя",
+"Hero light radius": "Радиус света",
+"Flying is five times faster.": "Полёт в пять раз быстрее.",
+"How far the hero light reaches, in metres.": "Дальность света героя в метрах.",
+"Lights everything without shadows, caves too. 0 is off, 10 is brightest.": "Освещает всё без теней, включая пещеры. 0 выключено, 10 ярче всего.",
+"The hero gives off light without shadows. 0 is off, 10 is brightest.": "Герой излучает свет без теней. 0 выключено, 10 ярче всего."
 }

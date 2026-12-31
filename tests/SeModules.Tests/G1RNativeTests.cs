@@ -16,9 +16,10 @@ public class G1RNativeTests
     public void G1R_Rows()
     {
         var rows = Rows(Out, "G1R.Module.Test.dll");
-        Assert.Equal(new[] { ("g1r.god", 0, "Player"), ("g1r.invisible", 0, "Player"), ("g1r.fly", 2, "Player"), ("g1r.openlock", 2, "World"),
-            ("g1r.give", 2, "Items"), ("g1r.teleport", 2, "World") }, rows.Take(6).Select(r => (r.Id, r.Kind, r.Tab)));
-        Assert.Equal(62, rows.Count);
+        Assert.Equal(new[] { ("g1r.god", 0, "Player"), ("g1r.invisible", 0, "Player"), ("g1r.fly", 2, "Player"), ("g1r.hyper", 0, "Player"),
+            ("g1r.light", 1, "Player"), ("g1r.lightradius", 1, "Player"), ("g1r.openlock", 2, "World"),
+            ("g1r.give", 2, "Items"), ("g1r.teleport", 2, "World") }, rows.Take(9).Select(r => (r.Id, r.Kind, r.Tab)));
+        Assert.Equal(66, rows.Count);
         Assert.Equal(rows.Count, rows.Select(r => r.Id).Distinct().Count());
         Assert.Equal(new[] { "Player", "World", "Items", "Stats", "Skills", "Faction", "Quests", "NPCs", "Achievements" }, rows.Select(r => r.Tab).Distinct());
         Assert.DoesNotContain(rows, r => r.Label == "");

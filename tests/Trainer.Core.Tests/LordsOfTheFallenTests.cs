@@ -19,22 +19,23 @@ public class LordsOfTheFallenTests
         var kinds = new Dictionary<string, string>();
         var rows = ORFileSession.Rows(lines.Skip(3), kinds).ToDictionary(r => r.Id);
         CheatTexts.Dump(ORFileSession.LotFGame, rows.Values);
-        Assert.True(rows.Count >= 36, rows.Count + " rows");
+        Assert.True(rows.Count >= 38, rows.Count + " rows");
         Assert.Equal(CheatKind.Toggle, rows["Player/God Mode"].Kind);
         var str = rows["Stats/Strength"];
         Assert.Equal((CheatKind.Number, 0.0, 999.0), (str.Kind, str.Min, str.Max));
         var speed = rows["World/Game Speed"]; // the x1 entry is the default the hub puts back on leaving
         Assert.Equal(CheatKind.Number, speed.Kind);
-        Assert.Equal("x1=4", speed.Options![3]);
-        Assert.Equal(4, speed.Default);
+        Assert.Equal("x1=10", speed.Options![9]);
+        Assert.Equal(10, speed.Default);
         Assert.Equal(1, rows["Combat/Damage"].Default);
+        Assert.Equal(("+0/s=1", 1.0), (rows["Player/Health Regeneration"].Options![0], rows["Player/Health Regeneration"].Default)); // off, not +1
         var vigor = rows["Player/Add Vigor"];
         Assert.Equal(CheatKind.Action, vigor.Kind);
         Assert.Contains("10,000=10000", vigor.Options!);
         Assert.Equal("amount", kinds["Player/Add Vigor"]);
         var weapons = rows["Items/Weapons"];
         Assert.Equal(CheatKind.List, weapons.Kind);
-        Assert.Equal(new[] { "Give 1", "Give 5", "Give 10", "Give 99" }, weapons.Verbs);
+        Assert.Equal(new[] { "Give 1", "Give 5", "Give 10", "Give 99", "Discard 1" }, weapons.Verbs);
         Assert.Equal(new[] { "Player", "Stats", "Combat", "World", "Items", "Settings" }, rows.Values.Select(r => r.Group).Distinct());
         Assert.DoesNotContain("Settings/Menu Key", rows.Keys);
     }

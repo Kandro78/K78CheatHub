@@ -363,8 +363,8 @@ static std::string Act(const std::string& id, int verb, const char* args, const 
         Character* c = NeedOwn();
         int s = atoi(key.c_str());
         if (key.empty() || s < STAT_STRENGTH || s >= STAT_END) throw Bad("pick a skill first");
-        float& v = c->getStats()->getStatRef((StatsEnumerated)s); // the mod's OnSkillStep
-        v = verb == 0 ? (v + 10.0f > 100.0f ? 100.0f : v + 10.0f) : (v - 10.0f < 1.0f ? 1.0f : v - 10.0f);
+        if (verb < 0 || verb >= SKILL_STEP_COUNT) throw Bad("pick a step first");
+        StepSkill(c, (StatsEnumerated)s, SKILL_STEPS[verb]);
         return CharStats::getStatName((StatsEnumerated)s) + ": " + Num(c->getStats()->getStat((StatsEnumerated)s, true));
     }
     if (id == "factions")

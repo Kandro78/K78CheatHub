@@ -37,7 +37,10 @@
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\OR\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\DAO\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\Cyberpunk\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\ER\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\DS3\build.cmd&quot;" />
     <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\DS2\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\Sekiro\build.cmd&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\..\src\Games\DS1\build.cmd&quot;" />
   </Target>
 </Project>

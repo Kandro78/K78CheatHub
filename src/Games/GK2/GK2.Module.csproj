@@ -28,7 +28,7 @@
     <ProjectReference Include="..\..\Trainer.Core\Trainer.Core.csproj" />
     <InternalsVisibleTo Include="GK2.Module.Tests" />
     <!-- Compile-time only, the DLLs the mod references: never copied, the game folder is never written. -->
-    <Reference Include="$(GameManaged)\Assembly-CSharp.dll;$(GameManaged)\Assembly-CSharp-firstpass.dll;$(GameManaged)\com.rlabrecque.steamworks.net.dll;$(GameManaged)\LazyBearTechnology.dll;$(GameManaged)\Rewired_Core.dll;$(GameManaged)\Unity.TextMeshPro.dll;$(GameManaged)\UnityEngine.dll;$(GameManaged)\UnityEngine.CoreModule.dll;$(GameManaged)\UnityEngine.IMGUIModule.dll;$(GameManaged)\UnityEngine.InputLegacyModule.dll;$(GameManaged)\UnityEngine.UI.dll;$(GameManaged)\UnityEngine.UIModule.dll;$(GameManaged)\UnityEngine.TextRenderingModule.dll;$(GameManaged)\UnityEngine.ImageConversionModule.dll;$(GameManaged)\UnityEngine.ScreenCaptureModule.dll">
+    <Reference Include="$(GameManaged)\Assembly-CSharp.dll;$(GameManaged)\Assembly-CSharp-firstpass.dll;$(GameManaged)\com.rlabrecque.steamworks.net.dll;$(GameManaged)\LazyBearTechnology.dll;$(GameManaged)\Rewired_Core.dll;$(GameManaged)\Sirenix.Serialization.dll;$(GameManaged)\Unity.TextMeshPro.dll;$(GameManaged)\UnityEngine.dll;$(GameManaged)\UnityEngine.CoreModule.dll;$(GameManaged)\UnityEngine.IMGUIModule.dll;$(GameManaged)\UnityEngine.InputLegacyModule.dll;$(GameManaged)\UnityEngine.UI.dll;$(GameManaged)\UnityEngine.UIModule.dll;$(GameManaged)\UnityEngine.TextRenderingModule.dll;$(GameManaged)\UnityEngine.ImageConversionModule.dll;$(GameManaged)\UnityEngine.ScreenCaptureModule.dll">
       <Private>false</Private>
     </Reference>
   </ItemGroup>

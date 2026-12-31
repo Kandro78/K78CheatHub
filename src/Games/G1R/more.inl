@@ -337,6 +337,148 @@
         return *(float*)((BYTE*)move + PropOffset(Class("CharacterMovementComponent"), "GravityScale"));
     }
 
+    // Fly, as the game's Fly command sets it: CharacterMovement.MovementMode is MOVE_Flying (5).
+    bool Flying(UObject* hero)
+    {
+        UObject* move = *(UObject**)((BYTE*)hero + PropOffset(Class("Character"), "CharacterMovement"));
+        return move && *((BYTE*)move + PropOffset(Class("CharacterMovementComponent"), "MovementMode")) == 5;
+    }
+
+    // The hero's own time: Hero speed, and five times that while he flies with Fly hyper speed on (as the Cheat Menu).
+    double g_heroSpeed = 1;
+    UObject* g_fastHero; // the hero who flies at hyper speed now
+
+    void HeroTime(UObject* hero, double v)
+    {
+        Params p = Fn("GothicCharacter", "SetCustomTimeDilation");
+        p.at<float>(0) = (float)v;
+        p.call(hero);
+    }
+
+    void HyperTick(bool on)
+    {
+        UObject* hero = Hero();
+        bool fast = on && Flying(hero);
+        if (fast == (g_fastHero == hero)) return; // only on a change: the game uses the same value for its hit stop
+        g_fastHero = fast ? hero : nullptr;
+        HeroTime(hero, g_heroSpeed * (fast ? 5 : 1));
+    }
+
+    // Hero light and Full bright: the Cheat Menu's lights (PlayerPage.as, WorldPage.as) with its values. The components sit
+    // on the hero; a new hero (loaded save, transformation) gets new ones.
+    struct Lamp { UObject* light; int32_t index, serial; UObject* hero; };
+    Lamp g_heroLamp, g_suns[2];
+    double g_light, g_lightRadius = 15, g_bright;
+
+    bool Alive(const Lamp& l)
+    {
+        auto* a = (ObjectArray*)(Base() + OBJECTS);
+        if (!l.light || l.index >= a->num) return false;
+        const Item& i = a->chunks[l.index / 0x10000][l.index % 0x10000];
+        return i.object == l.light && i.serial == l.serial;
+    }
+
+    // A function's parameter by its name.
+    template <class T> T& Arg(Params& p, const char* name) { return p.at<T>(PropOffset(p.fn, name)); }
+
+    template <class T> void Set(UObject* o, const char* fn, T value)
+    {
+        Params p(Function(o->cls, fn));
+        p.at<T>(0) = value;
+        p.call(o);
+    }
+
+    // The game writes a serial number into an object's slot only for a weak pointer to it, so 0 is normal here.
+    Lamp MakeLamp(UObject* hero, const char* cls, double height, void (*setup)(UObject*))
+    {
+        struct alignas(16) Transform { double rotation[4], place[4], scale[4]; } at{ { 0, 0, 0, 1 }, { 0, 0, height, 0 }, { 1, 1, 1, 0 } };
+        Params add = Fn("Actor", "AddComponentByClass");
+        Arg<UObject*>(add, "Class") = Class(cls);
+        Arg<Transform>(add, "RelativeTransform") = at;
+        Arg<bool>(add, "bDeferredFinish") = true;
+        add.call(hero);
+        UObject* light = add.ret<UObject*>();
+        if (!light) throw std::runtime_error("the game made no light");
+        Set(light, "SetCastShadows", false);
+        Set(light, "SetVolumetricScatteringIntensity", 0.f); // else the fog glows
+        Set(light, "SetIndirectLightingIntensity", 0.f); // else the game's bounced light glows on for a minute after switching off
+        setup(light);
+        Params done = Fn("Actor", "FinishAddComponent");
+        Arg<UObject*>(done, "Component") = light;
+        Arg<Transform>(done, "RelativeTransform") = at;
+        done.call(hero);
+        auto* a = (ObjectArray*)(Base() + OBJECTS);
+        return { light, light->index, a->chunks[light->index / 0x10000][light->index % 0x10000].serial, hero };
+    }
+
+    // true: the lamp is there and wants its brightness. Level 0 or another hero puts it out.
+    bool Lit(Lamp& l, UObject* hero, double level, const char* cls, double height, void (*setup)(UObject*))
+    {
+        if (l.light && (level == 0 || l.hero != hero || !Alive(l)))
+        {
+            if (Alive(l)) Set(l.light, "SetVisibility", false);
+            l = {};
+        }
+        if (level == 0) return false;
+        if (!l.light) l = MakeLamp(hero, cls, height, setup);
+        return true;
+    }
+
+    float Brightness(double level) { return (float)(0.005 * pow(2.25, level - 1)); } // the eye adaptation evens out smaller steps
+
+    void TurnSun(UObject* sun, double pitch, double yaw)
+    {
+        Params abs = Fn("SceneComponent", "SetAbsolute");
+        Arg<bool>(abs, "bNewAbsoluteRotation") = true; // does not turn with the hero
+        abs.call(sun);
+        Params turn = Fn("SceneComponent", "K2_SetWorldRotation");
+        Arg<Vec>(turn, "NewRotation") = { pitch, yaw, 0 };
+        turn.call(sun);
+    }
+
+    void ApplyLights()
+    {
+        UObject* hero = Hero();
+        if (Lit(g_heroLamp, hero, g_light, "PointLightComponent", 110, [](UObject* light) {
+                UObject* lib = Class("KismetSystemLibrary"); // even light, else his head burns out white
+                Params p = Fn("KismetSystemLibrary", "SetBoolPropertyByName");
+                Arg<UObject*>(p, "Object") = light;
+                Arg<FName>(p, "PropertyName") = PropName(light->cls, "bUseInverseSquaredFalloff");
+                Arg<bool>(p, "Value") = false;
+                p.call(Cdo(lib));
+                Set(light, "SetLightFalloffExponent", 2.f);
+            }))
+        {
+            Set(g_heroLamp.light, "SetIntensity", Brightness(g_light));
+            Set(g_heroLamp.light, "SetAttenuationRadius", (float)(g_lightRadius * 100));
+        }
+        for (int i = 0; i < 2; i++) // from opposite sides, so places without any light source can be seen too
+            if (Lit(g_suns[i], hero, g_bright, "DirectionalLightComponent", 0, [](UObject* sun) {
+                    Set(sun, "SetAtmosphereSunLight", false);         // the sky keeps its time of day
+                    Set(sun, "SetForwardShadingPriority", (int32_t)-1); // the game's own sun stays the main one
+                }))
+            {
+                TurnSun(g_suns[i].light, i ? 30 : -60, i ? 210 : 30);
+                Set(g_suns[i].light, "SetIntensity", Brightness(g_bright) * (i ? 0.5f : 1.f));
+            }
+    }
+
+    void LightTick(const std::string& state)
+    {
+        static DWORD last;
+        if (state == "Running" && (g_light > 0 || g_bright > 0) && Every(last, 500)) ApplyLights();
+    }
+
+    se::Row LightRow(const char* id, const char* label, const char* tab, const char* desc, double* value, double min, double max, double def)
+    {
+        se::Row r;
+        r.id = id; r.label = label; r.tab = tab; r.desc = desc; r.kind = se::Number; r.min = min; r.max = max; r.def = def;
+        r.read = [value]() -> std::optional<double> { return *value; };
+        r.run = [value](double v) { *value = v; ApplyLights(); };
+        r.off = [value, def] { *value = def; if (InGame()) ApplyLights(); };
+        return r;
+    }
+
     struct Ground { bool on; UObject* hero; Vec at, from; float gravity; DWORD since; };
     Ground g_ground;
 

@@ -13,6 +13,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <sstream>
 #include "data.inl"
 #include "lua.inl"
 
@@ -286,6 +287,26 @@ namespace
         return s + "})";
     }
 
+    // KCD2: items other mods add { guid, name }, read from their tables once per game start (tables can't change later).
+    std::vector<std::pair<std::string, std::string>> modItems;
+    bool modItemsRead = false;
+    void ReadModItems()
+    {
+        if (Is1() || modItemsRead) return;
+        auto a = Lua(std::string(GAME_ITEM_TABLES) + "\n" + LIB_MODITEMS);
+        if (!a.ok) { se::Log("mod items: " + a.text); return; }
+        modItemsRead = true;
+        std::istringstream in(a.text);
+        for (std::string line; std::getline(in, line);)
+        {
+            auto bar = line.find('|');
+            // the guid goes into Lua later, and this one comes from a mod's file
+            if (bar != 36 || line.find_first_not_of("0123456789abcdefABCDEF-") != bar) continue;
+            modItems.push_back({ line.substr(0, bar), line.substr(bar + 1) });
+        }
+        if (!modItems.empty()) se::Log("mod items: " + std::to_string(modItems.size()));
+    }
+
     const KItem* FindItem(const std::string& guid)
     {
         if (!Is1()) for (auto& i : ITEMS_KCD2) if (guid == i.guid) return &i;
@@ -325,9 +346,8 @@ namespace
         rows.push_back(Buttons("kcd.reputation", "Reputation", "Player", { { "Best", "return K.repBest()" }, { "Status", "return K.repStatus()" } },
             "Best makes the townsfolk of this region like you; Status shows the lowest and average value."));
 
-        if (k2)
-            rows.push_back(Buttons("kcd.looks", "Hair and beard", "Character", { { "Next hairstyle", "return K.style(true)" }, { "Next beard", "return K.style(false)" } },
-                "KCD2 only: steps through the barber's styles."));
+        rows.push_back(Buttons("kcd.looks", "Hair and beard", "Character", { { "Next hairstyle", "return K.style(true)" }, { "Next beard", "return K.style(false)" } },
+            "Steps through the barber's styles."));
         {
             Named perks;
             if (k2)
@@ -354,7 +374,18 @@ namespace
                         "return 'Perks unlocked: ' .. (K.addPerks({ ") + PERKS_KCD1 + " }) + K.addPerks(mode)) .. '.'" },
                     { "Learn all combos", std::string("return 'Combos learned: ' .. K.addPerks({ ") + COMBOS_KCD1 + " }) .. '.'" },
                     { "Learn to read", "if player.soul:GetSkillLevel('reading') >= 2 then return 'You can already read.' end\n"
-                        "player.soul:AdvanceToSkillLevel('reading', 2) return 'You can read now.'" } };
+                        "player.soul:AdvanceToSkillLevel('reading', 2) return 'You can read now.'" },
+                    { "Learn all recipes", "return K.recipes()" },
+                    { "Skill XP of all books", "local n = 0 for _, s in ipairs({ 'alchemy', 'drinking', 'herbalism', 'horse_riding', 'hunter', 'lockpicking', 'pickpocketing',"
+                        " 'reading', 'repairing', 'stealth' }) do player.soul:AddSkillXP(s, 1120) n = n + 1 end\nreturn 'Book XP added to ' .. n .. ' skills.'" }, // document_required_skill.xml
+                    // no count: HasPerk can't tell which ones Henry has
+                    { "Reset perks", std::string("for _, g in ipairs({ ") + PERKS_KCD1 + " '305dd4f2-6923-42cb-a14d-2af07dff2863', 'f1f439cd-7636-4060-8a8b-233153f7f685',"
+                        " '170757df-5808-4ca4-b710-f646a823ed13', 'c85ac0b2-c7b9-49d1-9c82-267d8127fd33' }) do\n"
+                        "pcall(player.soul.RemovePerk, player.soul, g) if K78_PERKS then K78_PERKS[g] = nil end end return 'Perks removed.'" },
+                    { "Remove Hardcore perks", "for _, g in ipairs({ '37433f7b-9c2e-48e2-bce7-af8d34b403c8', '5ef31fc4-244e-40ac-b088-03e5730ff5c1',"
+                        " '6402905d-6cfa-4666-80bf-2a70b0b82bd1', 'aa725966-98eb-4db2-8cd5-ad3d43b13f14', 'b59a2f39-faf4-4a1d-88c2-c059dadc6abb',"
+                        " 'b9aa28f1-ccbb-4c0c-9718-c218f01d749b', 'ce2fe289-4c26-45c0-803b-32627d288765', 'd2105041-120b-4c06-8e61-1948a5fdf65d',"
+                        " 'fbedb426-410c-4614-952a-1086b6f6554f' }) do pcall(player.soul.RemovePerk, player.soul, g) end return 'Perks removed.'" } };
             rows.push_back(Pick("kcd.perks", "Perks and knowledge", "Character", "Do", perks, "Perks are saved with the game."));
         }
 
@@ -403,16 +434,26 @@ namespace
             auto add = [&e](const KItem& i) { e.push_back({ i.guid, std::string(i.name) + "  (" + i.cat + ")" }); };
             if (!Is1()) for (auto& i : ITEMS_KCD2) add(i);
             if (Is1()) for (auto& i : ITEMS_KCD1) add(i);
+            ReadModItems();
+            for (auto& i : modItems) e.push_back({ i.first, i.second + "  (Mods)" });
             return e;
         };
         items.act = [](double verb, const std::string&, const std::string& key) {
-            auto* i = FindItem(key); // the key goes into Lua: only a guid from the table
-            if (!i) throw se::InputError("pick an item");
+            std::string name; // the key goes into Lua: only a guid from the lists
+            if (auto* i = FindItem(key)) name = i->name;
+            for (auto& i : modItems) if (i.first == key) name = i.second;
+            if (name.empty()) throw se::InputError("pick an item");
             int n = verb >= 1 ? 10 : 1;
-            RunK(std::string("K.add('") + i->guid + "', " + std::to_string(n) + ")");
-            return "Added " + std::to_string(n) + " x " + i->name + ".";
+            RunK("K.add('" + key + "', " + std::to_string(n) + ")");
+            return "Added " + std::to_string(n) + " x " + name + ".";
         };
         rows.push_back(items);
+        if (k1)
+        {
+            rows.push_back(Buttons("kcd.stolen", "Stolen goods", "Items", { { "Make mine", "return K.unsteal()" } },
+                "KCD1 only: everything Henry carries counts as his own, so any merchant buys it."));
+            rows.push_back(Buttons("kcd.trunk", "Henry's trunk", "Items", { { "Open", "return K.trunk()" } }, "KCD1 only: opens his own trunk from anywhere."));
+        }
 
         rows.push_back(Hold("kcd.freeze", "Freeze time", "World",
             "if K2 then local r = Calendar.GetWorldTimeRatio() if r ~= 0 then K78_RATIO = r Calendar.SetWorldTimeRatio(0) end return end\n"
@@ -473,28 +514,30 @@ namespace
         rows.push_back(Buttons("kcd.traders", "Traders' money", "World", { { "Refill", "return K.traders()" } },
             "KCD2: every trader within 30 m gets at least 5,000 groschen. KCD1: the merchant next to you is restocked."));
 
-        if (k2)
         {
             rows.push_back(Buttons("kcd.person", "Person in front of you", "NPCs", { { "Heal", "return K.person('heal')" }, { "Knock out", "return K.person('knockout')" },
-                { "Kill", "return K.person('kill')" }, { "Befriend", "return K.person('befriend')" } }, "KCD2 only: the person you look at, within 8 m."));
+                { "Kill", "return K.person('kill')" }, { "Befriend", "return K.person('befriend')" } }, "The person you look at, within 8 m."));
             rows.push_back(Buttons("kcd.scare", "Scare enemies", "NPCs", { { "Scare", "return K.scare()" } },
-                "KCD2 only: everyone hostile to you within 40 m loses their nerve and surrenders."));
-            rows.push_back(Pick("kcd.animals", "Spawn animals", "NPCs", "Spawn", { { "Roe deer", "return K.animals('deer', 1)" }, { "Stag", "return K.animals('stag', 1)" },
-                { "Boar", "return K.animals('boar', 1)" }, { "Wolf", "return K.animals('wolf', 1)" }, { "Wolf pack (3)", "return K.animals('wolf', 3)" } },
-                "KCD2 only: 10 m ahead of you. They stay in the world."));
+                "Everyone hostile to you within 40 m loses their nerve and surrenders."));
+            Named animals = { { "Stag", "return K.animals('stag', 1)" }, { "Boar", "return K.animals('boar', 1)" } };
+            if (k2) animals = { { "Roe deer", "return K.animals('deer', 1)" }, animals[0], animals[1],
+                { "Wolf", "return K.animals('wolf', 1)" }, { "Wolf pack (3)", "return K.animals('wolf', 3)" } };
+            rows.push_back(Pick("kcd.animals", "Spawn animals", "NPCs", "Spawn", animals,
+                "10 m ahead of you. They stay in the world."));
         }
         {
             Named horse;
-            if (k2) horse.push_back({ "Summon", "local h = K.myHorse() if not h then return 'You have no horse.' end\n"
+            horse.push_back({ "Summon", "local h = K.myHorse() if not h then return 'You have no horse.' end\n"
                 "if K.ridden() then return 'You are already riding.' end h:SetWorldPos(K.near(4, 2)) return 'Your horse is here.'" });
             horse.push_back({ "Restore", "local h = K.myHorse() if not h then return 'You have no horse.' end\n"
-                "if K2 then K.restore(h) else h.soul:SetState('health', 100) h.soul:SetState('stamina', 1000) end return 'Horse health and stamina restored.'" });
+                "K.restore(h) return 'Horse health and stamina restored.'" });
+            horse.push_back({ "Wash", "local h = K.myHorse() if not h then return 'You have no horse.' end return K.wash(h)" });
             rows.push_back(Buttons("kcd.horse", "Horse", "Companions", horse, "Your own horse."));
         }
-        if (k2)
-            rows.push_back(Buttons("kcd.dog", "Mutt", "Companions", {
+        rows.push_back(Buttons("kcd.dog", "Mutt", "Companions", {
                 { "Summon", "local d = K.dog() if not d then return 'Mutt is not with you yet.' end d:SetWorldPos(K.near(2, -1.5)) return 'Mutt is here.'" },
-                { "Restore", "local d = K.dog() if not d then return 'Mutt is not with you yet.' end K.restore(d) return 'Mutt restored.'" } }, "KCD2 only."));
+                { "Restore", "local d = K.dog() if not d then return 'Mutt is not with you yet.' end K.restore(d) return 'Mutt restored.'" },
+                { "Wash", "local d = K.dog() if not d then return 'Mutt is not with you yet.' end return K.wash(d)" } }, ""));
     }
 
     std::vector<se::Row> MakeRows()

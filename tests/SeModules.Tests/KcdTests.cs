@@ -16,7 +16,7 @@ public class KcdTests
         ("skip", 2, "World"), ("hour", 2, "World"),
         ("cure", 2, "Player"), ("wash", 2, "Player"), ("reading", 0, "Player"), ("night", 0, "Player"), ("save", 2, "Player"),
         ("spot", 2, "Player"), ("forgive", 2, "Player"), ("reputation", 2, "Player"),
-        ("looks", 2, "Character"), ("perks", 2, "Character"), ("packs", 2, "Items"), ("items", 3, "Items"),
+        ("looks", 2, "Character"), ("perks", 2, "Character"), ("packs", 2, "Items"), ("items", 3, "Items"), ("stolen", 2, "Items"), ("trunk", 2, "Items"),
         ("freeze", 0, "World"), ("weather", 2, "World"), ("pos", 2, "World"), ("teleport", 2, "World"), ("savepos", 2, "World"), ("saved", 3, "World"), ("town", 2, "World"),
         ("marker", 2, "World"), ("unlock", 2, "World"), ("traders", 2, "World"),
         ("person", 2, "NPCs"), ("scare", 2, "NPCs"), ("animals", 2, "NPCs"), ("horse", 2, "Companions"), ("dog", 2, "Companions"),
@@ -110,6 +110,70 @@ public class KcdTests
         finally { lua_close(L); }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Kcd_WashingSpotsTakeTheKnightsSoapOnlyInKcd2(int game)
+    {
+        var cure = Assert.Single(Chunks(game), c => c.Contains("\nreturn K.cure()"));
+        var L = luaL_newstate();
+        void Run(string code) => CheckLua(L, code, true);
+        try
+        {
+            luaL_openlibs(L);
+            Run("""
+                bag = {}
+                WaterTubeActionTrigger = { CanWashWithSoap = function(self, user) return user.inventory:FindItem(self.Properties.guidSoap) or false, 'no soap' end }
+                spot = setmetatable({ Properties = { guidSoap = 'plain' } }, { __index = WaterTubeActionTrigger })
+                trough = setmetatable({ Properties = { guidSoap = '' } }, { __index = WaterTubeActionTrigger })
+                player = { inventory = { FindItem = function(_, id) return bag[id] end }, soul = { RemoveAllBuffsByGuid = function() end } }
+                System = { ExecuteCommand = function() end }
+                """);
+            Run(cure); Run("once = WaterTubeActionTrigger.CanWashWithSoap");
+            Run(cure); Run("assert(once == WaterTubeActionTrigger.CanWashWithSoap, 'wrapped twice')");
+            Run("local ok, why = spot:CanWashWithSoap(player) assert(not ok and why == 'no soap')");
+            Run("bag['99733d2b-1e54-40a9-a15b-bb637f1feed5'] = true assert(not trough:CanWashWithSoap(player))");
+            Run(game == 2 ? "assert(spot:CanWashWithSoap(player))" : "assert(not spot:CanWashWithSoap(player))");
+            Run("bag = { plain = true } assert(spot:CanWashWithSoap(player))");
+        }
+        finally { lua_close(L); }
+    }
+
+    // "Give item" in KCD2 also lists what other mods add: not the game's own items a mod changes, quest items or comments.
+    [Fact]
+    public void Kcd2_GiveItemListsOtherModsItems()
+    {
+        Assert.DoesNotContain(Chunks(1), c => c.Contains("local OWN = {"));
+        var scan = Assert.Single(Chunks(2), c => c.Contains("local OWN = {"));
+        var L = luaL_newstate();
+        void Run(string code) => CheckLua(L, code, true);
+        try
+        {
+            luaL_openlibs(L);
+            Run("""
+                SCANDIR_FILES = 1
+                files = {
+                  ['Libs/Tables/item/item.xml'] = '<ItemClasses version="8"><Food Id="AA-1" UIName="ui_nm_bread" Name="bread" /></ItemClasses>',
+                  ['Libs/Tables/item/item__Other.xml'] = [[<Food Id="aa-1" UIName="ui_nm_bread" Name="bread" />
+                    <MeleeWeapon Id="bb-1" UIName="ui_nm_Blade" Name="mod_blade" /> <Helmet Id='bb-2' UIName='ui_nm_none' Name='mod_helmet'/>
+                    <Hood Id="cc-1" UIName="ui_nm_hood" Name="hood_red" /> <Hood Id="cc-2" UIName="ui_nm_hood2" Name="hood_blue" />
+                    <MiscItem Id="bb-3" UIName="ui_nm_q" Name="q" IsQuestItem="true" /> <!-- <Food Id="bb-4" UIName="ui_nm_x" Name="x" /> -->]],
+                  ['Localization/text_ui_items.xml'] = '<Row><Cell>ui_nm_bread</Cell><Cell>Bread</Cell><Cell>Bread</Cell></Row>',
+                  ['Localization/text_ui_items__other.xml'] = '<Row><Cell>ui_nm_blade</Cell><Cell>x</Cell><Cell>\t\nTom&apos;s | Blade</Cell></Row><Row><Cell>ui_nm_hood</Cell><Cell>Hood</Cell><Cell>Hood</Cell></Row><Row><Cell>ui_nm_hood2</Cell><Cell>Hood</Cell><Cell>Hood</Cell></Row>' }
+                System = {
+                  ScanDirectory = function(d) local o = {} for k in pairs(files) do local f = k:match('^' .. d .. '/([^/]+)$') if f then o[#o + 1] = f end end return o end,
+                  LoadTextFile = function(p) for k, v in pairs(files) do if k:lower() == p:lower() then return v end end end,
+                  ExecuteCommand = function(s) got = s end }
+                """);
+            Run(scan);
+            Run("assert(got == \"k78ret 1bb-1|Tom's   Blade\\nbb-2|mod_helmet\\ncc-1|Hood [hood_red]\\ncc-2|Hood [hood_blue]\", got)");
+            Run("files['Libs/Tables/item/item__Other.xml'] = nil");
+            Run(scan);
+            Run("assert(got == 'k78ret 1', got)");
+        }
+        finally { lua_close(L); }
+    }
+
     [Fact]
     public void Kcd1_WeatherRestoresTheCurrentQuestAndForgetsThePreviousSave()
     {
@@ -144,6 +208,34 @@ public class KcdTests
             Run(weather[0]); Run("assert(value == 0.3)");
             Run(weather[2]); Run("loaded()");
             Run(weather[0]); Run("assert(value == -1)");
+        }
+        finally { lua_close(L); }
+    }
+
+    // KCD1: AI.Hostile knows nobody there, and a villager who only dislikes Henry must be left alone.
+    [Fact]
+    public void Kcd1_ScareHitsEnemiesOnly()
+    {
+        var scare = Assert.Single(Chunks(1), c => c.Contains("\nreturn K.scare()"));
+        var L = luaL_newstate();
+        void Run(string code) => CheckLua(L, code, true);
+        try
+        {
+            luaL_openlibs(L);
+            Run("""
+                local function npc(hates, dislikes, drawn)
+                  return { id = {}, actor = {}, hates = hates, human = { IsWeaponDrawn = function() return drawn end },
+                    soul = { GetRelationship = function() return dislikes and -1 or 1 end, AddBuff = function(s) s.buffs = (s.buffs or 0) + 1 end } }
+                end
+                personal, armed, grumpy, friend = npc(true, false, false), npc(false, true, true), npc(false, true, false), npc(false, false, true)
+                all = { personal, armed, grumpy, friend }
+                player = { id = {}, this = { id = {} }, GetWorldPos = function() return {} end }
+                AI = { IsPersonallyHostile = function(id) for _, e in ipairs(all) do if e.id == id then return e.hates end end end }
+                System = { GetEntitiesInSphere = function() return all end, ExecuteCommand = function(s) got = s end }
+                """);
+            Run(scare);
+            Run("assert(got == 'k78ret 1Enemies scared: 2.', got)");
+            Run("assert(personal.soul.buffs == 2 and armed.soul.buffs == 2 and not grumpy.soul.buffs and not friend.soul.buffs)");
         }
         finally { lua_close(L); }
     }

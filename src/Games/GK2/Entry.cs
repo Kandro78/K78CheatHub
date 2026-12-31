@@ -88,7 +88,7 @@ namespace TrainerModule
         internal static Row ItemRow()
         {
             var r = new Row(Kind.List, "Item");
-            r.Info.Verbs = Amounts.Select(n => "Give " + n).ToArray();
+            r.Info.Verbs = Amounts.Select(n => "Give " + n).Concat(Amounts.Select(n => "Drop " + n)).ToArray();
             r.Info.Tip = "Puts the item in your inventory; what does not fit drops at your feet.";
             var items = new Dictionary<string, Cheats.ItemEntry>();
             r.Source = _ =>
@@ -100,10 +100,10 @@ namespace TrainerModule
             };
             r.Run = (v, a, k) =>
             {
-                int n = Amounts[Recorder.Verb(v, Amounts.Length)];
+                int verb = Recorder.Verb(v, 2 * Amounts.Length), n = Amounts[verb % Amounts.Length];
                 if (k == null) throw new ArgumentException("pick an item first");
                 if (!items.TryGetValue(k, out var e)) throw new InvalidOperationException("the list changed, pick the item again");
-                return Recorder.Said(r.Info.Name, () => { Cheats.GiveItem(e.Def.id, n); return Loc.Get("added", e.Name, n); });
+                return Recorder.Said(r.Info.Name, () => Loc.Get(Cheats.GiveItem(e.Def.id, n, verb >= Amounts.Length) > 0 ? "added" : "dropped", e.Name, n));
             };
             return r;
         }
