@@ -11,7 +11,25 @@ It uses the same cheat code as my cheat menu mods, but you don't have to install
 
 ## Install
 
-Grab the zip from [Releases](../../releases), unpack it anywhere you can write to (not `Program Files`) and run `K78CheatHub.exe`.
+Open the [latest GitHub release](https://github.com/Kandro78/K78CheatHub/releases/latest) and choose one file under **Assets**. Both versions include the same games and cheats.
+
+### Windows installer
+
+Run the file ending in `-Setup.exe`. Setup installs the Hub for your Windows account and adds a Start menu shortcut. You can also create a desktop shortcut.
+
+Automatic updates are on by default. Launch the Hub from either shortcut so the launcher can check GitHub for updates. It verifies the signed update information, downloads a newer installer if available and checks its SHA-256. Installation starts after you close the Hub. Your settings and save backups stay in place.
+
+Run Setup again to turn automatic updates on or off. Opening `K78CheatHub.exe` directly skips the automatic updater. The launcher handles `K78CheatHub.update` for you.
+
+### Portable ZIP
+
+Download the ZIP with a name like `K78CheatHub-1.12.0.zip`, extract it to a folder you can write to and run `K78CheatHub.exe`. Nexus Mods also offers this version.
+
+The portable Hub shows a link when an update is available. To update, close the Hub, extract the new ZIP to a fresh folder and copy `settings.json` and the `backups` folder from your old copy if you want to keep them. Keep the old folder until you've checked the new copy.
+
+The installer keeps its own settings and backups. It won't import them from a portable copy.
+
+### Antivirus
 
 K78 Cheat Hub uses `Injector.exe` and `Injector64.exe` to load game modules into running games. Some antivirus programs flag these files.
 
