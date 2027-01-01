@@ -1,12 +1,8 @@
-# K78 Cheat Hub
+# ![K78 Cheat Hub](docs/screenshots/k78-banner.png)
 
 A trainer for Windows. Pick a game, hit Play, and toggle cheats from the window or with hotkeys you set yourself.
 
 It uses the same cheat code as my cheat menu mods, but you don't have to install the mods. For most games it only touches the running game's memory, so your game files stay vanilla. The few exceptions are under "Good to know".
-
-![The hub connected to Vampire Survivors](docs/screenshots/hub-vampire-survivors.png)
-
-![The hub connected to Skyrim Special Edition](docs/screenshots/hub-skyrim.png)
 
 ## Requirements
 
@@ -30,6 +26,15 @@ If your antivirus blocks a file, leave it blocked and keep protection enabled. C
 5. **Disconnect** turns everything off. Next time you connect to that game, the cheats you had on come back on.
 
 The hub backs up the game's save folder to `backups\<game>\<time>` next to the exe when you press **Play** (before the game locks any files) or once on connect, keeping the last 10 (**Open backups** opens the folder). Some games have big save folders (Kingdom Come II), so keep an eye on the space. Files the game already has open get skipped and listed in `skipped.txt`.
+
+<a href="docs/screenshots/hub-kingdom-come-ii.png"><img src="docs/screenshots/hub-kingdom-come-ii.png" width="49%" alt="Kingdom Come Deliverance II player controls in R'lyeh"></a>
+<a href="docs/screenshots/hub-skyrim.png"><img src="docs/screenshots/hub-skyrim.png" width="49%" alt="Skyrim Special Edition interactive map in Frost"></a>
+
+<a href="docs/screenshots/hub-themes.png"><img src="docs/screenshots/hub-themes.png" width="49%" alt="Theme picker with Sakura selected"></a>
+<a href="docs/screenshots/hub-elden-ring.png"><img src="docs/screenshots/hub-elden-ring.png" width="49%" alt="Elden Ring damage search in Midas"></a>
+
+<a href="docs/screenshots/hub-cyberpunk.png"><img src="docs/screenshots/hub-cyberpunk.png" width="49%" alt="Cyberpunk 2077 world controls in Ember"></a>
+<a href="docs/screenshots/hub-vampire-survivors.png"><img src="docs/screenshots/hub-vampire-survivors.png" width="49%" alt="Vampire Survivors items and builds in Violet"></a>
 
 ## Games
 
@@ -97,5 +102,7 @@ The game modules compile code from my cheat menu mods, which aren't public, and 
 ## License
 
 Copyright (c) 2026 Kandro78. All rights reserved, see [LICENSE.txt](LICENSE.txt). Third-party parts keep their own licenses: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+<img src="docs/screenshots/k78-logo.png" width="144" alt="K78 logo">
 
 If you'd like to support my work: [ko-fi.com/kandro78](https://ko-fi.com/kandro78)
