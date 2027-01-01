@@ -231,6 +231,8 @@ namespace
         return r;
     }
 
+    // after a time jump: the game's quest timers take in the new hour, as its own forwardTime does (TimeUtils.lua)
+    const std::string RECALC = "if XGenAIModule and XGenAIModule.SendMessageToEntity then pcall(XGenAIModule.SendMessageToEntity, player.this.id, 'timekeeper:recalculate', '') end\n";
     constexpr const char* TIME =
         "local h = Calendar.GetWorldTime() % 86400 / 3600\n"
         "return string.format('Time: %02d:%02d, day %d', math.floor(h), math.floor((h % 1) * 60), math.floor(Calendar.GetWorldTime() / 86400) + 1)";
@@ -323,6 +325,16 @@ namespace
         rows.push_back(Buttons("kcd.cure", "Cure everything", "Player", { { "Cure", "return K.cure()" } },
             "Bleeding, injuries, poison, food poisoning, drunkenness, hangover and overeating."));
         rows.push_back(Buttons("kcd.wash", "Wash", "Player", { { "Wash", "return K.wash()" } }, "Dirt and blood off Henry and his clothes, as a bath does."));
+        if (k2)
+        {
+            // weapons only hit the parts of Henry's skeleton that have these collision bits; a change of clothes sets them again.
+            // The same call as the Cheat Menu's "Can't Be Hit". No K.* here: a switch runs without lua.inl.
+            static const std::string bits = "for i = 0, 40 do player:SetCharacterPhysicParams(0, '', PHYSICPARAM_PART_FLAGS, "
+                "{ partId = i, flags_mask = 65535, flags_collider_mask = 0, flags_collider = 0, flags = ";
+            static const std::string on = bits + "0 }) end", off = bits + "65535 }) end";
+            rows.push_back(Hold("kcd.nohit", "Can't be hit", "Player", on.c_str(), off.c_str(),
+                "Enemies still fight Henry, but their blows pass through him."));
+        }
         rows.push_back(Hold("kcd.reading", "Unlimited reading", "Player",
             "pcall(player.soul.RemoveAllBuffsByGuid, player.soul, '943bb91d-52a2-42e9-bbd5-66cf48179224')", nullptr,
             "Removes the game's \"read enough for today\" limit twice a second."));
@@ -519,6 +531,8 @@ namespace
                 { "Kill", "return K.person('kill')" }, { "Befriend", "return K.person('befriend')" } }, "The person you look at, within 8 m."));
             rows.push_back(Buttons("kcd.scare", "Scare enemies", "NPCs", { { "Scare", "return K.scare()" } },
                 "Everyone hostile to you within 40 m loses their nerve and surrenders."));
+            if (k1) rows.push_back(Buttons("kcd.routines", "NPC routines", "NPCs", { { "Reset", "return K.routines()" } },
+                "KCD1 only: everyone within 80 m starts their day over. For people who stay in bed after time was stopped or skipped."));
             Named animals = { { "Stag", "return K.animals('stag', 1)" }, { "Boar", "return K.animals('boar', 1)" } };
             if (k2) animals = { { "Roe deer", "return K.animals('deer', 1)" }, animals[0], animals[1],
                 { "Wolf", "return K.animals('wolf', 1)" }, { "Wolf pack (3)", "return K.animals('wolf', 3)" } };
@@ -574,12 +588,11 @@ namespace
         skills.verbs = { "All +1", "All max" };
         rows.push_back(skills);
         rows.push_back(Act("kcd.skip", "Skip hours", "World", "Hours=n", [](double, auto& f) {
-            return Run("Calendar.SetWorldTime(Calendar.GetWorldTime() + " + std::to_string(Int(f, "n", 1, 240)) + " * 3600)\n" + TIME); }));
+            return Run("Calendar.SetWorldTime(Calendar.GetWorldTime() + " + std::to_string(Int(f, "n", 1, 240)) + " * 3600)\n" + RECALC + TIME); }));
         // forward to the next hh:00, never backwards (the KCD1 Cheat Menu's SetHour, after the game's TimeUtils forwardTime)
         rows.push_back(Act("kcd.hour", "Set hour", "World", "Hour=n", [](double, auto& f) {
             return Run("local now = Calendar.GetWorldTime() local wait = (" + std::to_string(Int(f, "n", 0, 23)) + " * 3600 - now % 86400) % 86400\n"
-                "if wait < 60 then wait = wait + 86400 end Calendar.SetWorldTime(now + wait)\n"
-                "if XGenAIModule and XGenAIModule.SendMessageToEntity then pcall(XGenAIModule.SendMessageToEntity, player.this.id, 'timekeeper:recalculate', '') end\n" + TIME); },
+                "if wait < 60 then wait = wait + 86400 end Calendar.SetWorldTime(now + wait)\n" + RECALC + TIME); },
             "Waits forward to that hour; a full day when it is that hour already."));
         MoreRows(rows);
         se::Row c;

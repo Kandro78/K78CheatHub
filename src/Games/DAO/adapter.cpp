@@ -57,14 +57,16 @@ namespace
         return std::move(lines);
     }
 
-    struct State { long long gold = -1, xp = 0, level = 0, attr = 0, skill = 0, talent = 0, persuade = 0, inventory = 0; } state;
+    struct State { bool expansion = false; long long gold = -1, xp = 0, level = 0, attr = 0, skill = 0, talent = 0, persuade = 0, inventory = 0; } state;
 
     void ReadState()
     {
         for (auto& l : Run("cm_cmd state"))
-            if (l.rfind("state ", 0) == 0)
+            if (l.rfind("state ", 0) == 0) {
+                state.expansion = l.find(" ep=1 ") != std::string::npos;
                 sscanf_s(l.c_str(), "state gold=%lld xp=%lld level=%lld attr=%lld skill=%lld talent=%lld immortal=%*d mode=%*d persuade=%lld inventory=%lld",
                          &state.gold, &state.xp, &state.level, &state.attr, &state.skill, &state.talent, &state.persuade, &state.inventory);
+            }
     }
 
     // ---- override files: the script and the item table (itemdb.inl), written in trainer_start ----
@@ -229,14 +231,16 @@ namespace
         // ---- Items: the mod's item database (itemdb.inl: every item of Origins and its add-ins, names in the game's language) ----
         se::Row it;
         it.id = "dao.items"; it.label = "Items"; it.tab = "Items"; it.kind = se::List;
-        it.desc = "Every item of Origins and its DLCs, in the game's language. Items that do not stack stop at a full inventory.";
+        it.desc = "Every item of Origins and its DLCs, in the game's language. Awakening items appear in that campaign. Save before using Debug items.";
         it.verbs = { "Give 1", "Give 10" };
         it.entries = [](const std::string&) {
             std::vector<se::Entry> out;
+            ReadState();
             out.reserve(g_items.size());
             for (size_t i = 0; i < g_items.size(); ++i)
             {
                 const ItemInfo& x = g_items[i];
+                if (x.awakening && !state.expansion) continue;
                 out.push_back({ std::to_string(i), x.name + "  (" + (x.category == 6 ? (x.prank ? "Prank gift: " : "Gift: ") + x.group : x.group) + ")" });
             }
             return out;

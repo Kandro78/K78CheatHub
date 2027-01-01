@@ -312,7 +312,7 @@ namespace
         r.List("weaponMaker", "Weapon manufacturer", "Spawn items", { "Select" },
             "The manufacturer Spawn weapons uses; marked (in use). Until you pick one: the first in the list.");
         r.List("weaponModel", "Weapon model", "Spawn items", { "Select" },
-            "The model Spawn weapons uses; marked (in use). Until you pick one: the first in the list.");
+            "The model Spawn weapons uses, from the picked manufacturer; marked (in use). Until you pick one: the first in the list.");
         r.List("weapons", "Spawn weapons (selected)", "Spawn items", { "Give 1", "Give 10" },
             "Permanent: the items stay in the save. Uses the manufacturer and model picked above.");
         r.List("squads", "Spawn squad at camera", "Spawn squad", { "Spawn" }, "Permanent: the spawned squad stays in the save.");

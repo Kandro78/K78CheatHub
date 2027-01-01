@@ -13,7 +13,8 @@ public class RealRowsTests
     {
         // The game's DLLs are compile-time only; load them from the game folder (types only, Unity never starts).
         // Offline the game's language setting can't be read, so L.T answers its English key.
-        const string managed = @"G:\SteamLibrary\steamapps\common\Magicraft\Magicraft_Data\Managed";
+        var managed = Environment.GetEnvironmentVariable("GameManaged")
+            ?? @"G:\SteamLibrary\steamapps\common\Magicraft\Magicraft_Data\Managed";
         ResolveEventHandler h = (s, e) =>
         {
             var p = Path.Combine(managed, new AssemblyName(e.Name).Name + ".dll");

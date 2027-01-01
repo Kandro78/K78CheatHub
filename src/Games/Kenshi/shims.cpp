@@ -216,7 +216,12 @@ static GameData* NeedData(const std::string& key)
     return d;
 }
 
-// The spawner's choices: every weapon manufacturer, and every weapon model except crossbow ones (they only fit crossbows).
+void KeepMakerModels(GameData* maker, std::vector<GameData*>& models); // Items.cpp
+static GameData* Picked(itemType type, const std::string& id, const char* what);
+// Weapon manufacturer and model picked in their own list rows (stringID; empty: the first, as the mod's spawner).
+static std::string g_maker, g_model;
+
+// The spawner's choices: every weapon manufacturer, and the picked one's models except crossbow ones (they only fit crossbows).
 static void WeaponParts(itemType type, std::vector<GameData*>& all)
 {
     ListedData(type, all);
@@ -233,10 +238,8 @@ static void WeaponParts(itemType type, std::vector<GameData*>& all)
             keep.push_back(all[i]);
     }
     all = keep;
+    KeepMakerModels(Picked(WEAPON_MANUFACTURER, g_maker, "manufacturer"), all);
 }
-
-// Weapon manufacturer and model picked in their own list rows (stringID; empty: the first, as the mod's spawner).
-static std::string g_maker, g_model;
 
 static GameData* Picked(itemType type, const std::string& id, const char* what)
 {
@@ -434,6 +437,8 @@ static std::string Act(const std::string& id, int verb, const char* args, const 
         bool maker = id == "weaponMaker";
         GameData* d = Picked(maker ? WEAPON_MANUFACTURER : MATERIAL_SPECS_WEAPON, NeedData(key)->stringID, maker ? "manufacturer" : "model");
         (maker ? g_maker : g_model) = d->stringID;
+        if (maker)
+            g_model.clear(); // the old model may not be one of this manufacturer's
         return std::string(maker ? "Manufacturer: " : "Model: ") + d->name;
     }
     if (id == "squads")

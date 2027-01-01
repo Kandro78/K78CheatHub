@@ -206,7 +206,7 @@ public class KenshiTests
 
     // The installed 1.0.68 exe read as a file (never loaded): PE stamp and image size as the module's constants, and every
     // K_FUNCS/K_RAW/K_CHECKS site's bytes as addresses.h says.
-    const string Exe = @"G:\SteamLibrary\steamapps\common\Kenshi\kenshi_x64.exe";
+    const string Exe = @"F:\SteamLibrary\steamapps\common\Kenshi\kenshi_x64.exe";
 
     sealed class ExeFactAttribute : FactAttribute
     {

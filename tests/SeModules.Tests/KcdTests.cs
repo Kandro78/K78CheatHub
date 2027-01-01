@@ -14,12 +14,12 @@ public class KcdTests
         ("health", 0, "Player"), ("stamina", 0, "Player"), ("needs", 0, "Player"), ("heal", 2, "Player"), ("money", 2, "Player"),
         ("stats", 2, "Character"), ("skills", 2, "Character"),
         ("skip", 2, "World"), ("hour", 2, "World"),
-        ("cure", 2, "Player"), ("wash", 2, "Player"), ("reading", 0, "Player"), ("night", 0, "Player"), ("save", 2, "Player"),
+        ("cure", 2, "Player"), ("wash", 2, "Player"), ("nohit", 0, "Player"), ("reading", 0, "Player"), ("night", 0, "Player"), ("save", 2, "Player"),
         ("spot", 2, "Player"), ("forgive", 2, "Player"), ("reputation", 2, "Player"),
         ("looks", 2, "Character"), ("perks", 2, "Character"), ("packs", 2, "Items"), ("items", 3, "Items"), ("stolen", 2, "Items"), ("trunk", 2, "Items"),
         ("freeze", 0, "World"), ("weather", 2, "World"), ("pos", 2, "World"), ("teleport", 2, "World"), ("savepos", 2, "World"), ("saved", 3, "World"), ("town", 2, "World"),
         ("marker", 2, "World"), ("unlock", 2, "World"), ("traders", 2, "World"),
-        ("person", 2, "NPCs"), ("scare", 2, "NPCs"), ("animals", 2, "NPCs"), ("horse", 2, "Companions"), ("dog", 2, "Companions"),
+        ("person", 2, "NPCs"), ("scare", 2, "NPCs"), ("routines", 2, "NPCs"), ("animals", 2, "NPCs"), ("horse", 2, "Companions"), ("dog", 2, "Companions"),
         ("lua", 2, "Debug"),
     };
 
@@ -78,6 +78,8 @@ public class KcdTests
     public void Kcd_EveryChunkCompiles(int game, int atLeast)
     {
         var chunks = Chunks(game);
+        // switches run without lua.inl: a K.* there is nil in the game (kcd.nohit, 2027-01-01)
+        Assert.DoesNotContain(chunks, c => System.Text.RegularExpressions.Regex.IsMatch(c, @"\bK\.\w") && !c.Contains("local K = {}"));
         Assert.True(chunks.Length >= atLeast, chunks.Length + " chunks");
         var L = luaL_newstate();
         try { foreach (var c in chunks) CheckLua(L, c); }

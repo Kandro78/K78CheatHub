@@ -289,6 +289,16 @@ function K.traders()
   if count == 0 then return 'No trader within 30 m.' end
   return "Traders' money topped up to 5,000 groschen: " .. count .. '.'
 end
+-- KCD1: everyone within 80 m starts the day's schedule over (the KCD1 Cheat Menu's ResetRoutines, the game's own request)
+function K.routines()
+  local count = 0
+  for _, e in pairs(System.GetEntitiesInSphere(player:GetWorldPos(), 80) or {}) do
+    if e ~= player and (e.class == 'NPC' or e.class == 'NPC_Female') and e.soul and e.this and e.this.id and not e:IsDead()
+        and pcall(XGenAIModule.SendMessageToEntity, e.this.id, 'daycycle:restartRequest', '') then count = count + 1 end
+  end
+  if count == 0 then return 'Nobody within 80 m.' end
+  return 'Routines reset for ' .. count .. ' people.'
+end
 -- everyone hostile to Henry within 40 m gets the game's big morale hit (KCD1: its 20 s "no morale") and its surrender state
 function K.scare()
   local count = 0
@@ -362,7 +372,7 @@ function K.person(what)
     else pcall(e.soul.AddBuff, e.soul, 'f8d60fe4-e2c1-420a-946a-213e1cd09264') end
     return 'Knocked out ' .. name .. '.'
   elseif what == 'kill' then
-    e.soul:DealDamage(10000, 10000, __null, true) -- as the devs' q.dd (Scripts/Debug/Quick.lua)
+    e.soul:DealDamage(10000, 10000) -- with a fourth value true (the devs' q.dd) he is dead but stays standing
     return 'Killed ' .. name .. '.'
   end
   e.soul:ModifyPlayerReputation('best_friend', false)
@@ -405,7 +415,7 @@ function K.style(hair)
   K78_STYLE[hair and 1 or 2] = i
   local b = Barber:Create(player.soul)
   if hair then b:TryHair(list[i]) else b:TryBeard(list[i]) end
-  if K2 then b:Commit() end
+  b:Commit() -- without it Destroy puts the old style back
   Barber:Destroy(b)
   return string.format(hair and 'Hairstyle %d of %d.' or 'Beard %d of %d.', i, #list)
 end
